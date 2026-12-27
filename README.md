@@ -35,6 +35,9 @@
 
 <p align="center"><a href="https://youtu.be/H8dBKm-I6zw">▶ Watch the full demo video (46 s)</a></p>
 
+> [!IMPORTANT]
+> **本仓库是 [KearChen/pocket-xr-starv-view](https://github.com/KearChen/pocket-xr-starv-view)（非官方 fork）**：在 Pocket XR 1.9.3 基础上，移植了星纪魅族 **StarV View** AR 眼镜的 3DoF 头部追踪支持（移植自 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view)）。其余功能与原版一致，上游项目见 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr)。详见下方 [星纪魅族 StarV View 适配](#星纪魅族-starv-view-适配本-fork-新增)。
+
 Pocket XR turns a phone and a pair of AR glasses into a multi-window workspace. It started on XREAL glasses, and
 thanks to community testers it now runs on more XREAL models, on VITURE glasses and, experimentally, on RayNeo
 glasses. Your apps float around you as windows you can move, resize, curve and push back. Head tracking keeps them in
@@ -42,8 +45,26 @@ place as you look around, and the phone becomes a trackpad, a Spatial Mouse you 
 XREAL Aura's puck (Android XR) it opens your computers' screens as windows and runs PC VR.
 
 > [!NOTE]
-> Pocket XR is a community project. It is not made by or affiliated with XREAL, VITURE or RayNeo. Thanks to XREAL for
+> Pocket XR is a community project. It is not made by or affiliated with XREAL, VITURE, RayNeo or Meizu. Thanks to XREAL for
 > approving its release.
+
+## 星纪魅族 StarV View 适配（本 fork 新增）
+
+本仓库在 Pocket XR 1.9.3 的基础上，移植了 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view) 对 **星纪魅族 StarV View** AR 眼镜（USB `2A45:2050`，型号 XGG010C）的 3DoF 头部追踪支持：
+
+- 通过 USB HID 接口 3（控制 / ACK）与接口 4（500 Hz 六轴 IMU）读取数据，支持多窗口空间悬停与手机触控板 / 飞鼠操控；
+- 自动识别 `StarV View` 型号（默认轴向 `XRIGHT_ZUP_YFRONT`，FOV 50°），3840×1080 按左右分屏 3D 处理；
+- 首次连接自动学习静态陀螺仪零偏，之后每次连接无需重新标定。
+
+### 使用步骤
+
+1. 按上方 [Setup](#setup) 完成 Pocket XR 的 helper 设置（首次需要无线调试配对）。
+2. 安装本仓库 [Releases](https://github.com/KearChen/pocket-xr-starv-view/releases) 里的 APK，或自行编译：
+   `gradle :app:assembleDebug`（需要 JDK 17+、Android SDK Platform 37、NDK 27.0.12077973、CMake 3.22.1）。
+3. 用全功能 Type-C 线连接 StarV View；手机弹出 USB 设备访问提示时勾选默认并点 **允许**。
+4. **首次静态零偏校准（只需一次）**：进入空间桌面后，把 StarV View 平放在稳固的桌面上静置 5–10 秒，待其自动学完静态陀螺仪零偏并永久保存后即可戴上使用；此后每次连接无需重复。
+
+> 说明：该适配由原作者在一加 12 手机上实测通过；本 fork 完成了源码移植、编译与单元测试验证，尚未在真机上复测。
 
 ## Supported glasses and phones
 
@@ -87,6 +108,7 @@ This list only says what someone has actually seen working. Thanks to everyone w
 | RayNeo Air 4 Pro | A tester on a Galaxy Z Fold 6: the picture showed and head tracking ran, turned about 90 degrees. 1.6.50 sets its layout; not yet tried on the glasses. |
 | RayNeo Air 3S Pro | Gets the Air 4 Pro's layout (1.6.50). No tester yet. |
 | RayNeo GT | Zen's Afterglow on a Beam Pro: head tracking ran but swung and tilted. 1.6.30 and 1.6.31 fix its axes; not yet tried on a GT. |
+| Meizu StarV View (XGG010C) | Added in this fork, ported from [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view). 3DoF over USB HID (500 Hz IMU), 3840×1080 side by side. First connection: lay the glasses still on a table for 5–10 s to learn the gyro bias. |
 | XREAL XBX A01 | Gets the A01+'s handshake and heartbeat (1.7.0). No A01 tester yet. |
 | XREAL Air 2 Pro | Same head tracking as the Air 2 since 1.1.12. No tester yet. |
 | Other glasses | Help wanted. Windows are drawn with plain fallbacks; head tracking works only if they send it the way a known model does. |
