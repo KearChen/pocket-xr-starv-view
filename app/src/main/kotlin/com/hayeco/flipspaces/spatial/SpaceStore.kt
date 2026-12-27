@@ -25,7 +25,7 @@ class SpaceStore(context: Context) {
      * EDID), so the optics, the screen sizes and hand tracking follow the glasses, not the Aura.
      */
     val model: com.hayeco.flipspaces.core.spatial.GlassesModel
-        get() = com.hayeco.flipspaces.core.spatial.GlassesModel.detect(glasses, xrealUsbProduct(), vitureOnUsb, rayneoOnUsb)
+        get() = com.hayeco.flipspaces.core.spatial.GlassesModel.detect(glasses, xrealUsbProduct(), vitureOnUsb, rayneoOnUsb, starvOnUsb)
 
     private val usb = context.applicationContext.getSystemService(android.hardware.usb.UsbManager::class.java)
     private var usbProduct: Int? = null
@@ -36,6 +36,9 @@ class SpaceStore(context: Context) {
 
     /** 1.6.21: RayNeo glasses on USB at the last read, likewise. */
     private var rayneoOnUsb = false
+
+    /** Meizu StarV View glasses on USB at the last read, likewise. */
+    private var starvOnUsb = false
 
     /**
      * 1.1.0: the product id of the XREAL glasses on USB, for [model] when the display's name does not say which they
@@ -49,6 +52,7 @@ class SpaceStore(context: Context) {
         usbProduct = devices.firstOrNull { com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(it.vendorId) }?.productId
         vitureOnUsb = devices.any { com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(it.vendorId) }
         rayneoOnUsb = devices.any { com.hayeco.flipspaces.core.spatial.RayNeoProtocol.isRayNeo(it.vendorId) }
+        starvOnUsb = devices.any { com.hayeco.flipspaces.core.spatial.StarVViewProtocol.isStarV(it.vendorId, it.productId) }
         return usbProduct
     }
 
@@ -216,6 +220,21 @@ class SpaceStore(context: Context) {
         return "head axes: the RayNeo's saved gyro biases carried from the GT's layout (${old.label}) to its own (${own.label})"
     }
 
+    /** Clears StarV View's old saved axes/biases once after switching to XRIGHT_ZUP_YFRONT. */
+    fun forgetStarVBiasesOnce(): String? {
+        if (model != com.hayeco.flipspaces.core.spatial.GlassesModel.STARV_VIEW || prefs.getBoolean(perModel(KEY_STARV_AXES_FIX), false)) return null
+        prefs.edit()
+            .putBoolean(perModel(KEY_STARV_AXES_FIX), true)
+            .remove(perModel(KEY_AXES))
+            .remove(perModel(KEY_AXES_GRAVITY))
+            .apply()
+        staticGyroBias = null
+        wornGyroBias = null
+        gyroBias = null
+        settledGyroBias = null
+        return "head axes: StarV View reset to XRIGHT_ZUP_YFRONT and old gyro biases cleared"
+    }
+
     fun axesFrom(): String {
         val gravity = prefs.getString(perModel(KEY_AXES_GRAVITY), null)
         return when {
@@ -243,6 +262,7 @@ class SpaceStore(context: Context) {
     /** 0.5.91: [key] for the glasses' model: the Aura keeps the key it always had, every other model has its own. */
     private val KEY_RAYNEO_1631 = "rayneo_gyro_1631"
     private val KEY_RAYNEO_AIR_1650 = "rayneo_air_axes_1650"
+    private val KEY_STARV_AXES_FIX = "starv_axes_fix_v3"
 
     private fun perModel(key: String): String {
         val m = model

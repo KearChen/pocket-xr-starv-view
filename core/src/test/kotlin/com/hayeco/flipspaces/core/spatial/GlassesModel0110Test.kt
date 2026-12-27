@@ -22,10 +22,11 @@ class GlassesModel0110Test {
 
     @Test fun onlyTheAuraKeepsTheDefaultAxes() {
         // 1.2.13 (Discussion #81): the One Pro+ too, as its tester's logs showed ([Discussion81Test]).
-        GlassesModel.entries.filter { it != GlassesModel.AURA && it != GlassesModel.AIR && it != GlassesModel.VITURE && it != GlassesModel.RAYNEO && it != GlassesModel.UNKNOWN }.forEach {
+        GlassesModel.entries.filter { it != GlassesModel.AURA && it != GlassesModel.AIR && it != GlassesModel.VITURE && it != GlassesModel.RAYNEO && it != GlassesModel.STARV_VIEW && it != GlassesModel.UNKNOWN }.forEach {
             assertEquals(it.name, AxisMap.XRIGHT_YDOWN_ZFRONT, it.defaultAxes)
         }
         assertEquals(AxisMap.DEFAULT, GlassesModel.AURA.defaultAxes)
+        assertEquals(AxisMap.XRIGHT_ZUP_YFRONT, GlassesModel.STARV_VIEW.defaultAxes)
     }
 
     /** 1.1.12: the Air family's reports are in head axes when read ([AirImuProtocol.parse]), so it keeps the default. */

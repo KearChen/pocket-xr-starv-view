@@ -41,4 +41,6 @@
     <usb-device vendor-id="13080" product-id="1064" />
     <usb-device vendor-id="13080" product-id="1074" />
     <usb-device vendor-id="13080" product-id="1062" />
+    <!-- Meizu StarV View (XGG010C): vendor 0x2A45 (10821), product 0x2050 (8272), 500 Hz IMU on HID interface 4. -->
+    <usb-device vendor-id="10821" product-id="8272" />
 </resources>

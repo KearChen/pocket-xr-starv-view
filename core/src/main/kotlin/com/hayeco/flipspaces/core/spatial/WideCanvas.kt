@@ -41,7 +41,7 @@ object VitureEdid {
 object WideCanvas {
     /** What a 3840 x 1080 mode is on [model] whose display's EDID product id is [edidProduct]. */
     fun kind(model: GlassesModel, edidProduct: String?): WideKind = when {
-        model.isXreal -> WideKind.SIDE_BY_SIDE
+        model.isXreal || model == GlassesModel.STARV_VIEW -> WideKind.SIDE_BY_SIDE
         model == GlassesModel.VITURE -> VitureEdid.wideKind(edidProduct)
         else -> WideKind.BY_VIEW
     }

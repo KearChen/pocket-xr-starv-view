@@ -746,6 +746,7 @@ object HeadTracker {
         store.dropOldGravityPick()?.let { Log.i(TAG, it) }
         store.forgetRayNeoBiases1631()?.let { Log.i(TAG, it) }
         store.carryRayNeoAirBiases1650()?.let { Log.i(TAG, it) }
+        store.forgetStarVBiasesOnce()?.let { Log.i(TAG, it) }
         val staticSeed = store.staticGyroBias
         if (staticSeed != null) {
             val worn = store.wornGyroBias?.takeIf { BiasSavePolicy.decide(it, staticSeed, staticThisSession = false).worn != null }
@@ -813,6 +814,12 @@ object HeadTracker {
             if (rayneo != null) {
                 synchronized(vitureReconnect) { vitureReconnect.setEnabled(true) }
                 if (!streamViture(rayneo, context, fusion, backoff, com.hayeco.flipspaces.core.spatial.VitureAxes())) return
+                continue
+            }
+            val starv = StarVViewLink.find(context)
+            if (starv != null) {
+                synchronized(vitureReconnect) { vitureReconnect.setEnabled(true) }
+                if (!streamViture(starv, context, fusion, backoff, com.hayeco.flipspaces.core.spatial.VitureAxes())) return
                 continue
             }
             val viture = VitureImuLink.find(context)
@@ -1117,9 +1124,11 @@ object HeadTracker {
                 GlassesDisplayControl.usbUnplugged(device.productName ?: "XREAL glasses")
                 return
             }
-            if (!com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId)) return
-            if (!com.hayeco.flipspaces.core.spatial.VitureDevices.carriesImu(device.productId, device.productName)) return
-            val name = VitureImuLink.glassesName(device)
+            val isViture = com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId) &&
+                com.hayeco.flipspaces.core.spatial.VitureDevices.carriesImu(device.productId, device.productName)
+            val isStarV = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.isStarV(device.vendorId, device.productId)
+            if (!isViture && !isStarV) return
+            val name = if (isStarV) StarVViewLink.glassesName(device) else VitureImuLink.glassesName(device)
             when (intent.action) {
                 android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
                     synchronized(vitureReconnect) { vitureReconnect.attached(SystemClock.uptimeMillis()) }
@@ -1214,11 +1223,17 @@ object HeadTracker {
     private fun streamViture(device: android.hardware.usb.UsbDevice, context: Context, fusion: HeadFusion, backoff: HeadRetryBackoff, axes: com.hayeco.flipspaces.core.spatial.VitureAxes): Boolean {
         // 1.6.21: RayNeo glasses come through here too, with their own reader.
         val rayneo = com.hayeco.flipspaces.core.spatial.RayNeoProtocol.isRayNeo(device.vendorId)
-        val name = if (rayneo) RayNeoLink.glassesName(device) else VitureImuLink.glassesName(device)
+        val starv = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.isStarV(device.vendorId, device.productId)
+        val nonViture = rayneo || starv
+        val name = when {
+            rayneo -> RayNeoLink.glassesName(device)
+            starv -> StarVViewLink.glassesName(device)
+            else -> VitureImuLink.glassesName(device)
+        }
         val print = GlassesNetwork.scan(context).fingerprint
         // 1.6.91: the Glasses Bridge has the glasses for a 2D / 3D switch ([yieldVitureToBridge]).
         val yieldMs = vitureYieldUntilMs - SystemClock.uptimeMillis()
-        if (!rayneo && yieldMs > 0) return waitFor(minOf(yieldMs, 250L), print, context)
+        if (!nonViture && yieldMs > 0) return waitFor(minOf(yieldMs, 250L), print, context)
         // 1.2.10 (Discussion #24, second report): USB access checked before every open, and asked for again after a
         // plug-in, the switch turned on or access lost ([VitureReconnect]); 1.2.8 asked once per device name for good.
         val permitted = VitureImuLink.manager(context).hasPermission(device)
@@ -1249,27 +1264,33 @@ object HeadTracker {
             VitureReconnect.Step.OPEN -> Unit
         }
         // 1.6.7: first generation glasses (the Luma, the Pro) speak another protocol, on two interfaces at once.
-        val gen1 = !rayneo && com.hayeco.flipspaces.core.spatial.VitureGen1Protocol.isGen1(device.productId)
+        val gen1 = !nonViture && com.hayeco.flipspaces.core.spatial.VitureGen1Protocol.isGen1(device.productId)
         val link: VitureLink = try {
             if (rayneo) RayNeoLink.open(context, device, axes, READ_TIMEOUT_MS)
+            else if (starv) StarVViewLink.open(context, device, axes, READ_TIMEOUT_MS)
             else if (gen1) VitureGen1Link.open(context, device, axes, READ_TIMEOUT_MS)
             else VitureImuLink.open(context, device, axes, READ_TIMEOUT_MS, vitureInterfaceFor(device))
         } catch (e: Exception) {
             if (Thread.currentThread().isInterrupted) return false
             val error = "${e.javaClass.simpleName}: ${e.message}"
             // 1.6.5: an interface that would not open or start counts as silent, so the next try is the next one.
-            if (!gen1 && !rayneo && VitureImuLink.manager(context).hasPermission(device)) vitureInterfaceAfter(device, 0)
+            if (!gen1 && !nonViture && VitureImuLink.manager(context).hasPermission(device)) vitureInterfaceAfter(device, 0)
             val delay = backoff.nextDelayMs()
             report(HeadTrackingStatus.UsbFailed(name, error))
-            _attempts.value = listOf("$name over USB HID (experimental ${if (rayneo) "RayNeo" else "VITURE"} reader): $error")
+            val readerLabel = when {
+                rayneo -> "RayNeo"
+                starv -> "StarV View"
+                else -> "VITURE"
+            }
+            _attempts.value = listOf("$name over USB HID (experimental $readerLabel reader): $error")
             Log.w(TAG, "head tracking: $name over USB HID failed: $error; next try in ${delay / 1000} s")
             return waitFor(delay, print, context)
         }
         synchronized(vitureReconnect) {
             vitureReconnect.opened(device.deviceName)
             vitureLink = link
-            // Switches changed while it opened are taken now (VITURE's; RayNeo glasses have none).
-            if (!rayneo) link.axes = SpaceStore(context).vitureAxes
+            // Switches changed while it opened are taken now (VITURE's; RayNeo/StarV glasses have none).
+            if (!nonViture) link.axes = SpaceStore(context).vitureAxes
         }
         _attempts.value = listOf("${link.label}: opened, the raw stream start sent")
         _route.value = link.label
@@ -1284,7 +1305,7 @@ object HeadTracker {
             _route.value = null
         }
         Log.i(TAG, "head tracking stream over ${link.label} ended after ${(SystemClock.elapsedRealtime() - opened) / 1000.0} s: ${_status.value.summary}; ${link.clockLine}; ${link.counts}")
-        if (!gen1 && !rayneo) vitureInterfaceAfter(device, link.counts.bytes)
+        if (!gen1 && !nonViture) vitureInterfaceAfter(device, link.counts.bytes)
         if (Thread.currentThread().isInterrupted) return false
         if (streamed) backoff.reset()
         val delay = backoff.nextDelayMs()
@@ -1292,7 +1313,7 @@ object HeadTracker {
             val stopped = FlipSpacesApp.text(R.string.head_stream_stopped)
             _answer.value = stopped
             report(HeadTrackingStatus.RetryLater(stopped, (delay / 1000).toInt()))
-        } else if (rayneo) {
+        } else if (nonViture) {
             _answer.value = link.noReportsHint
             report(HeadTrackingStatus.RetryLater(link.noReportsHint, (delay / 1000).toInt()))
         } else {

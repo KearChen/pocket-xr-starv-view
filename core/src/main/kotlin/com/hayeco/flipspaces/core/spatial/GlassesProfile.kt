@@ -94,6 +94,7 @@ enum class GlassesModel(
     // 1.6.50: that is the GT's. The Air 4 Pro and Air 3S Pro (vendor 1BBB) are x right, y up, z back, picked by the vendor
     // plugged in ([RayNeoProtocol.defaultAxes]); [defaultAxes] here is the GT's, used when none is plugged in.
     RAYNEO("RayNeo glasses", "rayneo", tested = false, camera = false, diagonalFovDeg = null, defaultAxes = AxisMap.XFRONT_YLEFT_ZUP),
+    STARV_VIEW("StarV View", "starvview", tested = false, camera = false, diagonalFovDeg = 50f, defaultAxes = AxisMap.XRIGHT_ZUP_YFRONT),
     UNKNOWN("Unknown glasses", "unknown", tested = false, camera = false, diagonalFovDeg = null);
 
     /**
@@ -139,9 +140,9 @@ enum class GlassesModel(
      * says). Other glasses' wide mode may be one 32:9 canvas ([WideCanvas]).
      */
     /** 1.6.30: the default layout is known (a tested model, or one read from a tester's logs): gravity never turns it. */
-    val layoutKnown: Boolean get() = tested || this == RAYNEO
+    val layoutKnown: Boolean get() = tested || this == RAYNEO || this == STARV_VIEW
 
-    val isXreal: Boolean get() = this != VITURE && this != RAYNEO && this != UNKNOWN
+    val isXreal: Boolean get() = this != VITURE && this != RAYNEO && this != STARV_VIEW && this != UNKNOWN
 
     /** Whether [tanPerPx1to1] comes from this model's own figure. */
     val fovKnown: Boolean get() = this == AURA || diagonalFovDeg != null
@@ -196,7 +197,7 @@ enum class GlassesModel(
          * glasses on USB, names them when nothing else does. Before a Space has opened on them there is no saved display
          * name, and only XREAL's vendor id was looked at on USB, so the zip and the head axes said "Unknown glasses".
          */
-        fun detect(id: GlassesId?, usbProduct: Int? = null, vitureOnUsb: Boolean = false, rayneoOnUsb: Boolean = false): GlassesModel {
+        fun detect(id: GlassesId?, usbProduct: Int? = null, vitureOnUsb: Boolean = false, rayneoOnUsb: Boolean = false, starvOnUsb: Boolean = false): GlassesModel {
             val name = id?.name?.trim().orEmpty()
             val lower = name.lowercase()
             return when {
@@ -208,6 +209,7 @@ enum class GlassesModel(
                 lower.contains("1s") || lower.contains("one s") -> ONE_S
                 lower.contains("viture") -> VITURE
                 lower.contains("rayneo") -> RAYNEO
+                lower.contains("starv") || lower.contains("xgg010") -> STARV_VIEW
                 usbProduct == USB_AURA -> AURA
                 usbProduct == USB_ONE -> ONE
                 usbProduct == USB_ONE_PRO_PLUS -> ONE_PRO_PLUS
@@ -215,6 +217,7 @@ enum class GlassesModel(
                 lower.contains("xreal") || lower.contains("nreal") || usbProduct != null -> OTHER_XREAL
                 vitureOnUsb -> VITURE
                 rayneoOnUsb -> RAYNEO
+                starvOnUsb -> STARV_VIEW
                 else -> UNKNOWN
             }
         }
