@@ -52,7 +52,7 @@ XREAL Aura's puck (Android XR) it opens your computers' screens as windows and r
 
 本仓库在 Pocket XR 1.9.3 的基础上，移植了 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view) 对 **星纪魅族 StarV View** AR 眼镜（USB `2A45:2050`，型号 XGG010C）的 3DoF 头部追踪支持：
 
-- 通过 USB HID 接口 3（控制 / ACK）与接口 4（500 Hz 六轴 IMU）读取数据，支持多窗口空间悬停与手机触控板 / 飞鼠操控；
+- 通过 USB HID 接口 3（控制 / ACK）与接口 4（六轴 IMU，本 fork 实测约 240 Hz）读取数据，支持多窗口空间悬停与手机触控板 / 飞鼠操控；
 - 自动识别 `StarV View` 型号（默认轴向 `XRIGHT_ZUP_YFRONT`，FOV 50°），3840×1080 按左右分屏 3D 处理；
 - 首次连接自动学习静态陀螺仪零偏，之后每次连接无需重新标定。
 
@@ -64,7 +64,36 @@ XREAL Aura's puck (Android XR) it opens your computers' screens as windows and r
 3. 用全功能 Type-C 线连接 StarV View；手机弹出 USB 设备访问提示时勾选默认并点 **允许**。
 4. **首次静态零偏校准（只需一次）**：进入空间桌面后，把 StarV View 平放在稳固的桌面上静置 5–10 秒，待其自动学完静态陀螺仪零偏并永久保存后即可戴上使用；此后每次连接无需重复。
 
-> 说明：该适配由原作者在一加 12 手机上实测通过；本 fork 完成了源码移植、编译与单元测试验证，尚未在真机上复测。
+> 说明：该适配由原作者在一加 12 手机上实测通过；本 fork 完成了源码移植、编译与单元测试验证，并在 **小米 25098PN5AC（Android 17）+ StarV View（XGG010C）** 真机上实测通过：USB HID 接口 3/4 的 IMU 实测约 240 Hz，身体锚定 3DoF 下多窗口稳定悬停（见下方[实机截图](#实机截图)）。
+
+### 实机截图
+
+以下截图通过 `scrcpy --display-id=2` 直接抓取 StarV View（XGG010C，1920×1080）眼镜显示屏画面，测试机为小米 25098PN5AC（Android 17）：
+
+<table>
+  <tr>
+    <td><img src="docs/media/starv-view/01-dual-windows.png" width="420" alt="左右并排的两个虚拟窗口：酷安与 36氪"></td>
+    <td><img src="docs/media/starv-view/02-three-windows.png" width="420" alt="三个虚拟窗口：酷安、36氪与知乎"></td>
+  </tr>
+  <tr>
+    <td align="center">左右并排的双窗口（酷安 + 36氪），3DoF 下窗口固定在空间中</td>
+    <td align="center">三窗口同时悬停</td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/starv-view/03-app-drawer.png" width="420" alt="眼镜里的应用抽屉"></td>
+    <td><img src="docs/media/starv-view/04-launcher.png" width="420" alt="空间启动器主屏"></td>
+  </tr>
+  <tr>
+    <td align="center">眼镜里的安卓应用抽屉</td>
+    <td align="center">空间启动器主屏（时间、快捷应用、控制面板入口）</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/media/starv-view/05-control-center-3dof.png" width="640" alt="控制中心：头部追踪 身体锚定 3DoF 已选中"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">控制中心：头部追踪已选中「身体锚定 3DoF」，支持窗口吸附与 2 个窗口的排列（左右并排 / 主窗口+侧边 / 上下堆叠 / 扇形 / 整体调整）</td>
+  </tr>
+</table>
 
 ## Supported glasses and phones
 
