@@ -95,6 +95,55 @@ XREAL Aura's puck (Android XR) it opens your computers' screens as windows and r
   </tr>
 </table>
 
+### 外接屏 120 Hz（小米 / MIUI 被锁 60 Hz 的解法）
+
+StarV View 支持 1920×1080 @ 60 / 90 / 120 Hz，但在小米 MIUI / HyperOS 上 Pocket XR 请求 120 Hz 被系统拒绝，眼镜屏固定跑 60 Hz：
+
+- `dumpsys display` 中 Display 2 的投票是 `PRIORITY_MIUI_REFRESH_RATE -> mMinRefreshRate=0.0, mMaxRefreshRate=60.0`，App 的 `preferredDisplayModeId=120` 请求进不去（`DisplayModeDirectorImpl: Invalid displayId: 2, only 0 and 1 are supported`）；
+- 原因在 `miui-services.jar` 的 `com.android.server.display.mode.DisplayModeDirectorImpl#getMiuiRefreshRateRange()`：
+  `if (!mBspSupportExtraDisplayHigRefreshRate && mExternalDisplayActuallyEnabled) return (0, 60)`；
+  其中 `mBspSupportExtraDisplayHigRefreshRate` 取自系统属性 `vendor.display.support_builtin_high_fps_when_pluggable_connected`（小米默认 `0`）；
+- 该属性为 `1` 时改走 `shouldConvertRefreshForDpHigh()`，上限取 `Settings.Secure` 的 `miui_refresh_rate`（小米默认 120），外接屏即可跑满 120 Hz。
+
+**前提**：手机已 root（本 fork 在小米 25098PN5AC + KernelSU Next 上验证通过）。`miui_refresh_rate` 保持 120（默认即是），`external_display_connected=1` 由系统在插上眼镜后自动写入。
+
+1. 设置属性（临时，重启失效）：
+
+   ```bash
+   adb shell su -c 'resetprop -n vendor.display.support_builtin_high_fps_when_pluggable_connected 1'
+   ```
+
+2. 该属性在 `DisplayModeDirectorImpl` 构造时只读一次，需要重启一次 system_server 让策略重新读取：
+
+   ```bash
+   adb shell su -c 'setprop ctl.restart zygote'
+   ```
+
+   等 30–40 秒系统恢复后，重新打开 Pocket XR 的「打开空间」。
+
+3. 开机持久化（KernelSU 模块）：把 [`tools/ksu-module/starv_high_refresh/`](tools/ksu-module/starv_high_refresh) 复制到
+   `/data/adb/modules/starv_high_refresh/` 并重启即可（`post-fs-data.sh` 开机时自动 `resetprop -n ... 1`）：
+
+   ```bash
+   adb push tools/ksu-module/starv_high_refresh /data/local/tmp/
+   adb shell su -c 'cp -r /data/local/tmp/starv_high_refresh /data/adb/modules/ && chown -R root:root /data/adb/modules/starv_high_refresh && chmod 755 /data/adb/modules/starv_high_refresh/post-fs-data.sh'
+   ```
+
+**验证**（眼镜 displayId 通常为 2，可用 `adb shell cmd display get-displays -i` 确认）：
+
+```bash
+adb shell cmd display get-active-mode 2                   # 期望 Refresh Rate: 120.00 Hz
+adb shell dumpsys SurfaceFlinger --latency 4626964374213960981 | head -1   # 8333333 ns = 8.33 ms/帧
+adb shell logcat -d -s FlipSpaces/Space | grep -E 'perf:|frame clock'      # perf: 120 fps，locked period 8.31 ms
+```
+
+**回滚**：
+
+```bash
+adb shell su -c 'rm -rf /data/adb/modules/starv_high_refresh; resetprop -n vendor.display.support_builtin_high_fps_when_pluggable_connected 0'
+# 重启后恢复默认 60 Hz
+```
+
 ## Supported glasses and phones
 
 This list only says what someone has actually seen working. Thanks to everyone who tested and posted.

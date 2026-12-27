@@ -1,0 +1,6 @@
+id=starv_high_refresh
+name=StarV View 120Hz
+version=1.0
+versionCode=1
+author=KearChen
+description=Allow 120Hz refresh rate on external display (StarV View XGG010C) on MIUI
