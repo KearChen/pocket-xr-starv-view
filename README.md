@@ -162,6 +162,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 新增 `core/.../spatial/StarVViewProtocol.kt`、`app/.../spatial/StarVViewLink.kt`、`core/src/test/.../StarVViewProtocolTest.kt`
 - 修改 `GlassesProfile.kt`、`HeadTracker.kt`、`SpaceStore.kt`、`WideCanvas.kt`、`Tour.kt`、`app/src/main/res/xml/usb_glasses.xml`
 - 新增枚举 `GlassesModel.STARV_VIEW`（默认轴向 `AxisMap.XRIGHT_ZUP_YFRONT`，FOV 50°），`Tour` 标为未列出 / 未测试
+- 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 
 ## 已知限制
