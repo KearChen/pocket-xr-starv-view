@@ -1392,4 +1392,5 @@
     <string name="home_old_addon_message">Pocket XR de Google Play intègre désormais le pointeur et les notifications du téléphone, l\'app séparée Pocket XR Add-on n\'est donc plus nécessaire. C\'est aussi pourquoi Accessibilité affiche un second Pointeur Pocket XR grisé.\n\nSupprimer ouvre ses infos sur l\'app. Appuyez sur Désinstaller.</string>
     <string name="home_old_addon_remove">Supprimer</string>
     <string name="home_old_addon_not_now">Plus tard</string>
+    <string name="space_cc_starv_display">Affichage des lunettes</string>
 </resources>

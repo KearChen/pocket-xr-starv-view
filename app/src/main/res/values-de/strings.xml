@@ -1383,4 +1383,5 @@
     <string name="home_old_addon_remove">Entfernen</string>
     <string name="home_old_addon_not_now">Nicht jetzt</string>
     <string name="head_taps_bridge_switch_off">Tippen kommt über die Pocket XR Glasses Bridge. Schalte dafür im Kopf-Tracking-Bildschirm „Experimentelles VITURE-Kopf-Tracking“ aus. Bis dahin schüttle den Kopf nach links und rechts, um neu zu zentrieren</string>
+    <string name="space_cc_starv_display">Brillenanzeige</string>
 </resources>

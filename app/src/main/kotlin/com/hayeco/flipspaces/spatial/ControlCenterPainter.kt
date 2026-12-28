@@ -17,6 +17,7 @@ import com.hayeco.flipspaces.core.spatial.ControlItem
 import com.hayeco.flipspaces.core.spatial.ControlPage
 import com.hayeco.flipspaces.core.spatial.ControlZone
 import com.hayeco.flipspaces.core.spatial.FollowMode
+import com.hayeco.flipspaces.core.spatial.StarVViewProtocol
 import com.hayeco.flipspaces.core.spatial.TextFit
 import com.hayeco.flipspaces.ui.Glass
 
@@ -72,6 +73,11 @@ internal object ControlCenterPainter {
             glass.fill(c, strip, STRIP_RADIUS, white(0.035f))
             glass.rim(c, strip, STRIP_RADIUS, RIM, 0.6f)
         }
+        l.displayStrip?.let { b ->
+            val strip = RectF(b[0], b[1], b[2], b[3])
+            glass.fill(c, strip, STRIP_RADIUS, white(0.035f))
+            glass.rim(c, strip, STRIP_RADIUS, RIM, 0.6f)
+        }
 
         for (hd in l.headings) {
             val title = hd.title
@@ -99,6 +105,7 @@ internal object ControlCenterPainter {
         }
         // The bar under minus and plus, before them.
         if (s.page == ControlPage.MAIN) speedBar(c, l, s)
+        if (s.page == ControlPage.MAIN && s.starv) l.brightnessBar?.let { starvBrightnessBar(c, it, s) }
         for (z in l.zones) paintZone(c, z, s, hot == z.item, l)
     }
 
@@ -151,6 +158,27 @@ internal object ControlCenterPainter {
         c.drawText(value, right - valueW, r.centerY() + 12f, text)
         val name = com.hayeco.flipspaces.core.UiText.get("spatial_cursor_speed", "Cursor speed")
         label(c, name, null, left, r.centerY(), right - valueW - 18f - left, 25f, WHITE, 0)
+    }
+
+    /** StarV View brightness: a filled bar between minus and plus, its value over it (unknown shows "reading"). */
+    private fun starvBrightnessBar(c: Canvas, b: FloatArray, s: ControlCenterState) {
+        val r = RectF(b[0], b[1], b[2], b[3])
+        val radius = r.height() / 2f
+        glass.fill(c, r, radius, white(0.06f))
+        val level = s.starvBrightness
+        if (level != null) {
+            val share = (level - StarVViewProtocol.BRIGHTNESS_MIN).toFloat() /
+                (StarVViewProtocol.BRIGHTNESS_MAX - StarVViewProtocol.BRIGHTNESS_MIN)
+            val x = b[0] + (b[2] - b[0]) * share.coerceIn(0f, 1f)
+            glass.level(c, r, radius, x)
+            fill.color = white(0.85f)
+            c.drawRoundRect(RectF(x - 5f, r.top + 10f, x - 1f, r.bottom - 10f), 2f, 2f, fill)
+        }
+        glass.rim(c, r, radius, RIM, 0.85f)
+        val label = if (level == null) t(R.string.pad_starv_brightness_reading) else t(
+            R.string.pad_starv_brightness, level, StarVViewProtocol.BRIGHTNESS_MAX,
+        )
+        centred(c, label, r.centerX(), r.centerY() + 8f, 23f, WHITE, bold, r.width() - 32f)
     }
 
     /** [name] on one or two lines with [sub] under it, the block's middle at [cy], from [x] or centred on it. */
@@ -309,6 +337,36 @@ internal object ControlCenterPainter {
                 stroke.strokeCap = Paint.Cap.ROUND
                 c.drawLine(cx - k, cy, cx + k, cy, stroke)
                 if (item == ControlItem.SpeedUp) c.drawLine(cx, cy - k, cx, cy + k, stroke)
+            }
+            is ControlItem.StarVBrightnessDown, is ControlItem.StarVBrightnessUp -> {
+                val circle = r.height() / 2f - 2f
+                glass.fill(c, r, circle, white((if (hot && z.enabled) 0.22f else 0.10f) * dim))
+                glass.rim(c, r, circle, RIM, 0.85f * dim)
+                val k = 9f
+                stroke.color = white(dim)
+                stroke.strokeWidth = 4f
+                stroke.strokeCap = Paint.Cap.ROUND
+                c.drawLine(cx - k, cy, cx + k, cy, stroke)
+                if (item is ControlItem.StarVBrightnessUp) c.drawLine(cx, cy - k, cx, cy + k, stroke)
+            }
+            // Painted first, under minus and plus ([starvBrightnessBar]).
+            is ControlItem.StarVBrightnessBar -> Unit
+            ControlItem.StarVColorMode -> {
+                surface(c, r, r.height() / 2f, hot, 0.06f)
+                val mode = s.starvColorMode
+                val value = if (mode == null) t(R.string.pad_starv_reading) else t(R.string.pad_starv_mode_value, mode + 1)
+                centred(c, t(R.string.pad_starv_color_mode, value), cx, cy + 8f, 23f, WHITE, bold, r.width() - 52f)
+                chevron(c, r.right - 22f, cy, white(0.55f))
+            }
+            ControlItem.StarV2D3D -> {
+                surface(c, r, r.height() / 2f, hot, 0.06f)
+                val value = when (s.starvTwoDThreeD) {
+                    StarVViewProtocol.TWO_D -> t(R.string.pad_starv_2d)
+                    StarVViewProtocol.THREE_D -> t(R.string.pad_starv_3d)
+                    else -> t(R.string.pad_starv_reading)
+                }
+                centred(c, t(R.string.pad_starv_2d3d, value), cx, cy + 8f, 23f, WHITE, bold, r.width() - 52f)
+                chevron(c, r.right - 22f, cy, white(0.55f))
             }
             // Painted first, under minus and plus ([speedBar]).
             is ControlItem.SpeedBar -> Unit

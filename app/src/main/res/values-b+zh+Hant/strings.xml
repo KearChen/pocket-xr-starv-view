@@ -1397,4 +1397,5 @@
     <string name="spatial_steady_not_shown">這副眼鏡用於 Steady 模式的寬螢幕畫面在這支手機上無法顯示，因此 Steady 模式已關閉。點按對應按鈕可再次嘗試</string>
     <string name="spatial_wide_samsung_hint">在三星手機上，可在 Good Lock 的 MultiStar 中開啟「外接螢幕高解析度」來解決此問題</string>
     <string name="trackpad_open_failed">Android 剛剛未能開啟觸控板。請點按「開啟觸控板」重試。</string>
+    <string name="space_cc_starv_display">眼鏡顯示</string>
 </resources>

@@ -3045,8 +3045,104 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
+    /** StarV View display controls shown in the Control Center while the glasses are plugged in. */
+    @Volatile private var starvAvailable = false
+    private var starvPlugCheckedMs = Long.MIN_VALUE / 2
+    @Volatile private var starvState = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.DisplayState()
+    private val starvPending = java.util.concurrent.atomic.AtomicInteger(0)
+    private val starvWork = Executors.newSingleThreadExecutor { r -> Thread(r, "space-starv-display").apply { isDaemon = true } }
+
+    /** Reads the StarV View's display settings off the GL thread and keeps the card's state fresh. */
+    private fun refreshStarVDisplay() {
+        starvWork.execute {
+            val state = runCatching { StarVViewControl.readState(context) }.getOrNull() ?: return@execute
+            if (state.brightness != null || state.colorMode != null || state.twoDThreeD != null) {
+                if (starvPending.get() == 0) starvState = starvState.mergedWith(state)
+                starvAvailable = true
+                Log.i(tag, "star view display: $state")
+            }
+        }
+    }
+
+    private fun setStarVBrightness(level: Int) {
+        val v = level.coerceIn(
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.BRIGHTNESS_MIN,
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.BRIGHTNESS_MAX,
+        )
+        val previous = starvState
+        starvState = previous.copy(brightness = v)
+        starvPending.incrementAndGet()
+        starvWork.execute {
+            val applied = runCatching { StarVViewControl.setBrightness(context, v) }.getOrNull()
+            if (applied != null) {
+                starvState = starvState.copy(brightness = applied)
+                Log.i(tag, "star view brightness: $applied")
+            } else {
+                if (starvPending.get() == 1) starvState = starvState.copy(brightness = previous.brightness)
+                Log.w(tag, "star view brightness $v failed")
+            }
+            starvPending.decrementAndGet()
+        }
+    }
+
+    private fun cycleStarVColorMode() {
+        val previous = starvState
+        val next = when (previous.colorMode) {
+            0 -> 1
+            1 -> com.hayeco.flipspaces.core.spatial.StarVViewProtocol.COLOR_MODE_MAX
+            else -> com.hayeco.flipspaces.core.spatial.StarVViewProtocol.COLOR_MODE_MIN
+        }
+        starvState = previous.copy(colorMode = next)
+        starvPending.incrementAndGet()
+        starvWork.execute {
+            val applied = runCatching { StarVViewControl.setColorMode(context, next) }.getOrNull()
+            if (applied != null) {
+                starvState = starvState.copy(colorMode = applied)
+                Log.i(tag, "star view colour mode: $applied")
+            } else {
+                if (starvPending.get() == 1) starvState = starvState.copy(colorMode = previous.colorMode)
+                Log.w(tag, "star view colour mode $next failed")
+            }
+            starvPending.decrementAndGet()
+        }
+    }
+
+    private fun toggleStarV2D3D() {
+        val previous = starvState
+        val next = if (previous.twoDThreeD == com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D) {
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.THREE_D
+        } else {
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D
+        }
+        starvState = previous.copy(twoDThreeD = next)
+        starvPending.incrementAndGet()
+        starvWork.execute {
+            val applied = runCatching { StarVViewControl.set2D3D(context, next) }.getOrNull()
+            if (applied != null) {
+                starvState = starvState.copy(twoDThreeD = applied)
+                Log.i(tag, "star view 2D/3D: $applied")
+            } else {
+                if (starvPending.get() == 1) starvState = starvState.copy(twoDThreeD = previous.twoDThreeD)
+                Log.w(tag, "star view 2D/3D $next failed")
+            }
+            starvPending.decrementAndGet()
+        }
+    }
+
     /** 0.5.37: what the Control Center shows now. */
-    private fun controlState() = com.hayeco.flipspaces.core.spatial.ControlCenterState(
+    private fun controlState(): com.hayeco.flipspaces.core.spatial.ControlCenterState {
+        val starvLink = StarVViewLink.active()
+        if (starvLink != null) {
+            starvAvailable = true
+            if (starvPending.get() == 0) starvState = starvState.mergedWith(starvLink.displayState())
+        } else {
+            val now = SystemClock.uptimeMillis()
+            if (now - starvPlugCheckedMs > 1_500L) {
+                starvPlugCheckedMs = now
+                starvAvailable = runCatching { StarVViewControl.isPluggedIn(context) }.getOrDefault(false)
+            }
+        }
+        return com.hayeco.flipspaces.core.spatial.ControlCenterState(
         follow = SpaceSession.follow.inUse,
         windows = layout.panels.size,
         spatialMouse = SpaceSession.padSpatialMouse,
@@ -3071,7 +3167,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         date = launcherGl.date(),
         batteryPct = launcherGl.phoneStatus().batteryPct,
         keyboard = keyboardOn,
-    )
+            starv = starvAvailable,
+            starvBrightness = if (starvAvailable) starvState.brightness else null,
+            starvColorMode = if (starvAvailable) starvState.colorMode else null,
+            starvTwoDThreeD = if (starvAvailable) starvState.twoDThreeD else null,
+        )
+    }
 
     /** 0.5.46: whether notification access is on, read at most every 2 s (the card asks every frame). */
     private var noteAccessCached = false
@@ -3135,6 +3236,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         controls.open(yaw, pitch, SystemClock.uptimeMillis(), page)
         noteAccessReadMs = Long.MIN_VALUE / 2
         com.hayeco.flipspaces.phone.PhoneConnections.refresh(context)
+        refreshStarVDisplay()
         ControlCenterPainter.iconOf = { pkg -> com.hayeco.flipspaces.phone.PhoneNotifications.icon(context, pkg) }
         Log.i(tag, "control panel opened at ${page.title} ($why)")
     }
@@ -3188,6 +3290,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.GrantBluetooth -> phoneTask("Bluetooth access", str(R.string.space_task_bluetooth_access)) { com.hayeco.flipspaces.phone.PhoneConnections.grantBluetooth(context) }
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.ForgetWifi -> phoneTask("Forget ${action.ssid}", str(R.string.space_cc_forget_named, action.ssid)) { com.hayeco.flipspaces.phone.PhoneConnections.forget(action.id) }
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.OpenSettings -> openPhoneSettings(action.page)
+            is com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVBrightness -> setStarVBrightness(action.level)
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVCycleColorMode -> cycleStarVColorMode()
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVToggle2D3D -> toggleStarV2D3D()
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.Closed, com.hayeco.flipspaces.core.spatial.ControlCenterAction.Nothing -> Unit
         }
     }
@@ -6160,7 +6265,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val state = controlState()
         val l = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.layout(state)
         // The speed bar's middle is part of a larger surface, so it is not lifted out of it.
-        val hotZone = rays.firstNotNullOfOrNull { controls.zoneAt(it, l) }?.takeIf { it.enabled && it.item !is com.hayeco.flipspaces.core.spatial.ControlItem.SpeedBar }
+        val hotZone = rays.firstNotNullOfOrNull { controls.zoneAt(it, l) }?.takeIf {
+            it.enabled && it.item !is com.hayeco.flipspaces.core.spatial.ControlItem.SpeedBar &&
+                it.item !is com.hayeco.flipspaces.core.spatial.ControlItem.StarVBrightnessBar
+        }
         val w = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.WIDTH_PX.toInt()
         val h = l.heightPx.toInt()
         val tex = controlTexture?.takeIf { it.width == w && it.height == h } ?: CanvasTexture(w, h).also {

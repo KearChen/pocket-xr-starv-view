@@ -1778,4 +1778,5 @@
     <string name="home_old_addon_remove">Remove</string>
     <string name="home_old_addon_not_now">Not now</string>
     <string name="head_taps_bridge_switch_off">Taps come through the Pocket XR Glasses Bridge. To use them, turn off Experimental VITURE head tracking on the head tracking screen. Until then, shake your head left and right to recenter</string>
+    <string name="space_cc_starv_display">Glasses display</string>
 </resources>

@@ -42,6 +42,11 @@ data class ControlCenterState(
     val batteryPct: Int? = null,
     /** Unreleased: the spatial keyboard is open, so its button closes it. */
     val keyboard: Boolean = false,
+    /** StarV View display controls: available while a StarV View is plugged in, values null until read. */
+    val starv: Boolean = false,
+    val starvBrightness: Int? = null,
+    val starvColorMode: Int? = null,
+    val starvTwoDThreeD: Int? = null,
 )
 
 sealed interface ControlItem {
@@ -89,6 +94,13 @@ sealed interface ControlItem {
     data class BtDeviceRow(val address: String, val name: String) : ControlItem
     data object BtPair : ControlItem
     data object BtGrant : ControlItem
+
+    /** StarV View glasses display controls (USB HID brightness / colour mode / 2D-3D). */
+    data class StarVBrightnessDown(val level: Int) : ControlItem
+    data class StarVBrightnessUp(val level: Int) : ControlItem
+    data class StarVBrightnessBar(val level: Int) : ControlItem
+    data object StarVColorMode : ControlItem
+    data object StarV2D3D : ControlItem
 }
 
 /** A control's place on the card, canvas pixels from the top left. */
@@ -132,6 +144,11 @@ sealed interface ControlCenterAction {
     data class OpenSettings(val page: ControlPage) : ControlCenterAction
     data object GrantBluetooth : ControlCenterAction
     data object Nothing : ControlCenterAction
+
+    /** StarV View glasses display controls. */
+    data class StarVBrightness(val level: Int) : ControlCenterAction
+    data object StarVCycleColorMode : ControlCenterAction
+    data object StarVToggle2D3D : ControlCenterAction
 }
 
 /**
@@ -198,6 +215,9 @@ object ControlCenterLayout {
         val heightPx: Float,
         val speedBar: FloatArray,
         val strip: FloatArray? = null,
+        /** StarV View display row's panel and its brightness bar, null when no StarV View is plugged in. */
+        val displayStrip: FloatArray? = null,
+        val brightnessBar: FloatArray? = null,
     )
 
     /** The corner radius a control is drawn with, so the light on a hovered one follows its own edge. */
@@ -216,6 +236,16 @@ object ControlCenterLayout {
     fun speedAt(x: Float, bar: FloatArray): Int {
         val share = ((x - bar[0]) / (bar[2] - bar[0])).coerceIn(0f, 1f)
         return Math.round(share * 100f / SPEED_SNAP) * SPEED_SNAP
+    }
+
+    /** The StarV View brightness a press at [x] on [bar] asks for (1..10). */
+    fun brightnessAt(x: Float, bar: FloatArray): Int {
+        val share = ((x - bar[0]) / (bar[2] - bar[0])).coerceIn(0f, 1f)
+        val span = StarVViewProtocol.BRIGHTNESS_MAX - StarVViewProtocol.BRIGHTNESS_MIN
+        return (StarVViewProtocol.BRIGHTNESS_MIN + Math.round(share * span)).coerceIn(
+            StarVViewProtocol.BRIGHTNESS_MIN,
+            StarVViewProtocol.BRIGHTNESS_MAX,
+        )
     }
 
     /**
@@ -302,6 +332,41 @@ object ControlCenterLayout {
             y += SECTION_GAP
         }
 
+        // StarV View: brightness, colour mode and 2D/3D in one compact strip above the presets.
+        var displayStrip: FloatArray? = null
+        var brightnessBar: FloatArray? = null
+        if (s.starv) {
+            val top = y
+            val sp = 8f
+            val rowH = 60f
+            headings += ControlHeading(UiText.get("space_cc_starv_display", "Glasses display"), PAD + sp + 10f, y + sp + 22f)
+            y += sp + 30f + 4f
+            val left = PAD + sp
+            val right = WIDTH_PX - PAD - sp
+            val downW = 58f
+            val brightW = 600f
+            val level = s.starvBrightness ?: ((StarVViewProtocol.BRIGHTNESS_MIN + StarVViewProtocol.BRIGHTNESS_MAX) / 2)
+            zones += ControlZone(
+                ControlItem.StarVBrightnessDown(level), left, y, left + downW, y + rowH,
+                enabled = level > StarVViewProtocol.BRIGHTNESS_MIN,
+            )
+            val barL = left + downW + 4f
+            val barR = left + brightW - downW - 4f
+            brightnessBar = floatArrayOf(barL, y, barR, y + rowH)
+            zones += ControlZone(ControlItem.StarVBrightnessBar(s.starvBrightness ?: 0), barL, y, barR, y + rowH)
+            zones += ControlZone(
+                ControlItem.StarVBrightnessUp(level), left + brightW - downW, y, left + brightW, y + rowH,
+                enabled = level < StarVViewProtocol.BRIGHTNESS_MAX,
+            )
+            val restL = left + brightW + GAP
+            val btnW = (right - restL - GAP) / 2f
+            zones += ControlZone(ControlItem.StarVColorMode, restL, y, restL + btnW, y + rowH)
+            zones += ControlZone(ControlItem.StarV2D3D, restL + btnW + GAP, y, right, y + rowH)
+            y += rowH + sp
+            displayStrip = floatArrayOf(PAD, top, WIDTH_PX - PAD, y)
+            y += 10f
+        }
+
         // Across the bottom: the newest presets and Save, sharing the row.
         val shown = s.presets.take(PRESETS_SHOWN)
         val chipW = (inner - shown.size * GAP) / (shown.size + 1)
@@ -311,7 +376,7 @@ object ControlCenterLayout {
         }
         zones += ControlZone(ControlItem.SavePreset, WIDTH_PX - PAD - chipW, y, WIDTH_PX - PAD, y + ROW_H, enabled = s.windows > 0)
         y += ROW_H + PAD
-        return Layout(zones, headings, y, bar, strip)
+        return Layout(zones, headings, y, bar, strip, displayStrip, brightnessBar)
     }
 }
 
@@ -421,6 +486,18 @@ class ControlCenter {
             ControlItem.Snap -> ControlCenterAction.ToggleSnap
             ControlItem.SpeedDown -> ControlCenterAction.Speed(-ControlCenterLayout.SPEED_STEP)
             ControlItem.SpeedUp -> ControlCenterAction.Speed(ControlCenterLayout.SPEED_STEP)
+            is ControlItem.StarVBrightnessDown -> ControlCenterAction.StarVBrightness(
+                (item.level - 1).coerceAtLeast(StarVViewProtocol.BRIGHTNESS_MIN)
+            )
+            is ControlItem.StarVBrightnessUp -> ControlCenterAction.StarVBrightness(
+                (item.level + 1).coerceAtMost(StarVViewProtocol.BRIGHTNESS_MAX)
+            )
+            is ControlItem.StarVBrightnessBar -> {
+                val bar = layout.brightnessBar ?: return ControlCenterAction.Nothing
+                ControlCenterAction.StarVBrightness(ControlCenterLayout.brightnessAt(x, bar))
+            }
+            ControlItem.StarVColorMode -> ControlCenterAction.StarVCycleColorMode
+            ControlItem.StarV2D3D -> ControlCenterAction.StarVToggle2D3D
             is ControlItem.SpeedBar -> {
                 val delta = ControlCenterLayout.speedAt(x, layout.speedBar) - item.speed
                 if (delta == 0) ControlCenterAction.Nothing else ControlCenterAction.Speed(delta)
