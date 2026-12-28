@@ -626,7 +626,6 @@
     <string name="home_spatial_reset_done">As configurações de Janelas espaciais voltaram ao padrão do Pocket XR.</string>
     <string name="home_display_number">Tela %1$d</string>
     <string name="home_display_went_away">A tela dos óculos foi desconectada.</string>
-    <string name="home_glasses_report_saved">Relatório dos óculos salvo: %1$s</string>
     <string name="home_glasses_report_not_saved">Relatório dos óculos feito (não salvo)</string>
     <string name="home_keep_phone_app_open">Mantenha o app aberto no celular para usar os óculos.</string>
     <string name="home_basic_surface_failed">%1$s A superfície básica também falhou: %2$s</string>
@@ -1217,6 +1216,7 @@
     <string name="spatial_card_close_window">Fechar janela</string>
     <string name="spatial_wide_view">Visão larga</string>
     <string name="spatial_wide_view_tip">Visão larga dá a este app uma tela na horizontal. Alguns apps não se ajustam bem; toque de novo para desativar.</string>
+    <string name="spatial_stale_density_hint">Se o texto estiver com o tamanho errado, pressione a seta redonda acima desta janela para reiniciar o app.</string>
     <string name="spatial_wide_view_cannot_disable">Este app só roda na horizontal, então Visão larga fica ativada.</string>
     <string name="spatial_fix_open_shizuku">Abrir o Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Permitir Pocket XR no Shizuku</string>

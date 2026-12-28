@@ -403,7 +403,11 @@ object HeadTracker {
         stop()
         // Unreleased: the XBX A01's heartbeat outlives head tracking ([McuHeartbeat]), but not Pocket XR. On its own thread:
         // it can wait for a handshake in hand, too long for the main one.
-        Thread({ McuHeartbeat.stop() }, "PocketXR-MCU-stop").start()
+        // XBX glasses left in 3D go back to 2D first, while the link is still there.
+        Thread({
+            XbxStereo.leave("Exit Pocket XR")
+            McuHeartbeat.stop()
+        }, "PocketXR-MCU-stop").start()
     }
 
     @Synchronized
@@ -1126,6 +1130,7 @@ object HeadTracker {
                 synchronized(usbAsk) { usbAsk.unplugged() }
                 _usbAsksSpent.value = false
                 GlassesDisplayControl.usbUnplugged(device.productName ?: "XREAL glasses")
+                XbxStereo.usbUnplugged()
                 return
             }
             val isViture = com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId) &&

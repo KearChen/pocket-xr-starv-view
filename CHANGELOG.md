@@ -2,12 +2,46 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.9.6: 3D on the XREAL XBX A01+
+
+- **3D on the XREAL XBX A01 and A01+.** The 3D button did nothing on these glasses. It now switches them to 3D, where
+  each eye gets its own half of the picture, and they go back to 2D when the Space closes. A tester with a Galaxy Z
+  Flip 6 worked out the glasses' own command for it and tried a test build with the XBX A01+. 3D, 2D, side by side video
+  and AI 3D worked, with the phone open and folded. Not tried on the A01 yet.
+- **The phone shows whether the XBX glasses are in 2D or 3D.** The Menu could still say 3D after they were unplugged, and
+  it called them Air glasses. Both should be right now. Found while checking the same tester's logs. Not tried on a
+  phone yet.
+- **Save logs to Downloads.** For when Send logs doesn't work. It's next to Send logs, and the glasses report and head
+  tracking diagnostics now leave a copy in Downloads too. For the same tester, whose files would not save to Google
+  Drive. Why isn't known. Not tried on a phone yet.
+- **The top of the trackpad's Menu should show all of its text.** The line that says to plug in your glasses takes two
+  lines in Russian and German and the second one was cut off. At a larger text size every language was, and so were the
+  labels of the round buttons and the window layouts. They now make room for their text. Reported by Anton Kravchenko.
+  Checked in every language up to twice the usual text size, but not on a phone yet.
+
+## 1.9.5: The whole Back question, and wrong text sizes after Wide view
+
+- **The "Back might close" question should show all of its text and all three buttons.** The end of its text was cut off
+  and its Close window button was never drawn. The text now shrinks or takes a second line to fit. The other messages
+  shown over a window fit their text the same way. Found in a video from Anton Kravchenko, in Russian, but English was
+  cut off too. Not tried on glasses yet.
+- **A way to put right text that is the wrong size after Wide view.** In the same video YouTube's titles beside the player
+  were about twice their usual size and broke in the middle of words. YouTube probably keeps the size from before Wide
+  view was turned on. That isn't proven and hasn't been seen on another phone yet. After a big change Pocket XR now says
+  to press the round arrow above the window, and that then closes the app fully before it starts again. It goes back to
+  the app's first page. Not tried on a phone or glasses yet.
+
+## 1.9.4: Fewer crashes and unwanted phone locks
 
 - **Fewer crashes and freezes.** From Google Play's crash reports. Pocket XR should no longer close when another app's
   notification can't be read on Android 17, when a helper command is cut short, or when a PC screen gets sound before its
   audio is ready. Closing a PC screen while a picture is still arriving should no longer crash either. The once a second
   tracking log no longer runs where a slow USB answer from Android could freeze the app. Not tried on a phone yet.
+- **The phone should no longer lock when a window changes size.** On a vivo phone with Android 17 the logs showed the
+  phone locking within a second of almost every size change. There Pocket XR now gives the window a new display of the
+  right size and moves the app to it. Other phones change over only if they lock the same way twice, and stay as they are
+  otherwise. Reported by Anton Kravchenko. Why that phone locks isn't known, and this hasn't been tried on one yet.
+- **Send logs includes the phone's text size and display size.** It helps find out why a layout looks wrong.
 
 ## 1.9.3: Windows should fill again after you unlock the phone
 

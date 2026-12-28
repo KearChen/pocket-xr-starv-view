@@ -626,7 +626,6 @@
     <string name="home_spatial_reset_done">Le impostazioni di Finestre spaziali sono tornate ai valori predefiniti di Pocket XR.</string>
     <string name="home_display_number">Display %1$d</string>
     <string name="home_display_went_away">Il display degli occhiali è scomparso.</string>
-    <string name="home_glasses_report_saved">Rapporto occhiali salvato: %1$s</string>
     <string name="home_glasses_report_not_saved">Rapporto occhiali creato (non salvato)</string>
     <string name="home_keep_phone_app_open">Tieni aperta l\'app sul telefono per usare gli occhiali.</string>
     <string name="home_basic_surface_failed">%1$s Anche la superficie di base non è riuscita: %2$s</string>
@@ -1217,6 +1216,7 @@
     <string name="spatial_card_close_window">Chiudi finestra</string>
     <string name="spatial_wide_view">Vista larga</string>
     <string name="spatial_wide_view_tip">Vista larga dà a questa app uno schermo orizzontale. Alcune app non si dispongono bene; tocca di nuovo per disattivarla.</string>
+    <string name="spatial_stale_density_hint">Se il testo ha dimensioni sbagliate, premi la freccia rotonda sopra questa finestra per riavviare l\'app.</string>
     <string name="spatial_wide_view_cannot_disable">Questa app funziona solo in orizzontale, quindi Vista larga resta attiva.</string>
     <string name="spatial_fix_open_shizuku">Apri Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Consenti Pocket XR in Shizuku</string>

@@ -608,7 +608,6 @@
     <string name="home_spatial_reset_done">空间窗口设置已恢复为 Pocket XR 的默认值。</string>
     <string name="home_display_number">显示屏 %1$d</string>
     <string name="home_display_went_away">眼镜显示屏已断开。</string>
-    <string name="home_glasses_report_saved">眼镜报告已保存：%1$s</string>
     <string name="home_glasses_report_not_saved">眼镜报告已生成（未保存）</string>
     <string name="home_keep_phone_app_open">要使用眼镜，请保持手机上的应用处于打开状态。</string>
     <string name="home_basic_surface_failed">%1$s 基础画面也失败了：%2$s</string>
@@ -1201,6 +1200,7 @@
     <string name="spatial_card_close_window">关闭窗口</string>
     <string name="spatial_wide_view">宽屏视图</string>
     <string name="spatial_wide_view_tip">“宽屏视图”会给此应用一个横向屏幕。有些应用的布局可能不理想；再点一次即可关闭。</string>
+    <string name="spatial_stale_density_hint">如果文字大小不对，请按此窗口上方的圆形箭头重新启动应用。</string>
     <string name="spatial_wide_view_cannot_disable">此应用只能横向运行，因此“宽屏视图”会保持开启。</string>
     <string name="spatial_fix_open_shizuku">打开 Shizuku</string>
     <string name="spatial_fix_allow_shizuku">在 Shizuku 中允许 Pocket XR</string>

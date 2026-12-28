@@ -53,7 +53,19 @@ object SendLogs {
      * logs takes quite long. So long that I whish there were a progress screen"; 38 s on his Galaxy S20 for 64 MB of logs):
      * a dialog with a progress bar and how many log files are done stays up until the email opens.
      */
-    fun send(context: Context, owner: LifecycleOwner) {
+    fun send(context: Context, owner: LifecycleOwner) = make(context, owner) { file, info -> open(context, file, info) }
+
+    /** A tester's ask: the same zip in the phone's Downloads, to share in their own way. */
+    fun save(context: Context, owner: LifecycleOwner) = make(context, owner) { file, _ ->
+        val copy = withContext(Dispatchers.IO) {
+            runCatching { file.inputStream().use { Downloads.save(context.applicationContext, file.name, "application/zip", it) } }
+        }
+        copy.onSuccess { Log.i(TAG, "logs saved in Downloads as $it") }.onFailure { Log.w(TAG, "logs not saved in Downloads: ${it.message}") }
+        val said = copy.fold({ context.getString(R.string.pad_layouts_in_downloads, it) }, { context.getString(R.string.home_logs_not_zipped, it.message) })
+        Toast.makeText(context, said, Toast.LENGTH_LONG).show()
+    }
+
+    private fun make(context: Context, owner: LifecycleOwner, then: suspend (File, LogBundle.Info) -> Unit) {
         val bar = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
         val count = android.widget.TextView(context).apply { gravity = android.view.Gravity.END }
         val pad = (20 * context.resources.displayMetrics.density).toInt()
@@ -83,7 +95,7 @@ object SendLogs {
         owner.lifecycleScope.launch {
             val made = withContext(Dispatchers.IO) { runCatching { build(context, progress) } }
             runCatching { dialog.dismiss() }
-            made.onSuccess { (file, info) -> open(context, file, info) }
+            made.onSuccess { (file, info) -> then(file, info) }
                 .onFailure {
                     Log.w(TAG, "logs not zipped: ${it.javaClass.simpleName}: ${it.message}")
                     Toast.makeText(context, context.getString(R.string.home_logs_not_zipped, it.message), Toast.LENGTH_LONG).show()
@@ -109,8 +121,15 @@ object SendLogs {
             android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             glasses = glasses,
             timeUtc = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date()),
+            screen = screen(context),
         )
     }
+
+    private fun screen(context: Context): String? = runCatching {
+        val c = context.resources.configuration
+        val bold = if (Build.VERSION.SDK_INT >= 31) c.fontWeightAdjustment.takeIf { it != android.content.res.Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED } else null
+        LogBundle.screenLine(c.screenWidthDp, c.screenHeightDp, c.densityDpi, android.util.DisplayMetrics.DENSITY_DEVICE_STABLE, c.fontScale, bold, c.locales[0].toLanguageTag())
+    }.getOrNull()
 
     internal fun build(context: Context, progress: ((Int, Int) -> Unit)? = null): Pair<File, LogBundle.Info> {
         AppLogFile.flush()

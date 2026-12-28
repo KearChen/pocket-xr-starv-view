@@ -635,7 +635,6 @@
     <string name="home_spatial_reset_done">Настройки пространственных окон вернулись к значениям Pocket XR по умолчанию.</string>
     <string name="home_display_number">Дисплей %1$d</string>
     <string name="home_display_went_away">Дисплей очков пропал.</string>
-    <string name="home_glasses_report_saved">Отчёт об очках сохранён: %1$s</string>
     <string name="home_glasses_report_not_saved">Отчёт об очках создан (не сохранён)</string>
     <string name="home_keep_phone_app_open">Не закрывайте приложение на телефоне, чтобы пользоваться очками.</string>
     <string name="home_basic_surface_failed">%1$s Простая поверхность тоже не сработала: %2$s</string>
@@ -1227,6 +1226,7 @@
     <string name="spatial_card_close_window">Закрыть окно</string>
     <string name="spatial_wide_view">Широкий вид</string>
     <string name="spatial_wide_view_tip">«Широкий вид» даёт этому приложению горизонтальный экран. Некоторые приложения плохо выглядят; нажмите снова, чтобы выключить.</string>
+    <string name="spatial_stale_density_hint">Если размер текста неправильный, нажмите круглую стрелку над этим окном, чтобы перезапустить приложение.</string>
     <string name="spatial_wide_view_cannot_disable">Это приложение работает только в горизонтальном режиме, поэтому «Широкий вид» остаётся включённым.</string>
     <string name="spatial_fix_open_shizuku">Открыть Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Разрешить Pocket XR в Shizuku</string>

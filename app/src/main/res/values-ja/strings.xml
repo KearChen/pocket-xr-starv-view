@@ -608,7 +608,6 @@
     <string name="home_spatial_reset_done">空間ウィンドウの設定を Pocket XR の初期設定に戻しました。</string>
     <string name="home_display_number">ディスプレイ %1$d</string>
     <string name="home_display_went_away">グラスのディスプレイが切断されました。</string>
-    <string name="home_glasses_report_saved">グラスのレポートを保存しました: %1$s</string>
     <string name="home_glasses_report_not_saved">グラスのレポートを作成しました（未保存）</string>
     <string name="home_keep_phone_app_open">グラスを使うには、スマホのアプリを開いたままにしてください。</string>
     <string name="home_basic_surface_failed">%1$s 基本表示も失敗しました: %2$s</string>
@@ -1197,6 +1196,7 @@
     <string name="spatial_card_close_window">ウィンドウを閉じる</string>
     <string name="spatial_wide_view">ワイド表示</string>
     <string name="spatial_wide_view_tip">ワイド表示では、このアプリに横向きの画面を割り当てます。うまくレイアウトされないアプリもあります。もう一度タップするとオフになります。</string>
+    <string name="spatial_stale_density_hint">文字の大きさがおかしいときは、このウィンドウの上の丸い矢印を押してアプリを開き直してください。</string>
     <string name="spatial_wide_view_cannot_disable">このアプリは横向きでしか動作しないため、ワイド表示はオンのままです。</string>
     <string name="spatial_fix_open_shizuku">Shizuku を開く</string>
     <string name="spatial_fix_allow_shizuku">Shizuku で Pocket XR を許可</string>

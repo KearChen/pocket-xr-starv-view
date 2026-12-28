@@ -626,7 +626,6 @@
     <string name="home_spatial_reset_done">Los ajustes de Ventanas espaciales volvieron a los valores de Pocket XR.</string>
     <string name="home_display_number">Pantalla %1$d</string>
     <string name="home_display_went_away">La pantalla de las gafas se desconectó.</string>
-    <string name="home_glasses_report_saved">Informe de las gafas guardado: %1$s</string>
     <string name="home_glasses_report_not_saved">Informe de las gafas creado (no guardado)</string>
     <string name="home_keep_phone_app_open">Mantén abierta la app del teléfono para usar las gafas.</string>
     <string name="home_basic_surface_failed">%1$s La superficie básica también falló: %2$s</string>
@@ -1217,6 +1216,7 @@
     <string name="spatial_card_close_window">Cerrar ventana</string>
     <string name="spatial_wide_view">Vista ancha</string>
     <string name="spatial_wide_view_tip">Vista ancha da a esta app una pantalla horizontal. Algunas apps no se ven bien; toca de nuevo para desactivarla.</string>
+    <string name="spatial_stale_density_hint">Si el texto se ve con un tamaño incorrecto, pulsa la flecha redonda encima de esta ventana para reiniciar la app.</string>
     <string name="spatial_wide_view_cannot_disable">Esta app solo funciona en horizontal, así que Vista ancha sigue activada.</string>
     <string name="spatial_fix_open_shizuku">Abrir Shizuku</string>
     <string name="spatial_fix_allow_shizuku">Permitir Pocket XR en Shizuku</string>
