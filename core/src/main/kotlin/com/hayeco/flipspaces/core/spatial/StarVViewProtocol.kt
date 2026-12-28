@@ -147,6 +147,10 @@ object StarVViewProtocol {
     fun parse2D3D(p: ByteArray, size: Int): Int? =
         parseDisplayValue(p, size, SUB_GET_2D3D)?.takeIf { it in TWO_D3D_MIN..TWO_D3D_MAX }
 
+    /** Firmware 2D/3D state matching the Space's [view]: 3D side by side asks the glasses for 3D, flat 2D for 2D. */
+    fun twoDThreeDFor(view: GlassesView): Int =
+        if (view == GlassesView.SBS_3D) THREE_D else TWO_D
+
     /** Last display settings read from or written to the glasses. Null fields mean "not known yet". */
     data class DisplayState(
         val brightness: Int? = null,

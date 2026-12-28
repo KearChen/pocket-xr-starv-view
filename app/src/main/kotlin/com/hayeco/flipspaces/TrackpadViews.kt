@@ -733,10 +733,6 @@ interface PadHost {
     fun starvColorMode(): Int?
     fun starvColorModeChosen(mode: Int)
 
-    /** StarV View 2D/3D state (1 = 2D, 2 = 3D), or null while it is being read. */
-    fun starvTwoDThreeD(): Int?
-    fun starvTwoDThreeDChosen(state: Int)
-
     /** 1.2.3 (issue 58): the focused window's label and whether its app shows Side by side 3D, or null with none focused. */
     fun focusedSideBySide(): Pair<String, Boolean>?
 
@@ -3005,23 +3001,6 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                         host.starvColorMode()
                     } else {
                         host.starvColorModeChosen((mode + 1) % 3)
-                        buildDrawer()
-                    }
-                })
-            }
-            MenuItem.STARV_2D3D -> {
-                val state = host.starvTwoDThreeD()
-                val value = when (state) {
-                    1 -> c.getString(R.string.pad_starv_2d)
-                    2, 3 -> c.getString(R.string.pad_starv_3d)
-                    else -> c.getString(R.string.pad_starv_reading)
-                }
-                listOf(row(R.drawable.ic_cover_view, c.getString(R.string.pad_starv_2d3d, value),
-                    subtitle = c.getString(R.string.pad_starv_2d3d_subtitle)) {
-                    if (state == null) {
-                        host.starvTwoDThreeD()
-                    } else {
-                        host.starvTwoDThreeDChosen(if (state == 1) 2 else 1)
                         buildDrawer()
                     }
                 })

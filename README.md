@@ -17,9 +17,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 - **空间交互**：手机触控板 / 飞鼠操控、多窗口悬浮、控制中心（头部追踪模式、窗口吸附、窗口排列：左右并排 /
   主窗口+侧边 / 上下堆叠 / 扇形 / 整体调整）。
 - **240 → 120 Hz**：2D 模式下自动请求 1920×1080 @ 120 Hz（小米系统锁 60 Hz 的解法见下文）。
-- **眼镜显示设置**：连接 StarV View 后，**眼镜里的控制中心**新增「眼镜显示」一栏，直接调亮度（− / 进度条 / ＋）、
-  色彩模式（循环切换）和 2D / 3D 显示；手机触控板菜单也保留同样三项。全部通过 USB HID 控制接口 3 直接读写眼镜固件
-  （自动读取当前状态，写入后回读确认），无需原厂 MYVU App。
+- **眼镜显示设置**：连接 StarV View 后，**眼镜里的控制中心**和**手机触控板菜单**保留「眼镜显示」一栏，直接调亮度（− / 进度条 / ＋）
+  与色彩模式（循环切换）；2D / 3D 合并到**启动器的 3D 按钮**：按一下同时切换 Pocket XR 的 Space 视图（2D / 左右分屏 3D）
+  与 StarV View 固件的 2D / 3D 状态。全部通过 USB HID 控制接口 3 直接读写眼镜固件（自动读取当前状态，写入后回读确认），
+  无需原厂 MYVU App。
 
 > 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.3，未做改动。
 
@@ -27,10 +28,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB，含控制中心眼镜显示调节：亮度 / 色彩模式 / 2D-3D）
+- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB；控制中心 / 手机菜单保留亮度和色彩模式，启动器 3D 按钮同时切 Space 视图与眼镜固件 2D/3D）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`1883C36C54541A4DBCBFE645E588351FA42A759ABF72D7BF546ADECA55F47037`
+- SHA-256：`6B0C44E2166AAB878087FAC91C890C68AAA37F36507CF6B38A75F1ACEA5A0013`
 
 安装：
 
@@ -53,23 +54,30 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 
 ## 眼镜显示设置
 
-连接 StarV View 后，调节入口有两处：
+连接 StarV View 后，亮度 / 色彩模式在控制中心和手机触控板菜单里调，2D / 3D 用启动器的 3D 按钮联动切换：
 
-**1. 眼镜里的控制中心（推荐）**：三指下滑（或在触控板菜单点「打开控制中心」）呼出控制中心，
-在底部「眼镜显示」一栏直接操作：
+**1. 启动器 3D 按钮（2D / 3D 联动）**：在眼镜里的空间启动器顶栏点「3D」按钮，Pocket XR 会同时：
+
+- 切换 Space 的显示视图：2D ↔ 左右分屏 3D（每眼 1920×1080）；
+- 通过 USB HID 控制接口 3 把 StarV View 固件的 2D / 3D 一起切过去（`twoDThreeD` 1 ↔ 2）。
+
+切换后眼镜会重新枚举显示模式：固件 2D 时是 1920×1080 @ 120 Hz 单画面，固件 3D 时是 3840×1080 @ 60 Hz 左右分屏。
+新版已去掉控制中心 / 手机触控板菜单里单独的「2D / 3D 显示」项，避免两个入口状态不一致；启动器按钮是唯一的 2D / 3D 入口。
+
+**2. 眼镜里的控制中心**：三指下滑（或在触控板菜单点「打开控制中心」）呼出控制中心，
+在底部「眼镜显示」一栏操作：
 
 - **亮度**：点 `−` / `＋` 按 1–10 级步进，或直接点进度条选级别。
 - **色彩模式**：点按在模式 1 / 2 / 3 之间循环切换。
-- **2D / 3D 显示**：点按在 2D 与 3D 之间切换。
 
 该栏只在检测到 StarV View 时出现；拔掉眼镜后控制中心恢复原布局。
 
-**2. 手机触控板菜单**：在「眼镜」分组里同样保留「眼镜亮度」「色彩模式」「2D / 3D 显示」三项，
-方便在手机上调。
+**3. 手机触控板菜单**：在「眼镜」分组里同样保留「眼镜亮度」「色彩模式」两项，方便在手机上调。
 
-两处都直接走 StarV View 的 USB HID 控制通道，不依赖原厂 App；打开控制中心 / 菜单时自动读取当前值，
-写入后在后台线程发送并回读确认。已在小米 17 Pro（Android 17）+ StarV View XGG010C 上实机验证控制中心
-读取当前状态（亮度 5 / 10、色彩模式 1、3D）及亮度、色彩模式、2D/3D 写入与恢复均正常。
+所有写入都直接走 StarV View 的 USB HID 控制通道，不依赖原厂 App；打开控制中心 / 菜单时自动读取当前值，
+写入后在后台线程发送并回读确认。已在小米 17 Pro（Android 17）+ StarV View XGG010C 上实机验证：
+启动器 3D 按钮双向切换（2D → 3D、3D → 2D）时 Space 视图与固件状态同步，日志确认固件 `1 → 2` / `2 → 1`、
+显示模式在 1920×1080@120 与 3840×1080@60 间切换；新版控制中心只保留亮度与色彩模式（见下方实机截图）。
 
 ## 首次准备
 
@@ -82,7 +90,7 @@ Pocket XR 需要启用系统设置里的「无线调试」并完成配对（用�
 
 ## 实机截图
 
-以下截图通过 `scrcpy --display-id=2` 直接抓取 StarV View（XGG010C，1920×1080）眼镜显示屏画面，
+以下截图通过 `adb screencap -d <眼镜物理屏 id>` 直接抓取 StarV View（XGG010C）眼镜显示屏画面，
 测试机：小米 25098PN5AC（Android 17）。
 
 <table>
@@ -109,10 +117,18 @@ Pocket XR 需要启用系统设置里的「无线调试」并完成配对（用�
     <td colspan="2" align="center">控制中心：头部追踪已选中「身体锚定 3DoF」，支持窗口吸附与 2 个窗口的排列（左右并排 / 主窗口+侧边 / 上下堆叠 / 扇形 / 整体调整）</td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/media/starv-view/06-control-center-starv-display.png" width="720" alt="控制中心底部新增眼镜显示：亮度进度条、色彩模式、2D / 3D 显示"></td>
+    <td colspan="2" align="center"><img src="docs/media/starv-view/06-control-center-starv-display.png" width="720" alt="控制中心底部眼镜显示：亮度进度条、色彩模式，已去掉单独的 2D / 3D 按钮"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center">控制中心底部「眼镜显示」：亮度 5 / 10 进度条（− / ＋）、色彩模式 1、2D / 3D 显示 3D（连接 StarV View 时出现）</td>
+    <td colspan="2" align="center">控制中心底部「眼镜显示」：只保留亮度 7 / 10 进度条（− / ＋）与色彩模式 1；2D / 3D 已合并到启动器 3D 按钮</td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/starv-view/07-launcher-3d-off.png" width="420" alt="启动器 3D 按钮：3D · 关（固件 2D，1920×1080）"></td>
+    <td><img src="docs/media/starv-view/08-launcher-3d-on.png" width="420" alt="启动器 3D 按钮：3D · 开（固件 3D 左右分屏，3840×1080）"></td>
+  </tr>
+  <tr>
+    <td align="center">启动器 3D 按钮「3D · 关」：Space 2D + 固件 2D（1920×1080 @ 120 Hz）</td>
+    <td align="center">启动器 3D 按钮「3D · 开」：Space 左右分屏 3D + 固件 3D（3840×1080 @ 60 Hz）</td>
   </tr>
 </table>
 
@@ -191,6 +207,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 新增 `core/.../spatial/StarVViewProtocol.kt`、`app/.../spatial/StarVViewLink.kt`、`core/src/test/.../StarVViewProtocolTest.kt`
 - 修改 `GlassesProfile.kt`、`HeadTracker.kt`、`SpaceStore.kt`、`WideCanvas.kt`、`Tour.kt`、`app/src/main/res/xml/usb_glasses.xml`
 - 新增枚举 `GlassesModel.STARV_VIEW`（默认轴向 `AxisMap.XRIGHT_ZUP_YFRONT`，FOV 50°），`Tour` 标为未列出 / 未测试
+- 眼镜显示控制：新增 StarV View 固件 HID 控制（亮度 / 色彩模式 / 2D-3D）；2D/3D 联动到启动器 3D 按钮（`SpaceActivity.switchView` 同时写 `SpaceStore.view` 和 `StarVViewControl.set2D3D`），控制中心和手机触控板菜单只保留亮度 / 色彩模式；StarV 不再由 `followGlasses` 反向覆盖视图，避免切换固件时短暂回退 2D
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 

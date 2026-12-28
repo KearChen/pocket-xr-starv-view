@@ -1199,11 +1199,6 @@ open class TrackpadActivity : Activity(), PadHost {
         return starvState.colorMode
     }
 
-    override fun starvTwoDThreeD(): Int? {
-        starvMaybeRead()
-        return starvState.twoDThreeD
-    }
-
     private fun starvMaybeRead() {
         if (starvState.complete || starvBusy) return
         if (SystemClock.elapsedRealtime() - starvLastAttemptMs < STARV_RETRY_MS) return
@@ -1274,27 +1269,6 @@ open class TrackpadActivity : Activity(), PadHost {
                     Log.i(TAG, "StarV View colour mode set to $applied")
                 } else {
                     Log.w(TAG, "StarV View colour mode set to $v failed")
-                }
-                screen.refreshDrawer()
-            }
-        }, "starv-display").start()
-    }
-
-    override fun starvTwoDThreeDChosen(state: Int) {
-        val v = state.coerceIn(
-            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D3D_MIN,
-            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D3D_MAX,
-        )
-        starvState = starvState.copy(twoDThreeD = v)
-        Thread({
-            val applied = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.set2D3D(this, v) }.getOrNull()
-            runOnUiThread {
-                if (applied != null) {
-                    starvLastAttemptMs = SystemClock.elapsedRealtime()
-                    starvState = starvState.copy(twoDThreeD = applied)
-                    Log.i(TAG, "StarV View 2D/3D state set to $applied")
-                } else {
-                    Log.w(TAG, "StarV View 2D/3D state set to $v failed")
                 }
                 screen.refreshDrawer()
             }

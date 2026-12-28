@@ -358,16 +358,6 @@ internal object ControlCenterPainter {
                 centred(c, t(R.string.pad_starv_color_mode, value), cx, cy + 8f, 23f, WHITE, bold, r.width() - 52f)
                 chevron(c, r.right - 22f, cy, white(0.55f))
             }
-            ControlItem.StarV2D3D -> {
-                surface(c, r, r.height() / 2f, hot, 0.06f)
-                val value = when (s.starvTwoDThreeD) {
-                    StarVViewProtocol.TWO_D -> t(R.string.pad_starv_2d)
-                    StarVViewProtocol.THREE_D -> t(R.string.pad_starv_3d)
-                    else -> t(R.string.pad_starv_reading)
-                }
-                centred(c, t(R.string.pad_starv_2d3d, value), cx, cy + 8f, 23f, WHITE, bold, r.width() - 52f)
-                chevron(c, r.right - 22f, cy, white(0.55f))
-            }
             // Painted first, under minus and plus ([speedBar]).
             is ControlItem.SpeedBar -> Unit
             ControlItem.Recentre -> {

@@ -15,7 +15,7 @@ class StarVDisplayControlTest {
     fun theStarVRowFitsInTheViewAndDoesNotChangeTheDefaultCard() {
         val c = ControlCenter()
         val plain = ControlCenterLayout.layout(ControlCenterState(windows = 2, presets = listOf("A", "B", "C")))
-        assertFalse(plain.zones.any { it.item is ControlItem.StarVBrightnessBar || it.item is ControlItem.StarVColorMode || it.item is ControlItem.StarV2D3D })
+        assertFalse(plain.zones.any { it.item is ControlItem.StarVBrightnessBar || it.item is ControlItem.StarVColorMode })
         val starv = ControlCenterLayout.layout(
             ControlCenterState(
                 windows = 2,
@@ -23,7 +23,6 @@ class StarVDisplayControlTest {
                 starv = true,
                 starvBrightness = 5,
                 starvColorMode = 0,
-                starvTwoDThreeD = 1,
             )
         )
         assertNotNull(starv.displayStrip)
@@ -51,10 +50,10 @@ class StarVDisplayControlTest {
     }
 
     @Test
-    fun pressesReturnBrightnessColourAnd2D3DActions() {
+    fun pressesReturnBrightnessAndColourActions() {
         val c = ControlCenter()
         c.open(0f, 0f, 0L)
-        val state = ControlCenterState(starv = true, starvBrightness = 5, starvColorMode = 0, starvTwoDThreeD = 1)
+        val state = ControlCenterState(starv = true, starvBrightness = 5, starvColorMode = 0)
         val l = ControlCenterLayout.layout(state)
         fun pressAt(x: Float, item: ControlItem): ControlCenterAction {
             val z = l.zones.first { it.item == item }
@@ -70,7 +69,6 @@ class StarVDisplayControlTest {
         assertEquals(ControlCenterAction.StarVBrightness(4), press(ControlItem.StarVBrightnessDown(5)))
         assertEquals(ControlCenterAction.StarVBrightness(6), press(ControlItem.StarVBrightnessUp(5)))
         assertEquals(ControlCenterAction.StarVCycleColorMode, press(ControlItem.StarVColorMode))
-        assertEquals(ControlCenterAction.StarVToggle2D3D, press(ControlItem.StarV2D3D))
         val bar = l.brightnessBar!!
         assertEquals(ControlCenterAction.StarVBrightness(1), pressAt(bar[0] + 1f, ControlItem.StarVBrightnessBar(5)))
         assertEquals(ControlCenterAction.StarVBrightness(10), pressAt(bar[2] - 1f, ControlItem.StarVBrightnessBar(5)))
@@ -79,5 +77,11 @@ class StarVDisplayControlTest {
         assertFalse(low.zones.first { it.item is ControlItem.StarVBrightnessDown }.enabled)
         val high = ControlCenterLayout.layout(state.copy(starvBrightness = 10))
         assertFalse(high.zones.first { it.item is ControlItem.StarVBrightnessUp }.enabled)
+    }
+
+    @Test
+    fun spaceViewMapsToTheGlassesFirmware2D3DState() {
+        assertEquals(StarVViewProtocol.THREE_D, StarVViewProtocol.twoDThreeDFor(GlassesView.SBS_3D))
+        assertEquals(StarVViewProtocol.TWO_D, StarVViewProtocol.twoDThreeDFor(GlassesView.FLAT_2D))
     }
 }

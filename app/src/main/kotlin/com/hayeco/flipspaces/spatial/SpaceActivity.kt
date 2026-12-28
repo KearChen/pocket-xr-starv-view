@@ -1628,7 +1628,9 @@ class SpaceActivity : Activity() {
         val flat = heldFlatFor()
         // 1.6.29: the glasses' own 3D button (glasses Pocket XR cannot switch): the view follows it, remembered.
         // 1.6.42: on VITURE glasses through the bridge, not while a switch Pocket XR just asked for is still under way.
-        if (flat == null) com.hayeco.flipspaces.core.spatial.ViewModeChoice.followGlasses(store.view, triples, wideKind(store), !store.model.isXreal && !(bridgeStereo(store) && GlassesBridgeStereo.askedRecently()))?.let { next ->
+        // StarV View's firmware 2D/3D follows the launcher's 3D button (switchView), never the other way: while its
+        // display reconnects after a switch, the old 2D modes must not turn the view back to 2D.
+        if (flat == null) com.hayeco.flipspaces.core.spatial.ViewModeChoice.followGlasses(store.view, triples, wideKind(store), !store.model.isXreal && store.model != com.hayeco.flipspaces.core.spatial.GlassesModel.STARV_VIEW && !(bridgeStereo(store) && GlassesBridgeStereo.askedRecently()))?.let { next ->
             store.view = next
             Log.i(MODE_TAG, "view switched to ${next.label} (the glasses' own 3D switch: modes ${triples.joinToString { "${it.first}x${it.second}" }}); remembered for the next plug-in")
         }
@@ -1699,8 +1701,34 @@ class SpaceActivity : Activity() {
     /** 1.6.42: VITURE glasses with the Pocket XR Glasses Bridge installed: Pocket XR switches their 2D / 3D through it. */
     private fun bridgeStereo(store: SpaceStore): Boolean = GlassesBridgeStereo.available(this, store.model)
 
-    /** Only the glasses' own button switches their 3D: every glasses but XREAL's, and VITURE's with the bridge. */
-    private fun glassesMenuOnly(store: SpaceStore): Boolean = !store.model.isXreal && !bridgeStereo(store)
+    /** Only the glasses' own button switches their 3D: every glasses but XREAL's, VITURE's with the bridge, and StarV View. */
+    private fun glassesMenuOnly(store: SpaceStore): Boolean =
+        !store.model.isXreal && store.model != com.hayeco.flipspaces.core.spatial.GlassesModel.STARV_VIEW && !bridgeStereo(store)
+
+    /** StarV View's firmware 2D/3D writes, off the UI thread; one switch at a time. */
+    private val starvViewWork = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "space-starv-view").apply { isDaemon = true }
+    }
+
+    /** StarV View: its firmware 2D/3D follows the Space's [view] so the launcher's 3D button switches both together. */
+    private fun setStarVDisplay(view: com.hayeco.flipspaces.core.spatial.GlassesView, why: String) {
+        val wanted = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.twoDThreeDFor(view)
+        val label = if (wanted == com.hayeco.flipspaces.core.spatial.StarVViewProtocol.THREE_D) "3D" else "2D"
+        Log.i(MODE_TAG, "StarV View firmware 2D/3D -> $label ($why)")
+        val app = applicationContext
+        starvViewWork.execute {
+            val before = runCatching { StarVViewControl.readState(app).twoDThreeD }.getOrNull()
+            if (before == wanted) {
+                Log.i(MODE_TAG, "StarV View firmware is already $label ($before)")
+            } else {
+                val applied = runCatching { StarVViewControl.set2D3D(app, wanted) }.getOrNull()
+                Log.i(MODE_TAG, "StarV View firmware 2D/3D: $before -> $applied (wanted $label=$wanted)")
+            }
+            runOnUiThread {
+                if (!isDestroyed) askForStereoMode()
+            }
+        }
+    }
 
     /** 0.5.14: the 3D / 2D switch (the launcher tile or the phone's setting): saved, then asked for. UI thread. */
     fun switchView(why: String) {
@@ -1708,9 +1736,10 @@ class SpaceActivity : Activity() {
         // 1.2.8 (Discussion #24: the Depth button did nothing that could be seen until 3D was on in the glasses' menu):
         // glasses Pocket XR cannot switch say what to do on the glasses instead.
         val modes = display?.supportedModes.orEmpty().map { Triple(it.physicalWidth, it.physicalHeight, it.refreshRate) }
+        val starv = store.model == com.hayeco.flipspaces.core.spatial.GlassesModel.STARV_VIEW
         val press = com.hayeco.flipspaces.core.spatial.DepthPress.decide(
             store.view, com.hayeco.flipspaces.core.spatial.StereoLayout.pickSbsMode(modes) != null, wideKind(store),
-            GlassesDisplayControl.linkOpen || bridgeStereo(store),
+            GlassesDisplayControl.linkOpen || bridgeStereo(store) || starv,
             glassesMenuOnly = glassesMenuOnly(store),
             // 1.6.73: VITURE glasses are switched from here only through the Pocket XR Glasses Bridge, so the notice says so.
             bridgeWouldSwitch = store.model == com.hayeco.flipspaces.core.spatial.GlassesModel.VITURE,
@@ -1727,10 +1756,16 @@ class SpaceActivity : Activity() {
         if (next == store.view) {
             Log.i(MODE_TAG, "view stays ${next.label} ($why): the glasses show ${if (shown?.eyesApart == true) "3D" else "2D"}, so it is asked for again")
             // 3D gets its own ask just below, as on any press for 3D.
-            if (next != com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D) GlassesDisplayControl.userWantsStereo("the user pressed 2D while the glasses showed 3D")
+            if (!starv && next != com.hayeco.flipspaces.core.spatial.GlassesView.SBS_3D) GlassesDisplayControl.userWantsStereo("the user pressed 2D while the glasses showed 3D")
         }
         store.view = next
         Log.i(MODE_TAG, "view switched to ${next.label} ($why); remembered for the next plug-in")
+        if (starv) {
+            // Launcher's 3D button: the Space view and the StarV View firmware 2D/3D switch together.
+            setStarVDisplay(next, why)
+            askForStereoMode()
+            return
+        }
         // 1.6.38 (Mike, 28 Nov 2026: "trying to enable 3D using the launcher button but it won't enable"; his log: the press
         // was logged, then "3D was asked for on this plug-in: the glasses' mode is left as the user set it", and nothing was
         // sent): the press is the user's own ask, so the once-a-plug-in guard, meant for the automatic ask, must not hold it.

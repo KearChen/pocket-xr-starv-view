@@ -3107,28 +3107,6 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
-    private fun toggleStarV2D3D() {
-        val previous = starvState
-        val next = if (previous.twoDThreeD == com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D) {
-            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.THREE_D
-        } else {
-            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D
-        }
-        starvState = previous.copy(twoDThreeD = next)
-        starvPending.incrementAndGet()
-        starvWork.execute {
-            val applied = runCatching { StarVViewControl.set2D3D(context, next) }.getOrNull()
-            if (applied != null) {
-                starvState = starvState.copy(twoDThreeD = applied)
-                Log.i(tag, "star view 2D/3D: $applied")
-            } else {
-                if (starvPending.get() == 1) starvState = starvState.copy(twoDThreeD = previous.twoDThreeD)
-                Log.w(tag, "star view 2D/3D $next failed")
-            }
-            starvPending.decrementAndGet()
-        }
-    }
-
     /** 0.5.37: what the Control Center shows now. */
     private fun controlState(): com.hayeco.flipspaces.core.spatial.ControlCenterState {
         val starvLink = StarVViewLink.active()
@@ -3170,7 +3148,6 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             starv = starvAvailable,
             starvBrightness = if (starvAvailable) starvState.brightness else null,
             starvColorMode = if (starvAvailable) starvState.colorMode else null,
-            starvTwoDThreeD = if (starvAvailable) starvState.twoDThreeD else null,
         )
     }
 
@@ -3292,7 +3269,6 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.OpenSettings -> openPhoneSettings(action.page)
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVBrightness -> setStarVBrightness(action.level)
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVCycleColorMode -> cycleStarVColorMode()
-            com.hayeco.flipspaces.core.spatial.ControlCenterAction.StarVToggle2D3D -> toggleStarV2D3D()
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.Closed, com.hayeco.flipspaces.core.spatial.ControlCenterAction.Nothing -> Unit
         }
     }
