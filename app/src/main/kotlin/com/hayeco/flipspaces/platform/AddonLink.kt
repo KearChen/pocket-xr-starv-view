@@ -174,7 +174,9 @@ object AddonLink {
         }
 
         override fun notes(rows: Bundle?) {
-            PhoneNotifications.update(rows ?: Bundle())
+            // Keep the rows on the same ordered main queue as notesState: when the listener connects right after a bind,
+            // notesState(false) -> clear() must not run after (and wipe) the first snapshot.
+            main.post { PhoneNotifications.update(rows ?: Bundle()) }
         }
     }
 
@@ -187,7 +189,7 @@ object AddonLink {
 
     private fun notes(on: Boolean) {
         _notesOn.value = on
-        if (!on) PhoneNotifications.update(Bundle())
+        if (!on) PhoneNotifications.clear()
     }
 
     /** Runs [block] on the add-on; [fallback] when it is not linked or the call fails. Any thread. */

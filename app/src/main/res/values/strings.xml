@@ -1319,6 +1319,11 @@
     <string name="spatial_notes_caught_up">You\'re all caught up: no notifications on your phone.</string>
     <!-- %1$d is a number of notifications not shown -->
     <string name="spatial_notes_more">%1$d more on your phone</string>
+    <!-- Spatial notification HUD (StarV View fork): small kicker above the app name -->
+    <string name="spatial_note_hud_kicker">INCOMING SIGNAL</string>
+    <string name="spatial_note_hud_open">TAP TO OPEN</string>
+    <string name="spatial_note_hud_close">DISMISS</string>
+    <string name="spatial_note_hud_more">+%1$d QUEUED</string>
     <string name="spatial_wifi_needs_shizuku">Wi-Fi needs Shizuku running to be read and changed from the Space.</string>
     <string name="spatial_wifi_add_in_settings">Add networks in the phone\'s Wi-Fi settings, opened here as a window.</string>
     <!-- Heading over the Wi-Fi network in use -->

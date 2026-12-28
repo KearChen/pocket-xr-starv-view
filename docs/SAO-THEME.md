@@ -16,6 +16,7 @@
 | 空间键盘 | `SpaceKeyboardPainter.kt` | 切角玻璃卡片和键帽、琥珀描边、SAO 粗体字母键、F / J 定位橙条、切角强调条 |
 | 窗口 HUD | `SpaceRenderer.kt` | 每个应用窗口内侧画四角琥珀括号、顶部橙色中心标记与刻度、底部青色双条、左侧细橙线 |
 | 准星 | `SpaceRenderer.kt`、`GlKit.kt` | `CIRCLE_SAO` 着色器分支：四段对角弧 + 四向刻度 + 菱形中心，配黑色底衬；按压 / 进度 / 握持填充逻辑保留 |
+| 空间通知 HUD | `NotificationHudPainter.kt`、`NotificationHud.kt` | 视野上方 32° × 9° 切角暖黑玻璃横幅：六边形网格、琥珀描边与外角括号、橙色应用图标环、`新通知接入 // 应用名` 标签、粗体标题 + 两行正文、排队计数与右侧「× 关闭」区；淡入上浮、4.2 秒后淡出 |
 
 ## 预览图
 
@@ -24,9 +25,10 @@
 ![SAO 启动器](media/starv-view/sao-launcher.png)
 ![SAO 控制中心](media/starv-view/sao-control-center.png)
 ![SAO 空间键盘](media/starv-view/sao-keyboard.png)
+![SAO 空间通知 HUD](media/starv-view/note-hud.png)
 
 真机效果：眼镜里还会叠加 GL 层的六边形背景与 3D 窗口 HUD 括号；本次改动的 `:app:testDebugUnitTest` 渲染测试见
-`LauncherShotsTest`、`ControlCenterShotsTest`、`SpatialKeyboardShotsTest`。
+`LauncherShotsTest`、`ControlCenterShotsTest`、`SpatialKeyboardShotsTest`、`NotificationHudShotsTest`。
 
 ## 字体与素材来源 / 版权说明
 

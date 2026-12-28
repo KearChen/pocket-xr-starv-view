@@ -1038,6 +1038,10 @@
     <string name="spatial_notes_allow_once">允许一次后，通知到达时就会显示在此页面上。</string>
     <string name="spatial_notes_caught_up">你已看完所有通知：手机上没有通知。</string>
     <string name="spatial_notes_more">手机上还有 %1$d 条</string>
+    <string name="spatial_note_hud_kicker">新通知接入</string>
+    <string name="spatial_note_hud_open">点击打开</string>
+    <string name="spatial_note_hud_close">关闭</string>
+    <string name="spatial_note_hud_more">还有 %1$d 条</string>
     <string name="spatial_wifi_needs_shizuku">要在空间中读取和更改 Wi-Fi，需要 Shizuku 正在运行。</string>
     <string name="spatial_wifi_add_in_settings">请在手机的 Wi-Fi 设置中添加网络，它会在这里以窗口形式打开。</string>
     <string name="spatial_wifi_connected">已连接</string>

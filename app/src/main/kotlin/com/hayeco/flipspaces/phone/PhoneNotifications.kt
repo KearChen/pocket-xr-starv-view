@@ -11,6 +11,8 @@ import android.os.Bundle
 import com.hayeco.flipspaces.Log
 import com.hayeco.flipspaces.R
 import androidx.core.app.NotificationManagerCompat
+import com.hayeco.flipspaces.core.spatial.NotificationAlertTracker
+import com.hayeco.flipspaces.core.spatial.NotificationHud
 import com.hayeco.flipspaces.core.spatial.NoteRow
 import com.hayeco.flipspaces.platform.AddonLink
 import com.hayeco.flipspaces.platform.ShizukuBridge
@@ -32,6 +34,12 @@ object PhoneNotifications {
     /** Bumped on every change, for the page to paint again. */
     @Volatile var version = 0L
         private set
+
+    /** Spatial HUD: new notifications queue here and [com.hayeco.flipspaces.spatial.SpaceRenderer] draws them. */
+    val hud = NotificationHud()
+
+    /** Which rows in the listener's snapshots are newly posted (first snapshot only primes). */
+    private val alerts = NotificationAlertTracker()
 
     private val icons = HashMap<String, Bitmap?>()
 
@@ -61,6 +69,7 @@ object PhoneNotifications {
     fun clearAll() = AddonLink.call(Unit) { it.clearNotes() }
 
     /** The add-on's rows, as [com.hayeco.flipspaces.addon.IAddonCallback.notes] describes them. Any thread. */
+    @Synchronized
     fun update(b: Bundle) {
         val keys = b.getStringArray("keys").orEmpty()
         val apps = b.getStringArray("apps").orEmpty()
@@ -69,12 +78,34 @@ object PhoneNotifications {
         val texts = b.getStringArray("texts").orEmpty()
         val posted = b.getLongArray("posted") ?: LongArray(0)
         val clearable = b.getBooleanArray("clearable") ?: BooleanArray(0)
-        rows = keys.indices.mapNotNull { i ->
+        val next = keys.indices.mapNotNull { i ->
             val pkg = packages.getOrNull(i) ?: return@mapNotNull null
             NoteRow(keys[i], apps.getOrNull(i) ?: pkg, pkg, titles.getOrNull(i).orEmpty(), texts.getOrNull(i).orEmpty(), posted.getOrElse(i) { 0L }, clearable.getOrElse(i) { false })
         }
+        val fresh = alerts.newlyPosted(next)
+        val nextKeys = next.mapTo(HashSet()) { it.key }
+        for (r in rows) if (r.key !in nextKeys) hud.withdraw(r.key)
+        rows = next
         version++
-        Log.i(TAG, "notifications updated: ${rows.size} row(s)")
+        for (r in next) hud.refresh(r)
+        for (r in fresh) {
+            hud.offer(r)
+            Log.i(TAG, "new notification for the HUD: ${r.app} / ${r.title} / ${r.text.take(60)} (${r.key})")
+        }
+        Log.i(TAG, "notifications updated: ${next.size} row(s)${if (fresh.isNotEmpty()) ", ${fresh.size} new" else ""}")
+    }
+
+    /**
+     * The listener is off or disconnected. Clear the page and the HUD, and make the next snapshot prime the alert tracker
+     * again, so the active notifications sent on reconnect do not all pop as new HUD banners.
+     */
+    @Synchronized
+    fun clear() {
+        alerts.reset()
+        hud.clear()
+        rows = emptyList()
+        version++
+        Log.i(TAG, "notifications cleared (listener off)")
     }
 
     /** The app's icon, round, 96 px, cached (main or GL thread). */

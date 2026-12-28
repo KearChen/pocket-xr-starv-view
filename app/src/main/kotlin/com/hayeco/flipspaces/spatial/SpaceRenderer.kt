@@ -36,10 +36,16 @@ import com.hayeco.flipspaces.core.spatial.KeyTarget
 import com.hayeco.flipspaces.core.spatial.Mat4
 import com.hayeco.flipspaces.core.spatial.ModeChoice
 import com.hayeco.flipspaces.core.spatial.ModeLogGate
+import com.hayeco.flipspaces.core.spatial.NotificationHud
+import com.hayeco.flipspaces.core.spatial.NotificationHudLayout
+import com.hayeco.flipspaces.core.spatial.NoteRow
 import com.hayeco.flipspaces.core.spatial.PanelCard
 import com.hayeco.flipspaces.core.spatial.PanelCulling
 import com.hayeco.flipspaces.core.spatial.PanelCurve
 import com.hayeco.flipspaces.core.spatial.PanelFocus
+import com.hayeco.flipspaces.core.spatial.PanelHit
+import com.hayeco.flipspaces.core.spatial.PanelHitTester
+import com.hayeco.flipspaces.core.spatial.Ray
 import com.hayeco.flipspaces.core.spatial.PanelResizeGate
 import com.hayeco.flipspaces.core.spatial.PanelInputMapper
 import com.hayeco.flipspaces.core.spatial.PanelMips
@@ -74,6 +80,7 @@ import com.hayeco.flipspaces.core.spatial.ViewFrustum
 import com.hayeco.flipspaces.platform.AppLauncher
 import com.hayeco.flipspaces.platform.InstalledApps
 import com.hayeco.flipspaces.platform.ShizukuBridge
+import com.hayeco.flipspaces.phone.PhoneNotifications
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import javax.microedition.khronos.egl.EGLConfig
@@ -882,13 +889,18 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val reticle = com.hayeco.flipspaces.core.spatial.ReticleAnim()
     private var controlTexture: CanvasTexture? = null
 
+    /** StarV View fork: the spatial notification HUD, painted once per note and head-locked above the view's middle. */
+    private val noteHudPanel = NotificationHudLayout.panel()
+    private var noteHudTexture: CanvasTexture? = null
+    @Volatile private var noteHudFrame: NotificationHud.Frame? = null
+
     /** Unreleased (John Davis): the keyboard in the glasses. */
     private val keyboard = SpaceKeyboard()
 
     init {
         // 0.5.11: the closed home button takes a press only while it shows ([com.hayeco.flipspaces.core.spatial.HomeReveal]).
         // 0.5.17: the open Control panel takes every press too.
-        pointer.pressFilter = { ray -> controls.isOpen || launcher.isOpen || keyboardTakes(ray) || (launcher.homeHittable && launcher.homeTile().hit(ray) != null) }
+        pointer.pressFilter = { ray -> controls.isOpen || launcher.isOpen || keyboardTakes(ray) || (launcher.homeHittable && launcher.homeTile().hit(ray) != null) || noteHudHit(ray) != null }
         // Unreleased (Mike, 13 Dec 2026): a window held from the trackpad is let go while the launcher is open.
         pointer.launcherOpen = { controls.isOpen || launcher.isOpen }
         // Unreleased (Mike, 23 Dec 2026): the trackpad picks the spatial keyboard up with a click, as it does a window.
@@ -906,6 +918,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         tileTextures.clear()
         controlTexture?.release()
         controlTexture = null
+        noteHudTexture?.release()
+        noteHudTexture = null
+        noteHudFrame = null
         releaseKeyboardTextures()
         // 0.5.21: the frame record's row texture went with the old context.
         recordTex = 0
@@ -1870,7 +1885,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.KEYBOARD -> drawKeyboard(viewProj)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.DELAY_CHECK -> drawDelayCheck(viewProj, head)
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.LEVEL_CHECK -> drawLevelCheck(eyeShift?.let { projection * it } ?: projection)
-                com.hayeco.flipspaces.core.spatial.SpaceLayer.EDGE_HINT -> drawEdgeHint(viewProj, head, hint)
+                com.hayeco.flipspaces.core.spatial.SpaceLayer.EDGE_HINT -> {
+                    drawEdgeHint(viewProj, head, hint)
+                    drawNotificationHud(viewProj, head)
+                }
                 com.hayeco.flipspaces.core.spatial.SpaceLayer.CURSOR -> drawCursor(head, viewProj)
             }
         }
@@ -3191,16 +3209,21 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** 0.5.46: a notification pressed: its app as a window in the Space. */
     private fun openNoteApp(key: String) {
-        val pkg = com.hayeco.flipspaces.phone.PhoneNotifications.packageOf(key) ?: return
-        val component = context.packageManager.getLaunchIntentForPackage(pkg)?.component
+        val note = PhoneNotifications.rows.firstOrNull { it.key == key } ?: return
+        openNotification(note)
+    }
+
+    /** StarV View fork: a notification's app as a window in front of the gaze (from the HUD or the Notifications page). */
+    private fun openNotification(note: NoteRow) {
+        val component = context.packageManager.getLaunchIntentForPackage(note.packageName)?.component
         if (component == null) {
             spaceNotice = str(R.string.space_app_no_window)
             spaceNoticeUntilMs = SystemClock.uptimeMillis() + 2_500L
             return
         }
-        val label = com.hayeco.flipspaces.phone.PhoneNotifications.rows.firstOrNull { it.key == key }?.app ?: pkg
+        val label = note.app.ifBlank { note.packageName }
         addApp(AppEntry(label, component.packageName, component.className), inFrontOfGaze = true)
-        Log.i(tag, "notification of $pkg opened its app as a window")
+        Log.i(tag, "notification of ${note.packageName} opened its app as a window")
     }
 
     /** 0.5.45: the saved presets the Control Center offers, read from the store when it opens and after a save. */
@@ -4705,6 +4728,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      * on the Apps button, which opens it.
      */
     private fun launcherPress(ray: com.hayeco.flipspaces.core.spatial.Ray, hand: HandSide? = null) {
+        if (handleNoteHudPress(ray)) return
         if (keyboardTakes(ray)) {
             keyboardActions(keyboard.down(launcherSource(hand), ray, SystemClock.uptimeMillis()))
             if (keyboard.pressed(com.hayeco.flipspaces.core.spatial.KeyboardItem.Move)) Log.i(tag, "spatial keyboard's bar taken by ${hand ?: "the trackpad"} at ${keyboardAt()}")
@@ -7187,6 +7211,80 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Taller hint labels by their rows (2 to [HINT_ROWS]), made when first needed. GL thread. */
     private val edgeHintTall = HashMap<Int, LabelTexture>()
+
+    /**
+     * StarV View fork: the spatial notification HUD. Once per frame the model advances (GL thread);
+     * the card is drawn head-locked above the view's centre on top of windows, launcher, keyboard and
+     * Control Center, with a short lift/fade in and fade out. Its texture is repainted only when the
+     * note (or the queue count) changes, never per frame.
+     */
+    private fun drawNotificationHud(viewProj: Mat4, head: Quat) {
+        if (eyePass == 0) {
+            val before = noteHudFrame?.note?.key
+            val next = PhoneNotifications.hud.update(frameClockMs)
+            noteHudFrame = next
+            if (next != null && next.note.key != before) {
+                Log.i(tag, "notification HUD showing: ${next.note.app} / ${next.note.title} / ${next.note.text.take(60)} (${next.queued} queued)")
+            }
+        }
+        val frame = noteHudFrame ?: return
+        if (frame.alpha < 0.005f) return
+        val tex = noteHudTexture ?: CanvasTexture(NotificationHudPainter.WIDTH, NotificationHudPainter.HEIGHT).also { noteHudTexture = it }
+        if (eyePass == 0) {
+            val icon = runCatching { PhoneNotifications.icon(context, frame.note.packageName) }.getOrNull()
+            val labels = NotificationHudPainter.Labels(
+                kicker = str(R.string.spatial_note_hud_kicker),
+                open = str(R.string.spatial_note_hud_open),
+                close = str(R.string.spatial_note_hud_close),
+                queued = frame.queued.takeIf { it > 0 }?.let { str(R.string.spatial_note_hud_more, it) },
+            )
+            val key = listOf(
+                frame.note.key, frame.note.app, frame.note.title, frame.note.text,
+                System.identityHashCode(icon).toString(), labels.kicker, labels.open, labels.close, labels.queued.orEmpty(),
+            ).joinToString("\u0001")
+            tex.draw(key) { c -> NotificationHudPainter.paint(c, frame.note, icon, labels) }
+        }
+        // Head-local panel, lifted from slightly above and slightly smaller as it fades in.
+        val base = noteHudPanel
+        val drawn = base.copy(pitchDeg = base.pitchDeg + 0.9f * (1f - frame.appear))
+        val scale = 0.965f + 0.035f * frame.appear
+        val at = headPos + head.rotate(drawn.centre)
+        val right = head.rotate(drawn.right)
+        val up = head.rotate(drawn.up)
+        val normal = head.rotate(drawn.normal)
+        val mvp = viewProj * Mat4.basis(at, right, up, normal, drawn.widthM * scale, drawn.heightM * scale)
+        drawLabel(tex.id, mvp, frame.alpha)
+    }
+
+    /** The HUD's plane in the head's own frame, as a ray for [PanelHitTester]. */
+    private fun noteHudLocalRay(ray: Ray): Ray {
+        val h = head
+        val pos = headPos
+        return Ray(h.conjugate().rotate(ray.origin - pos), h.conjugate().rotate(ray.dir))
+    }
+
+    /** Where [ray] hits the showing HUD card (head-locked), or null when it is hidden or missed. */
+    private fun noteHudHit(ray: Ray): PanelHit? {
+        val f = noteHudFrame ?: return null
+        if (f.alpha < 0.02f) return null
+        val hit = PanelHitTester.hit(noteHudLocalRay(ray), noteHudPanel) ?: return null
+        return hit.takeIf { it.zone == PanelZone.BODY }
+    }
+
+    /** A claimed press: on the HUD card it opens the notification's app (or dismisses on the right strip). */
+    private fun handleNoteHudPress(ray: Ray): Boolean {
+        val frame = noteHudFrame ?: return false
+        val hit = noteHudHit(ray) ?: return false
+        val note = frame.note
+        PhoneNotifications.hud.dismissCurrent()
+        noteHudFrame = null
+        if (hit.u >= NotificationHudLayout.CLOSE_U) {
+            Log.i(tag, "notification HUD dismissed by its cross: ${note.key}")
+        } else {
+            openNotification(note)
+        }
+        return true
+    }
 
     private var hintShown: String? = null
     private val hintLook = LookTween(Look.ENTER_MS, Look.EXIT_MS)

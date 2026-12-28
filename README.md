@@ -26,6 +26,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 - **手机通知内置**：本 fork 把上游仅 Google Play 版内置的 add-on 服务全部打进主 APK（通知监听 `NotesListener`、指针服务
   `PointerAccess` 与授权引导 `SetupActivity`），**不需要再安装单独的 Pocket XR Add-on**。控制中心里的「Notifications / 通知」
   页面可以直接查看手机通知、点开应用、清除单条或全部清除；通知实时刷新（通知监听随系统在锁屏解锁后绑定）。
+- **空间通知 HUD**：手机收到新通知时，眼镜视野上方会弹出 SAO 风格的切角玻璃横幅（32° × 9°，悬停 1.4 m 处），
+  显示应用图标 / 名称、标题与最多两行正文；点击横幅打开对应应用窗口，点右侧「× 关闭」只收起这一条；
+  多条通知自动排队（最多 4 条），约 4.2 秒后自动淡出；控制中心里清除通知时 HUD 也会同步撤下。
+  通知监听器断开重连时不会把手机里已有的旧通知全部当成新通知弹出来。
 - **SAO 风格眼镜 UI（刀剑神域 / Aincrad HUD）**：全局换成暖黑玻璃 + 琥珀 / 橙色主题；启动器加入六边形网格、
   `SAO // SYSTEM` / `LINK START` HUD 标签、SAO 字体时钟、切角玻璃 Dock 与八边形按钮；控制中心和空间键盘改为切角
   SAO 玻璃、琥珀描边、角括号与六边形底纹；每个应用窗口带四角琥珀 HUD 括号；空间准星换成 SAO 四向刻度菱形准星。
@@ -40,10 +44,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（65.0 MiB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；IMU 200 Hz 省电）
+- **`PocketXR-StarvView-1.9.3.apk`**（65.05 MiB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；IMU 200 Hz 省电）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`BD44980B5CCB82486622E80FE00E063F56F5C81785DA0DD39145D3B555BEA893`
+- SHA-256：`FCA10F6C6AA19F8F72064DB1D755A025DFE3C796E9ECBC961FEEABDD15EE8852`
 
 安装：
 
@@ -101,6 +105,26 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 3. 开启后手机上的通知会实时出现在通知页，可点开对应应用、清除单条或全部清除。
 4. 如果之前装过独立的 Pocket XR Add-on，应用会提示可以卸载它；内置版本与它不冲突。
 
+### 空间通知 HUD
+
+开启通知使用权后，手机来新通知时不再只出现在控制中心列表里，而是直接弹在眼镜空间视野上方：
+
+- **顶部横幅**：32° × 9° 的 SAO 风格切角玻璃卡片，位于视野中心上方 11.5°、距离 1.4 m；显示应用图标（没有图标时回落应用名首字）、
+  `新通知接入 // 应用名` 标签、粗体标题与最多两行正文。
+- **点击打开**：用眼镜准星 / 手机触控点横幅主体，直接打开通知对应的应用窗口。
+- **右侧关闭**：点卡片右侧的「× 关闭」区只收起当前这一条，不打开应用、也不影响手机通知栏。
+- **自动排队**：横幅停留约 4.2 秒后淡出（进入 240 ms / 退出 360 ms）；同时来多条时按顺序排队，最多显示 4 条（`+N 条排队`）。
+- **同步撤下**：通知被清除或从手机通知栏消失时，HUD 会立刻撤回。
+- **旧通知不弹**：首次连接、通知监听器重连或从控制中心清除时只做基线同步，不会把手机里已有的旧通知全部弹成 HUD；
+  已展示过的同一通知原地更新（例如通知栏进度刷新）也不会重复弹。
+
+离线渲染预览（`NotificationHudPainter`，1280×360，中文 + 微信图标示例）：
+
+![空间通知 HUD 预览](docs/media/starv-view/note-hud.png)
+
+> 本次打包时 StarV View 眼镜未连接手机，眼镜内实际 HUD 画面尚未实拍验证；但已在小米 17 Pro 上实测通知监听链路：
+> 应用启动后完成基线同步（7 条旧通知不弹），随后发一条新通知日志只出现 `1 new` 并记录了新通知 HUD 事件（`new notification for the HUD`）。
+
 ## 首次准备
 
 Pocket XR 需要启用系统设置里的「无线调试」并完成配对（用于通过 Shizuku 创建应用虚拟显示屏）：
@@ -133,6 +157,7 @@ Pocket XR 需要启用系统设置里的「无线调试」并完成配对（用�
 
 以上三张为 `LauncherArt` / `ControlCenterPainter` / `SpaceKeyboardPainter` 的离线渲染预览图（见
 [`docs/SAO-THEME.md`](docs/SAO-THEME.md)），并非眼镜实拍；真机上还会叠加 GL 层的六边形网格与窗口四角 HUD 括号。
+空间通知横幅的 SAO 风格预览见上文「空间通知 HUD」的 [`note-hud.png`](docs/media/starv-view/note-hud.png)。
 SAO 字体来自 [`SAO-UI/sao-assets`](https://github.com/SAO-UI/sao-assets)，仅作非商业粉丝皮肤使用，来源与回滚方式见
 [`docs/SAO-THEME.md`](docs/SAO-THEME.md)。
 
@@ -261,6 +286,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 3DoF 稳定性：`StarVViewLink.close()` 保留线程中断标记并只在仍持有当前 link 时发送停流命令，`HeadTracker.stop()` 同步关闭 USB HID link，`stream()` 增加 generation 检查，避免旧追踪线程残留并与新线程抢 USB HID 接口；实测单线程稳定约 508 Hz，读取间隔 p95 约 2.4 ms
 - IMU 省电：反编译 MyVU `libsv_hid.so` 得到 IMU 频率设置命令，新增 `StarVViewProtocol.setImuFrequency()` / `imuFrequencyCode()` 与单测 `StarVViewProtocolTest`；`StarVViewLink` 启动追踪后请求 `IMU_RATE_HZ = 200f` 并在日志打印 `imuRate=200Hz=...`
 - SAO 风格眼镜 UI：新增 `SaoLook.kt` 与 `res/font/sao_ui*.otf`，修改 `Look.kt` / `LookType.kt` / `LauncherArt.kt` / `LauncherGl.kt` / `ControlCenterPainter.kt` / `SpaceKeyboardPainter.kt` / `SpaceRenderer.kt` / `GlKit.kt`；补充 `docs/SAO-THEME.md`、`docs/LICENSES.md` 与离线渲染预览图
+- 空间通知 HUD：新增 `core/.../spatial/NotificationHud.kt`（`NotificationHud` 队列与 4.2 秒显示时序、`NotificationAlertTracker` 新通知检测、`NotificationHudLayout` 顶部 32° × 9° 面板与关闭区命中）与 `app/.../spatial/NotificationHudPainter.kt`（1280×360 SAO 玻璃卡片），修改 `PhoneNotifications.kt`、`AddonLink.kt`、`SpaceRenderer.kt` 与中英文 `strings.xml`；监听器重连 / 清除时只做基线同步，不弹旧通知；补充 `NotificationHudTest`、`NotificationHudShotsTest` 与预览图 `note-hud.png`
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 
