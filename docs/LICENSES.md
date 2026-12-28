@@ -57,6 +57,16 @@ licence as Pocket XR, and is included with its notices.
   License 1.1 (https://openfontlicense.org). `app/src/main/res/font/inter_regular.ttf` and `inter_medium.ttf` are the
   release's static Regular and Medium files, unmodified.
 
+## SAO fan UI fonts (this fork)
+
+- `app/src/main/res/font/sao_ui.otf` and `sao_ui_bold.otf` (`SAOUI-Regular.otf`, `SAOUI-Bold.otf`): from
+  https://github.com/SAO-UI/sao-assets (`fonts/SAO_Fonts_v4.000/`), no separate licence file in that repository.
+  Per https://github.com/lurenjia-l/dsh-sao-ui `assets/NOTICE.md`, the SAO fonts and textures come from GPBeta's
+  SAO Utils 2 theme pack and The SAO Font Project and are used as a non-commercial fan skin only. Copyright remains
+  with their authors; this fork bundles only the two font files and will remove them on request.
+- The SAO HUD shapes (chamfered glass, hex grid, brackets, crosshair) are drawn procedurally in this repository; no
+  third-party images or code are copied. See `docs/SAO-THEME.md`.
+
 ## Protocol facts
 
 The glasses' control link (169.254.2.1, TCP port 52999: the message types, the 6 byte header, the field numbers, and

@@ -26,6 +26,13 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 - **手机通知内置**：本 fork 把上游仅 Google Play 版内置的 add-on 服务全部打进主 APK（通知监听 `NotesListener`、指针服务
   `PointerAccess` 与授权引导 `SetupActivity`），**不需要再安装单独的 Pocket XR Add-on**。控制中心里的「Notifications / 通知」
   页面可以直接查看手机通知、点开应用、清除单条或全部清除；通知实时刷新（通知监听随系统在锁屏解锁后绑定）。
+- **SAO 风格眼镜 UI（刀剑神域 / Aincrad HUD）**：全局换成暖黑玻璃 + 琥珀 / 橙色主题；启动器加入六边形网格、
+  `SAO // SYSTEM` / `LINK START` HUD 标签、SAO 字体时钟、切角玻璃 Dock 与八边形按钮；控制中心和空间键盘改为切角
+  SAO 玻璃、琥珀描边、角括号与六边形底纹；每个应用窗口带四角琥珀 HUD 括号；空间准星换成 SAO 四向刻度菱形准星。
+  预览图与字体来源见下文和 [`docs/SAO-THEME.md`](docs/SAO-THEME.md)（粉丝向非商业主题，SAO 字体版权归原作者）。
+- **IMU 200 Hz 省电**：启动 StarV View 追踪时向眼镜固件发送 `sv_hid_set_imu_frequency`（`42 crc crc 06 03 05 07 FF`），
+  把 IMU 从默认 500 Hz 降到 200 Hz，减少 `head-reader` 线程的读取与融合开销；如觉得 3DoF 跟手性不足，可把
+  `StarVViewLink.kt` 的 `IMU_RATE_HZ` 改回 `500f` 或 `100f`。
 
 > 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.3，未做改动。
 
@@ -33,10 +40,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（65.0 MB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D）
+- **`PocketXR-StarvView-1.9.3.apk`**（65.0 MiB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；IMU 200 Hz 省电）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`53E9DF8ABD6E03193F1A354FA34F645BC5A78B1CEF583A0A87813A63BCEA5FB7`
+- SHA-256：`BD44980B5CCB82486622E80FE00E063F56F5C81785DA0DD39145D3B555BEA893`
 
 安装：
 
@@ -103,10 +110,37 @@ Pocket XR 需要启用系统设置里的「无线调试」并完成配对（用�
    App 主界面会提示「眼镜已连接」/「请启动 Shizuku 以使用应用窗口」）。
 3. 未启动 Shizuku 时空间仍可打开，但不会创建 App 虚拟窗口（只显示占位）。
 
+## SAO 风格眼镜 UI
+
+眼镜内的 UI 现在是《刀剑神域》Aincrad HUD 风格（琥珀 / 橙色高亮、切角玻璃、六边形网格、角括号）：
+
+<table>
+  <tr>
+    <td><img src="docs/media/starv-view/sao-launcher.png" width="420" alt="SAO 风格启动器"></td>
+    <td><img src="docs/media/starv-view/sao-control-center.png" width="420" alt="SAO 风格控制中心"></td>
+  </tr>
+  <tr>
+    <td align="center">SAO 启动器：SAO 字体时钟、切角玻璃 Dock、八边形 3D / 控制面板按钮</td>
+    <td align="center">SAO 控制中心：切角玻璃、琥珀描边、六边形底纹、角括号</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/media/starv-view/sao-keyboard.png" width="760" alt="SAO 风格空间键盘"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">空间键盘：切角键帽、琥珀描边、SAO 字母键与强调条</td>
+  </tr>
+</table>
+
+以上三张为 `LauncherArt` / `ControlCenterPainter` / `SpaceKeyboardPainter` 的离线渲染预览图（见
+[`docs/SAO-THEME.md`](docs/SAO-THEME.md)），并非眼镜实拍；真机上还会叠加 GL 层的六边形网格与窗口四角 HUD 括号。
+SAO 字体来自 [`SAO-UI/sao-assets`](https://github.com/SAO-UI/sao-assets)，仅作非商业粉丝皮肤使用，来源与回滚方式见
+[`docs/SAO-THEME.md`](docs/SAO-THEME.md)。
+
 ## 实机截图
 
 以下截图通过 `adb screencap -d <眼镜物理屏 id>` 直接抓取 StarV View（XGG010C）眼镜显示屏画面，
-测试机：小米 25098PN5AC（Android 17）。
+测试机：小米 25098PN5AC（Android 17）。这些是没有换 SAO 皮肤前拍的旧版蓝色 UI 实拍，仅用于展示
+StarV View 的 3DoF / 120 Hz / 固件显示设置功能。
 
 <table>
   <tr>
@@ -225,6 +259,8 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 眼镜显示控制：新增 StarV View 固件 HID 控制（亮度 / 色彩模式 / 2D-3D）；2D/3D 联动到启动器 3D 按钮（`SpaceActivity.switchView` 同时写 `SpaceStore.view` 和 `StarVViewControl.set2D3D`），控制中心和手机触控板菜单只保留亮度 / 色彩模式；StarV 不再由 `followGlasses` 反向覆盖视图，避免切换固件时短暂回退 2D
 - 通知内置：`settings.gradle.kts` / `app/build.gradle.kts` 始终打包 `:addon-play`，`AddonLink.BUILT_IN = true`，并统一采用 Play 版内置组件的文案；主 APK 自带 `NotesListener`、`PointerAccess`、`SetupActivity`、`LinkService`，无需单独 Add-on；`PhoneNotifications.update` 增加行数日志便于排查
 - 3DoF 稳定性：`StarVViewLink.close()` 保留线程中断标记并只在仍持有当前 link 时发送停流命令，`HeadTracker.stop()` 同步关闭 USB HID link，`stream()` 增加 generation 检查，避免旧追踪线程残留并与新线程抢 USB HID 接口；实测单线程稳定约 508 Hz，读取间隔 p95 约 2.4 ms
+- IMU 省电：反编译 MyVU `libsv_hid.so` 得到 IMU 频率设置命令，新增 `StarVViewProtocol.setImuFrequency()` / `imuFrequencyCode()` 与单测 `StarVViewProtocolTest`；`StarVViewLink` 启动追踪后请求 `IMU_RATE_HZ = 200f` 并在日志打印 `imuRate=200Hz=...`
+- SAO 风格眼镜 UI：新增 `SaoLook.kt` 与 `res/font/sao_ui*.otf`，修改 `Look.kt` / `LookType.kt` / `LauncherArt.kt` / `LauncherGl.kt` / `ControlCenterPainter.kt` / `SpaceKeyboardPainter.kt` / `SpaceRenderer.kt` / `GlKit.kt`；补充 `docs/SAO-THEME.md`、`docs/LICENSES.md` 与离线渲染预览图
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 
@@ -239,4 +275,5 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 
 - 上游：[pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr)（Pocket XR）
 - StarV View 适配原作者：[fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view)
-- 许可：**GPL-3.0**（见 [LICENSE](LICENSE)）。本 fork 与 XREAL、VITURE、RayNeo、魅族均无关联。
+- SAO 字体素材：[SAO-UI/sao-assets](https://github.com/SAO-UI/sao-assets)；风格参考：[lurenjia-l/dsh-sao-ui](https://github.com/lurenjia-l/dsh-sao-ui)（详见 [`docs/SAO-THEME.md`](docs/SAO-THEME.md)）
+- 许可：**GPL-3.0**（见 [LICENSE](LICENSE)）。本 fork 与 XREAL、VITURE、RayNeo、魅族均无关联；SAO 主题为非官方粉丝向 UI，与《刀剑神域》版权方及 SAO Utils 作者无关联。

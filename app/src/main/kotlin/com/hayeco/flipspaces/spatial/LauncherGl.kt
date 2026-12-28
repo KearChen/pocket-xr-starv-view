@@ -93,6 +93,13 @@ internal class LauncherGl(private val context: Context) {
         fun away(r: DpRect) = 1f - l.arrival(r, nowMs)
         fun arriving(r: DpRect, gone: Float) = lifted(viewProj, at.model(if (gone > 0f) r.scaled(1f - ARRIVE_SHRINK * gone) else r, s), -ARRIVE_DEPTH * gone)
 
+        // SAO HUD field behind the launcher's top: hex lattice, clock reticle and micro tags. Only the top band is baked
+        // (1450 x 500 dp) so the texture stays small; the rest of the launcher remains transparent.
+        val backdrop = backdropTexture()
+        if (backdrop != 0) {
+            texture(mvp(DpRect(0f, -56f, LauncherGrid.PANEL_W, 500f)), backdrop, panelAlpha * (if (l.query.isEmpty()) 1f else 0.45f), rowFix)
+        }
+
         // The home tray's date and clock go with page 0's look.
         val tray = l.trayLook()
         if (tray.alpha > 0.01f) {
@@ -126,7 +133,7 @@ internal class LauncherGl(private val context: Context) {
                     // Keyboard focus, a 16 dp rounded cell: 1.6.78, a light tile with a bright rim (it was near-black, which
                     // the glasses show as clear).
                     val keyed = item.key == focus
-                    if (keyed) color(mvp(p.rect), LauncherGrid.FOCUS_COLOR, a, LauncherGrid.FOCUS_RADIUS * p.scale, p.rect, rowFix, rim = LauncherGrid.FOCUS_RIM)
+                    if (keyed) color(mvp(p.rect), SaoLook.ORANGE, a * 0.16f, 3f, p.rect, rowFix, rim = Look.alpha(SaoLook.ORANGE, a * 0.9f))
                     // Hover scales the icon alone to 1.1.
                     val iconScale = l.iconScale(item.key, nowMs)
                     val icon = p.icon.scaled(iconScale * (1f - ARRIVE_SHRINK * gone))
@@ -156,7 +163,7 @@ internal class LauncherGl(private val context: Context) {
                     texture(lifted(viewProj, at.model(face, s), lift), buttonTexture(item.button, stateOf(item.button, viewOn) == true), a, rowFix)
                     if (hov > 0.01f) {
                         val disc = face.scaled(1f - 2f * LauncherArt.BUTTON_INSET / LauncherGrid.BUTTON)
-                        color(lifted(viewProj, at.model(disc, s), lift), Color.WHITE, a * BUTTON_HOVER_ALPHA * hov, disc.w / 2f, disc, rowFix, rim = Look.alpha(Look.RIM_FOCUS, a * hov))
+                        color(lifted(viewProj, at.model(disc, s), lift), SaoLook.ORANGE, a * BUTTON_HOVER_ALPHA * hov, 7f, disc, rowFix, rim = Look.alpha(SaoLook.GOLD, a * hov))
                     }
                 }
             }
@@ -165,7 +172,7 @@ internal class LauncherGl(private val context: Context) {
         // Search found nothing: say so where the grid would be.
         if (l.query.isNotEmpty() && l.matches().isEmpty() && l.searchAlpha() > 0.01f) {
             val r = DpRect(LauncherGrid.PANEL_W / 2f - 300f, LauncherGrid.MARGIN_TOP + 60f, 600f, 40f)
-            texture(mvp(r), text("none", context.getString(R.string.space_launcher_no_apps), 600f, 40f, LauncherGrid.LABEL_SP, LauncherGrid.LABEL_COLOR, medium), panelAlpha * l.searchAlpha(), rowFix)
+            texture(mvp(r), text("none", context.getString(R.string.space_launcher_no_apps), 600f, 40f, LauncherGrid.LABEL_SP, SaoLook.INK, medium), panelAlpha * l.searchAlpha(), rowFix)
         }
 
         // The search card on the All apps pages.
@@ -183,7 +190,7 @@ internal class LauncherGl(private val context: Context) {
                 l.query.isNotEmpty() -> Look.ACCENT
                 else -> Look.mix(Look.RIM, Look.RIM_FOCUS, hov)
             }
-            color(m, SEARCH_COLOR, searchA * (SEARCH_FILL_ALPHA + 0.15f * hov), r.h / 2f, r, rowFix, rim = Look.alpha(rim, searchA))
+            color(m, SEARCH_COLOR, searchA * (SEARCH_FILL_ALPHA + 0.15f * hov), 9f, r, rowFix, rim = Look.alpha(rim, searchA))
             texture(m, searchTexture(l.query), searchA, rowFix)
         }
 
@@ -223,7 +230,7 @@ internal class LauncherGl(private val context: Context) {
                 color(lifted(viewProj, at.model(m.card, s), Look.DEPTH_DIALOG), LauncherMenuLook.COLOR, ma, LauncherMenuLook.RADIUS, m.card, rowFix, rim = Look.alpha(Look.RIM_FOCUS, ma))
                 m.items.forEachIndexed { i, item ->
                     val row = m.row(i)
-                    if (l.menuHoverRow == i) color(lifted(viewProj, at.model(row, s), Look.DEPTH_DIALOG), LauncherGrid.LABEL_COLOR, ma * LauncherMenuLook.HOVER_ALPHA, row.h / 2f, row, rowFix)
+                    if (l.menuHoverRow == i) color(lifted(viewProj, at.model(row, s), Look.DEPTH_DIALOG), SaoLook.ORANGE, ma * LauncherMenuLook.HOVER_ALPHA, 4f, row, rowFix)
                     texture(lifted(viewProj, at.model(row, s), Look.DEPTH_DIALOG), menuRowTexture(item), ma, rowFix)
                 }
             }
@@ -371,6 +378,18 @@ internal class LauncherGl(private val context: Context) {
         return id
     }
 
+    private fun backdropTexture(): Int {
+        textures["sao:backdrop"]?.let { return it }
+        if (uploadsLeft <= 0) return 0
+        uploadsLeft--
+        val bmp = Bitmap.createBitmap(LauncherGrid.PANEL_W.toInt(), 500, Bitmap.Config.ARGB_8888)
+        art.backdrop(Canvas(bmp), 1f, LauncherGrid.PANEL_W, 500f)
+        val id = upload(bmp)
+        bmp.recycle()
+        textures["sao:backdrop"] = id
+        return id
+    }
+
     /** One line of text centred in a [wDp] x [hDp] box. */
     private fun text(kind: String, value: String, wDp: Float, hDp: Float, sp: Float, argb: Int, face: Typeface): Int =
         baked("$kind:$value:$argb", wDp, hDp) { c, px ->
@@ -394,7 +413,7 @@ internal class LauncherGl(private val context: Context) {
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = medium
                 textSize = LauncherGrid.LABEL_SP * px
-                color = LauncherGrid.LABEL_COLOR
+                color = SaoLook.INK
             }
             val lineH = LauncherGrid.LABEL_LINE_SP * px
             val natural = p.fontMetrics.let { it.descent - it.ascent }
@@ -564,7 +583,7 @@ internal class LauncherGl(private val context: Context) {
             style = Paint.Style.STROKE
             strokeWidth = 2f * px
             strokeCap = Paint.Cap.ROUND
-            color = LauncherGrid.LABEL_COLOR
+            color = SaoLook.AMBER
         }
         // The magnifier, 24 dp, 20 dp from the left.
         val mx = 20f * px + 10f * px
@@ -574,7 +593,7 @@ internal class LauncherGl(private val context: Context) {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = regular
             textSize = LauncherGrid.LABEL_SP * px
-            color = if (query.isEmpty()) Color.argb(178, 0xC4, 0xC6, 0xCF) else LauncherGrid.LABEL_COLOR
+            color = if (query.isEmpty()) SaoLook.ink(0.62f) else SaoLook.INK
         }
         val fm = p.fontMetrics
         val textLeft = 56f * px
@@ -699,10 +718,10 @@ internal class LauncherGl(private val context: Context) {
         const val UPLOADS_PER_FRAME = 8
 
         /** The active dot's colour. */
-        val INDICATOR_COLOR = Color.rgb(0xE1, 0xE2, 0xE8)
+        val INDICATOR_COLOR = SaoLook.AMBER
 
         /** The search card's dark fill, at 0.75. */
-        val SEARCH_COLOR = Color.rgb(0x1D, 0x20, 0x24)
+        val SEARCH_COLOR = Color.rgb(0x14, 0x1B, 0x22)
         const val SEARCH_FILL_ALPHA = 0.75f
 
         /** The button ripple's hover layer. */

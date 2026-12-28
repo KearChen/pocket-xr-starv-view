@@ -37,8 +37,9 @@ class WindowGlowColorTest {
     @Test
     fun aColourIsAlwaysOpaque() {
         // A see-through colour saved some other way does not dim the glow behind the intensity's back.
-        assertEquals(0xFF5A93FF.toInt(), WindowGlow.color(0x005A93FF))
-        assertEquals(WindowGlow.PRESETS[0], WindowGlow.preset(0x105A93FF))
+        val accentRgb = Look.ACCENT and 0x00FFFFFF
+        assertEquals(0xFF000000.toInt() or accentRgb, WindowGlow.color(accentRgb))
+        assertEquals(WindowGlow.PRESETS[0], WindowGlow.preset(0x10000000 or accentRgb))
         assertEquals(1f, WindowGlow.rgba(0x00FFFFFF, 1f, 100)[3], 0f)
     }
 

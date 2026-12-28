@@ -20,6 +20,8 @@ object LookType {
 
     @Volatile private var interRegular: Typeface? = null
     @Volatile private var interMedium: Typeface? = null
+    @Volatile private var saoRegularFont: Typeface? = null
+    @Volatile private var saoBoldFont: Typeface? = null
 
     val regular: Typeface
         get() = interRegular?.takeUnless { systemFontLanguage() } ?: systemRegular
@@ -27,12 +29,28 @@ object LookType {
     val medium: Typeface
         get() = interMedium?.takeUnless { systemFontLanguage() } ?: systemMedium
 
+    /**
+     * SAO UI (fan HUD typeface, bundled for the glasses' Sword Art Online theme): digits and Latin labels in the
+     * launcher clock, Control Center, keyboard and HUD tags. Falls back to Inter if it cannot be loaded.
+     */
+    val sao: Typeface
+        get() = saoRegularFont ?: regular
+
+    val saoBold: Typeface
+        get() = saoBoldFont ?: saoRegularFont ?: medium
+
     fun init(context: Context) {
         try {
             interRegular = context.resources.getFont(R.font.inter_regular)
             interMedium = context.resources.getFont(R.font.inter_medium)
         } catch (e: Exception) {
             Log.w("FlipSpaces", "Inter did not load; the system sans-serif stays", e)
+        }
+        try {
+            saoRegularFont = context.resources.getFont(R.font.sao_ui)
+            saoBoldFont = context.resources.getFont(R.font.sao_ui_bold)
+        } catch (e: Exception) {
+            Log.w("FlipSpaces", "SAO UI font did not load; the launcher falls back to Inter", e)
         }
     }
 

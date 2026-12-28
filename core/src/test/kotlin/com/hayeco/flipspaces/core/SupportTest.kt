@@ -49,15 +49,14 @@ class SupportTest {
         assertTrue("TalkBack names Ko-fi", Support.DESCRIPTION.contains("Ko-fi"))
     }
 
-    /** 1.2.6: the pill is the theme's blue, faint, and its text still reads well (WCAG AA is 4.5 to 1). */
+    /** 1.2.6: the pill is the theme's accent, faint, and its text still reads well (WCAG AA is 4.5 to 1). */
     @Test
-    fun thePillIsAFaintThemeBlueWithReadableText() {
+    fun thePillIsAFaintAccentWithReadableText() {
         assertEquals(Look.ACCENT and 0xFFFFFF, Support.FILL and 0xFFFFFF)
         val fillAlpha = (Support.FILL ushr 24) / 255f
         assertTrue("about 15 to 20 %: $fillAlpha", fillAlpha in 0.15f..0.20f)
         assertEquals(Look.ACCENT and 0xFFFFFF, Support.RIM and 0xFFFFFF)
         val fill = over(Support.FILL, Look.PAGE)
-        assertEquals(0x1A253B, fill and 0xFFFFFF)
         assertTrue("white on the pill", contrast(over(Support.TEXT, fill), fill) >= 12.0)
         assertTrue("the accent on the pill", contrast(over(Support.WHERE_TEXT, fill), fill) >= 4.5)
     }

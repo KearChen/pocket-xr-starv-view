@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import com.hayeco.flipspaces.FlipSpacesApp
 import com.hayeco.flipspaces.R
 import com.hayeco.flipspaces.core.Look
@@ -36,9 +37,9 @@ internal object SpaceKeyboardPainter {
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG)
     private const val RIM = 1.8f
-    private val INK = Color.WHITE
+    private val INK = SaoLook.INK
 
-    private fun white(alpha: Float) = Color.argb((alpha * 255).toInt().coerceIn(0, 255), 255, 255, 255)
+    private fun white(alpha: Float) = Color.argb((alpha * 255).toInt().coerceIn(0, 255), 255, 244, 226)
 
     /** The card and its keys. [shift]: the signs' upper faces; [capitals]: the letters'. */
     fun paint(c: Canvas, l: KeyboardLayout, shift: Boolean, capitals: Boolean) {
@@ -46,11 +47,14 @@ internal object SpaceKeyboardPainter {
         val h = KeyboardLayout.HEIGHT_PX
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.SRC)
         val card = RectF(1f, 1f, w - 1f, h - 1f)
-        glass.fill(c, card, KeyboardLayout.CARD_RADIUS, 0, LinearGradient(0f, 0f, 0f, h, Color.argb(244, 32, 39, 56), Color.argb(244, 15, 18, 26), Shader.TileMode.CLAMP))
-        glass.rim(c, card, KeyboardLayout.CARD_RADIUS, 3f)
+        val cut = 34f
+        SaoLook.glassFill(c, card, cut, top = 0xF40D151E.toInt(), bottom = 0xF4060A10.toInt(), paint = fill)
+        SaoLook.hexGrid(c, RectF(card.left + 6f, card.top + 6f, card.right - 6f, card.bottom - 6f), 36f, SaoLook.ORANGE, 0.05f, fill)
+        SaoLook.glassRim(c, card, cut, 3f, SaoLook.AMBER, 0.85f, fill)
+        SaoLook.brackets(c, card, 44f, 3f, SaoLook.AMBER, 0.7f, stroke, 15f)
         for (z in l.keys) key(c, z, (z.item as KeyboardItem.Key).key, shift, capitals)
         // The resize handle: an arc following the card's corner, as on a window.
-        stroke.color = white(0.5f)
+        stroke.color = SaoLook.ORANGE
         stroke.strokeWidth = 5f
         val r = KeyboardLayout.CARD_RADIUS - 14f
         c.drawArc(RectF(w - 14f - 2 * r, h - 14f - 2 * r, w - 14f, h - 14f), 12f, 66f, false, stroke)
@@ -61,18 +65,24 @@ internal object SpaceKeyboardPainter {
     private fun key(c: Canvas, z: KeyboardZone, key: SpaceKey, shift: Boolean, capitals: Boolean) {
         val r = keyRect(z)
         val types = key is SpaceKey.Type || key == SpaceKey.Plain.SPACE
-        // What types is a little brighter than what acts, so the letters read as one block.
-        glass.fill(c, r, KeyboardLayout.KEY_RADIUS, 0, LinearGradient(0f, r.top, 0f, r.bottom, white(if (types) 0.13f else 0.07f), white(if (types) 0.075f else 0.035f), Shader.TileMode.CLAMP))
-        glass.rim(c, r, KeyboardLayout.KEY_RADIUS, RIM, if (types) 1f else 0.7f)
+        // Chamfered SAO key caps. What types is a little brighter than what acts, so the letters read as one block.
+        val topA = if (types) 0x30 else 0x1A
+        val botA = if (types) 0x1C else 0x0E
+        SaoLook.glassFill(
+            c, r, 10f,
+            top = Color.argb(topA, 255, 238, 210), bottom = Color.argb(botA, 255, 205, 150),
+            paint = fill,
+        )
+        SaoLook.glassRim(c, r, 10f, RIM, if (types) SaoLook.AMBER else SaoLook.GOLD, if (types) 0.62f else 0.38f, fill)
         val x = r.centerX()
         val y = r.centerY()
         when (key) {
             is SpaceKey.Type -> if (key.letter) {
-                centred(c, (if (capitals) key.upper else key.lower).toString(), x, y, 42f, INK, r.width())
+                centred(c, (if (capitals) key.upper else key.lower).toString(), x, y, 44f, INK, r.width(), SaoLook.faceBold)
                 // The marks a finger finds on a real keyboard, for the eye.
                 if (key.lower == 'f' || key.lower == 'j') {
-                    fill.color = white(0.4f)
-                    c.drawRoundRect(RectF(x - 11f, r.bottom - 15f, x + 11f, r.bottom - 12f), 2f, 2f, fill)
+                    fill.color = SaoLook.ORANGE
+                    c.drawRect(RectF(x - 11f, r.bottom - 15f, x + 11f, r.bottom - 12f), fill)
                 }
             } else {
                 centred(c, (if (shift) key.upper else key.lower).toString(), x, y + 9f, 38f, INK, r.width())
@@ -147,10 +157,10 @@ internal object SpaceKeyboardPainter {
     fun paintAccents(c: Canvas, strip: AccentStrip) {
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.SRC)
         val r = RectF(1f, 1f, strip.right - strip.left - 1f, KeyboardLayout.ACCENT_H - 1f)
-        glass.fill(c, r, ACCENT_RADIUS, 0, LinearGradient(0f, 0f, 0f, r.bottom, Color.rgb(52, 62, 88), Color.rgb(34, 41, 60), Shader.TileMode.CLAMP))
-        glass.rim(c, r, ACCENT_RADIUS, 2.4f)
+        glass.fill(c, r, ACCENT_RADIUS, 0, LinearGradient(0f, 0f, 0f, r.bottom, Color.rgb(82, 48, 20), Color.rgb(34, 22, 12), Shader.TileMode.CLAMP))
+        SaoLook.glassRim(c, r, 18f, 2.4f, SaoLook.ORANGE, 0.95f, fill)
         strip.chars.forEachIndexed { i, ch ->
-            centred(c, ch.toString(), (i + 0.5f) * KeyboardLayout.ACCENT_W, r.centerY(), 46f, INK, KeyboardLayout.ACCENT_W)
+            centred(c, ch.toString(), (i + 0.5f) * KeyboardLayout.ACCENT_W, r.centerY(), 46f, INK, KeyboardLayout.ACCENT_W, SaoLook.faceBold)
         }
     }
 
@@ -163,9 +173,9 @@ internal object SpaceKeyboardPainter {
 
     private fun label(c: Canvas, r: RectF, s: String) = centred(c, s, r.centerX(), r.centerY(), 25f, white(0.86f), r.width() - 16f)
 
-    private fun centred(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, maxW: Float) {
+    private fun centred(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, maxW: Float, face: Typeface = LookType.medium) {
         text.textAlign = Paint.Align.CENTER
-        line(c, s, x, cy, size, color, maxW)
+        line(c, s, x, cy, size, color, maxW, face)
     }
 
     private fun fitted(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, maxW: Float) {
@@ -173,8 +183,8 @@ internal object SpaceKeyboardPainter {
         line(c, s, x, cy, size, color, maxW)
     }
 
-    private fun line(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, maxW: Float) {
-        text.typeface = LookType.medium
+    private fun line(c: Canvas, s: String, x: Float, cy: Float, size: Float, color: Int, maxW: Float, face: Typeface = LookType.medium) {
+        text.typeface = face
         val f = TextFit.fit(s, size, maxW) { t, sz ->
             text.textSize = sz
             text.measureText(t)

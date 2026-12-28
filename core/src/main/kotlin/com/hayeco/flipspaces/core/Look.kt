@@ -14,42 +14,42 @@ import com.hayeco.flipspaces.core.spatial.CubicBezier
 object Look {
     // ---- colour (ARGB ints) ----
 
-    /** Smoked glass: a cool near-black that the glasses show as tinted glass. */
-    const val GLASS = 0xE6141820.toInt()
+    /** Smoked glass: a cool near-black with an amber HUD tint (SAO theme). */
+    const val GLASS = 0xEA0B1118.toInt()
 
     /** Glass one step up: a control on a card, a pressed key on the phone. */
-    const val GLASS_RAISED = 0xEB1E2330.toInt()
+    const val GLASS_RAISED = 0xF0141C25.toInt()
 
     /** Glass one more step up: a hovered control before it turns accent. */
-    const val GLASS_HOVER = 0xF02A3142.toInt()
+    const val GLASS_HOVER = 0xF4231D18.toInt()
 
     /** The hairline light rim round every glass surface; [RIM_FOCUS] on the focused window. */
-    const val RIM = 0x24FFFFFF
-    const val RIM_FOCUS = 0x52FFFFFF
+    const val RIM = 0x33FFC266
+    const val RIM_FOCUS = 0x8CFFB04A.toInt()
 
-    /** Flip blue: hover, focus, on, selected. The only accent. */
-    const val ACCENT = 0xFF5A93FF.toInt()
+    /** Aincrad amber: hover, focus, on, selected. The only accent. */
+    const val ACCENT = 0xFFFF8A1E.toInt()
 
     /** The accent pressed or behind text (the trackpad's on chip, a pressed accent button). */
-    const val ACCENT_DEEP = 0xFF3A6FD8.toInt()
+    const val ACCENT_DEEP = 0xFFD6630B.toInt()
 
     /**
      * Unreleased (Mike, 23 Dec 2026: a "massive UI enhancement" of the control panel, launcher, trackpad and its Menu):
      * the accent as light rather than paint. Whatever is on is filled from [ON_LIGHT] at its top left through [ON_MID] to
      * a violet edge, [ON_EDGE], as if lit from the same corner as every rim.
      */
-    const val ON_LIGHT = 0xFF6EA2FF.toInt()
-    const val ON_MID = 0xFF3F6FE6.toInt()
-    const val ON_EDGE = 0xFF5A5CF0.toInt()
+    const val ON_LIGHT = 0xFFFFC266.toInt()
+    const val ON_MID = 0xFFFF8A1E.toInt()
+    const val ON_EDGE = 0xFFFF5A12.toInt()
 
     /** Text in the accent on dark glass: a state that is on, a link. */
-    const val ACCENT_INK = 0xFFA9C6FF.toInt()
+    const val ACCENT_INK = 0xFFFFD08A.toInt()
 
     /**
      * The rim as light falling from the top left: bright there, nearly gone along the sides, a last trace of the accent at
      * the bottom right. Stops for one gradient across a surface ([RIM_STOPS]).
      */
-    val RIM_LIGHT = intArrayOf(0x6BFFFFFF, 0x14FFFFFF, 0x0DFFFFFF, 0x528FB6FF)
+    val RIM_LIGHT = intArrayOf(0x99FFE0A8.toInt(), 0x2AFFC266, 0x14FF8A1E, 0x99FF8A1E.toInt())
     val RIM_STOPS = floatArrayOf(0f, 0.38f, 0.65f, 1f)
 
     /** What is on, as gradient colours and stops. */
@@ -60,24 +60,24 @@ object Look {
      * Reserved for "you are holding this": the accent, lighter, so a held window reads as the same family as focus but
      * stronger. 0.5.96 (open source audit): our own colour, replacing the magenta another product uses.
      */
-    const val HELD = 0xFF8FB6FF.toInt()
-    const val HELD_GLASS = 0xFF16233D.toInt()
+    const val HELD = 0xFFFFB45C.toInt()
+    const val HELD_GLASS = 0xFF2A1808.toInt()
 
     /** Close and Quit only. */
-    const val DANGER = 0xFFE5484D.toInt()
+    const val DANGER = 0xFFF04B3F.toInt()
 
     /** The palm menu only. */
-    const val PALM = 0xFF4CD98A.toInt()
+    const val PALM = 0xFF4CE0C2.toInt()
 
     /** Text: primary, secondary, disabled. */
-    const val INK = 0xEBFFFFFF.toInt()
-    const val INK_2 = 0xA3FFFFFF.toInt()
-    const val INK_3 = 0x66FFFFFF
+    const val INK = 0xF5FFF2DE.toInt()
+    const val INK_2 = 0xB8FFE4BF.toInt()
+    const val INK_3 = 0x70FFD7A0
 
     /** Phone pages: the window behind everything, the trackpad's pad, a card. */
-    const val PAGE = 0xFF0C0D10.toInt()
-    const val PAD = 0xFF15171C.toInt()
-    const val CARD = 0xFF1A1D24.toInt()
+    const val PAGE = 0xFF080B0F.toInt()
+    const val PAD = 0xFF10151B.toInt()
+    const val CARD = 0xFF151B22.toInt()
 
     // ---- shape (phone dp; the glasses scale them by [glassesMetresPerDp]) ----
 

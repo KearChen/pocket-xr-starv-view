@@ -5689,6 +5689,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             p.placeholder.set(listOf(panel.label, "", p.status), Look.GLASS, Look.INK_2, 34f, centred = true)
             drawOn(body, viewProj, p.placeholder.id, windowAlpha, round = bodyRounding(panel, p, windowAlpha))
         }
+        // SAO HUD: amber target brackets, a centre notch and cyan lower ticks just inside every window's edge.
+        drawSaoPanelHud(panel, viewProj, windowAlpha, hover != null || pointer.heldPanelId == panel.id || pointer.allWindowsHeld)
         // 0.5.20 (Mike: no bars): the window's controls float apart from it, a gap above its top
         // edge ([WindowControls]): round Back, Reset and Close buttons and the Move pill, nothing
         // behind them. As 0.5.17's bar: shown while a pointer is on the window, then fading (shown
@@ -5826,6 +5828,53 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val shown = ease.shown * windowAlpha
             if (shown > 0.01f) drawCornerArc(panel, viewProj, ease, shown)
         }
+    }
+
+    /**
+     * Sword Art Online HUD frame drawn on a window's own edge: four amber corner brackets, a split top-centre notch and
+     * two cyan tick bars at the bottom. It is only a few millimetres wide, so the app's picture stays edge to edge.
+     */
+    private fun drawSaoPanelHud(panel: SpacePanel, viewProj: Mat4, alpha: Float, lit: Boolean) {
+        if (alpha <= 0.01f) return
+        val w = PanelCurve.arcWidthM(panel).coerceAtLeast(1e-4f)
+        val h = panel.heightM.coerceAtLeast(1e-4f)
+        val inset = 0.004f
+        val line = 0.0018f
+        val len = 0.026f
+        val iu = inset / w
+        val iv = inset / h
+        val du = line / w
+        val dv = line / h
+        val lu = len / w
+        val lv = len / h
+        val gain = if (lit) 1f else 0.62f
+        fun bar(u0: Float, v0: Float, u1: Float, v1: Float, argb: Int, a: Float) {
+            colorOn(
+                PanelCurve.rect(panel, u0, v0, u1, v1), viewProj, look(argb, alpha * a),
+                Rounding(0f, (u1 - u0) * w, (v1 - v0) * h),
+            )
+        }
+        val amber = SaoLook.AMBER
+        val bracket = 0.78f * gain
+        // Top-left / top-right.
+        bar(iu, iv, iu + lu, iv + dv, amber, bracket)
+        bar(iu, iv, iu + du, iv + lv, amber, bracket)
+        bar(1f - iu - lu, iv, 1f - iu, iv + dv, amber, bracket)
+        bar(1f - iu - du, iv, 1f - iu, iv + lv, amber, bracket)
+        // Bottom-left / bottom-right.
+        bar(iu, 1f - iv - dv, iu + lu, 1f - iv, amber, bracket)
+        bar(iu, 1f - iv - lv, iu + du, 1f - iv, amber, bracket)
+        bar(1f - iu - lu, 1f - iv - dv, 1f - iu, 1f - iv, amber, bracket)
+        bar(1f - iu - du, 1f - iv - lv, 1f - iu, 1f - iv, amber, bracket)
+        // Top-centre notch: a bright orange chip with two dimmer side ticks.
+        bar(0.5f - 0.010f, iv, 0.5f + 0.010f, iv + dv * 1.5f, SaoLook.ORANGE, 0.95f * gain)
+        bar(0.5f - 0.034f, iv, 0.5f - 0.016f, iv + dv, amber, 0.5f * gain)
+        bar(0.5f + 0.016f, iv, 0.5f + 0.034f, iv + dv, amber, 0.5f * gain)
+        // Bottom-centre split cyan ticks, like a status bar.
+        bar(0.5f - 0.034f, 1f - iv - dv, 0.5f - 0.008f, 1f - iv, SaoLook.CYAN, 0.62f * gain)
+        bar(0.5f + 0.008f, 1f - iv - dv, 0.5f + 0.034f, 1f - iv, SaoLook.CYAN, 0.62f * gain)
+        // A thin accent rule down the upper left edge, echoing SAO's HP/status chrome.
+        bar(iu, iv + lv + 0.012f / h, iu + du, 1f - iv - lv - 0.012f / h, SaoLook.ORANGE, 0.22f * gain)
     }
 
     /** 1.6.64: the resize corner's arc ([com.hayeco.flipspaces.core.spatial.CornerArc]) at [ease]'s states, faded by [alpha]. */
@@ -6836,12 +6885,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // hairline (it reads on a bright page as on the room), a soft light bloom round it, a thin ring growing in over
             // anything it can press, the accent while pressing or busy, and a ripple ring on each press.
             val active = pointer.busy || pointer.pressing
-            val colour = if (active) Look.ACCENT else Look.INK
-            // 0.5.17: the reticle: 2.5 m out over nothing, a hover ring tweening in over
-            // 0.15 s from 0.6 of its size, 0.7 while pressed.
-            // 1.6.91 (Crr66, 14 Dec 2026: over YouTube "an extra white ring with black borders are added. For me the circle
-            // with black border would be enough"): the ring is for buttons, the Move pill and the grab band, not a window's own
-            // content, where the window's app shows what can be pressed.
+            val colour = if (active) SaoLook.ORANGE else SaoLook.AMBER
             val ringOver = hover != null && hover.zone != PanelZone.BODY
             val look = if (eyePass == 0) reticle.at(ringOver, pointer.pressing, frameClockMs).also { reticleLook = it } else reticleLook
             // 0.5.20: in front of whatever it covers, the launcher and menus included ([CursorDepth]).
@@ -6849,22 +6893,20 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // 0.5.26: on a close window, at the same comfortable convergence as the window.
             val vp = comfortViewProj(viewProj, at.length)
             val a = headCursorAlpha
-            drawDisc(vp, at, CURSOR_GLOW * look.dotScale, Look.rgba(Look.INK, CURSOR_GLOW_ALPHA * a), GlKit.CIRCLE_GLOW)
-            // 0.5.75: on a window's grab band the ring is the accent and a third bigger: it says "move" before the press.
+            drawDisc(vp, at, CURSOR_GLOW * look.dotScale, Look.rgba(colour, CURSOR_GLOW_ALPHA * a), GlKit.CIRCLE_GLOW)
+            // SAO targeting reticle: four brackets, four axis ticks and a diamond core. It breathes in over
+            // pressable things (ringScale) and turns hot orange while pressing; a dark glow keeps it legible on white.
             val onFrame = hover?.frame == true
-            // 5 Dec 2026 (Mike: "its hard to see the pocket xr cursor over white pages"): a dark outline under the ring and
-            // the dot. On the glasses black is see-through, so it shows only on a bright page, as a dark edge round the mark.
-            if (look.ringAlpha > 0.01f) drawOutline(vp, at, CURSOR_RING * look.ringScale * (if (onFrame) 1.35f else 1f), CURSOR_RING_INNER, a * look.ringAlpha)
-            drawOutline(vp, at, CURSOR_DOT * look.dotScale, 0f, a)
-            if (look.ringAlpha > 0.01f) drawDisc(vp, at, CURSOR_RING * look.ringScale * (if (onFrame) 1.35f else 1f), Look.rgba(if (onFrame) Look.ACCENT else colour, 0.9f * a * look.ringAlpha), GlKit.CIRCLE_RING, CURSOR_RING_INNER)
+            val size = CURSOR_RING * (0.86f + 0.24f * look.ringScale) * (if (onFrame) 1.26f else 1f)
+            drawDisc(vp, at, size * 1.08f, floatArrayOf(0f, 0f, 0f, 0.32f * a), GlKit.CIRCLE_GLOW)
+            drawDisc(vp, at, size, Look.rgba(if (onFrame) SaoLook.ORANGE else colour, (0.72f + 0.28f * look.ringAlpha) * a), GlKit.CIRCLE_SAO)
             drawRipple(vp, at, pointer.pressing, a)
-            // 1.2.3 (issue 53): over a resize handle or a grab band, the accent fills the ring while the trackpad's finger
+            // 1.2.3 (issue 53): over a resize handle or a grab band, the accent fills the centre while the trackpad's finger
             // is held, so the hold that starts a resize or a move shows before it fires.
             if (!pointer.pressing) {
                 val fill = com.hayeco.flipspaces.core.spatial.HoldFill.of(SpaceSession.padHold, hover?.zone, onFrame)
-                if (fill > 0f) drawDisc(vp, at, CURSOR_RING * look.ringScale * fill, Look.rgba(Look.ACCENT, 0.85f * a), GlKit.CIRCLE_DOT)
+                if (fill > 0f) drawDisc(vp, at, CURSOR_RING * look.ringScale * fill, Look.rgba(SaoLook.ORANGE, 0.85f * a), GlKit.CIRCLE_DOT)
             }
-            drawDisc(vp, at, CURSOR_DOT * look.dotScale, Look.rgba(colour, a), GlKit.CIRCLE_DOT, CURSOR_DOT_CORE)
             return
         }
         if (eyePass == 0) pointer.hoverSuspended = false
@@ -6895,25 +6937,26 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // fills it from the middle as a dot, and each pinch sends a ripple out.
             val ringColour = when {
                 menu -> Look.PALM
-                pressed -> Look.ACCENT
-                hover != null -> Look.INK
-                else -> Look.INK_2
+                pressed -> SaoLook.ORANGE
+                hover != null -> SaoLook.AMBER
+                else -> SaoLook.GOLD
             }
             val at = cursorPoint(ray, hover?.distance, com.hayeco.flipspaces.core.spatial.CursorDepth.HAND_DEFAULT_M) * (1f - liftUnder(hover))
             val vp = comfortViewProj(viewProj, at.length)
             val size = if (menu) shrink * 1.6f else shrink
-            drawDisc(vp, at, CURSOR_GLOW * size, look(Look.INK, CURSOR_GLOW_ALPHA * dim), GlKit.CIRCLE_GLOW)
-            // 5 Dec 2026: the same dark outline as the head cursor's, so the ring shows on a white page.
-            drawOutline(vp, at, size, HAND_RING_INNER, dim)
-            drawDisc(vp, at, size, look(ringColour, dim), GlKit.CIRCLE_RING, HAND_RING_INNER)
+            drawDisc(vp, at, CURSOR_GLOW * size, look(ringColour, CURSOR_GLOW_ALPHA * dim), GlKit.CIRCLE_GLOW)
+            // The same SAO targeting reticle as the head pointer, white/amber at rest, orange while pinching, crystal cyan
+            // for the palm menu. A dark glow underneath keeps it readable on bright pages.
+            drawDisc(vp, at, size * 1.08f, look(0xFF000000.toInt(), 0.32f * dim), GlKit.CIRCLE_GLOW)
+            drawDisc(vp, at, size, look(ringColour, dim), GlKit.CIRCLE_SAO)
             drawRipple(vp, at, pressed, dim)
             if (hold > 0f) {
-                // The green fill growing from the middle to the whole of the ring as the hold comes to the recentre.
+                // The cyan fill growing from the middle as the hold comes to the recentre.
                 drawDisc(vp, at, size * HAND_RING_INNER * hold, look(Look.PALM, dim), GlKit.CIRCLE_DOT, CURSOR_DOT_CORE)
                 continue
             }
             if (progress > 0.01f) {
-                drawDisc(vp, at, size * HAND_RING_INNER * (0.35f + 0.65f * progress), look(Look.ACCENT, (0.3f + 0.7f * progress) * dim), GlKit.CIRCLE_DOT, CURSOR_DOT_CORE)
+                drawDisc(vp, at, size * HAND_RING_INNER * (0.35f + 0.65f * progress), look(SaoLook.ORANGE, (0.3f + 0.7f * progress) * dim), GlKit.CIRCLE_DOT, CURSOR_DOT_CORE)
             }
         }
     }

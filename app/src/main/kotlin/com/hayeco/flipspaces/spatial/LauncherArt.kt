@@ -29,6 +29,43 @@ import com.hayeco.flipspaces.ui.LookType
  */
 internal class LauncherArt {
     private val glass = Glass()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /**
+     * The transparent SAO HUD field behind the top of the launcher: a faint hex lattice, a large segmented targeting ring
+     * round the clock, corner brackets and two micro tags. No backing plate, so the room/wallpaper still shows through.
+     */
+    fun backdrop(c: Canvas, px: Float, wDp: Float, hDp: Float) {
+        val w = wDp * px
+        val h = hDp * px
+        val area = RectF(0f, 0f, w, h)
+        SaoLook.hexGrid(c, area, 34f * px, SaoLook.ORANGE, 0.075f, paint)
+        // Segmented rings around the clock (LauncherGrid.CLOCK_Y is 129 dp in the 1450 x 950 launcher).
+        val cx = w / 2f
+        val cy = LauncherGrid.CLOCK_Y * px
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val rings = listOf(132f, 158f, 188f)
+        for ((i, rDp) in rings.withIndex()) {
+            val r = rDp * px
+            stroke.strokeWidth = (if (i == 0) 2.4f else 1.2f) * px
+            stroke.color = Color.argb(if (i == 0) 70 else 38, 255, 178, 86)
+            // four arcs with gaps on the diagonals, the classic reticle look
+            for (start in listOf(-80f, 10f, 100f, 190f)) c.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), start, 70f, false, stroke)
+        }
+        // Crosshair ticks left and right of the clock.
+        stroke.strokeWidth = 2f * px
+        stroke.color = Color.argb(90, 255, 138, 30)
+        c.drawLine(cx - 360f * px, cy, cx - 300f * px, cy, stroke)
+        c.drawLine(cx + 300f * px, cy, cx + 360f * px, cy, stroke)
+        c.drawLine(cx, cy - 118f * px, cx, cy - 98f * px, stroke)
+        c.drawLine(cx, cy + 98f * px, cx, cy + 118f * px, stroke)
+        // Outer corner brackets.
+        SaoLook.brackets(c, RectF(26f * px, 10f * px, w - 26f * px, h - 16f * px), 42f * px, 2.4f * px, SaoLook.AMBER, 0.55f, paint)
+        // Micro tags clear of the centred date pill.
+        SaoLook.tag(c, "SAO // SYSTEM", 48f * px, 34f * px, 18f * px, Color.argb(190, 255, 194, 102), paint)
+        SaoLook.tag(c, "LINK START", w - 48f * px, 34f * px, 18f * px, Color.argb(180, 88, 230, 208), paint, Paint.Align.RIGHT)
+        SaoLook.tickPair(c, 48f * px, 43f * px, 130f * px, 2f * px, SaoLook.CYAN, 0.7f, paint)
+    }
 
     /**
      * 0.5.100 (Mike: "battery percentage with a battery bar in a well designed way", cell bars, and Wi-Fi when on it):
@@ -37,7 +74,7 @@ internal class LauncherArt {
      * bolt) and red when low.
      */
     fun dateStatus(c: Canvas, px: Float, wDp: Float, hDp: Float, date: String, s: PhoneStatus) {
-        val ink = LauncherGrid.TRAY_TEXT_COLOR
+        val ink = SaoLook.INK
         val faint = Color.argb(77, Color.red(ink), Color.green(ink), Color.blue(ink))
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = LookType.regular
@@ -64,10 +101,13 @@ internal class LauncherArt {
         val iconH = 15f * px
         val base = mid + iconH / 2f
         var x = (wDp * px - w) / 2f
-        // Its own small pill of glass, so the line reads over a bright wallpaper or room.
-        val pill = RectF(x - 24f * px, px, x + w + 24f * px, h - px)
-        glass.fill(c, pill, pill.height() / 2f, Look.alpha(Look.GLASS, 0.78f))
-        glass.rim(c, pill, pill.height() / 2f, 1.2f * px, 0.8f)
+        // Its own chamfered HUD strip of glass, so the line reads over a bright wallpaper or room.
+        val pill = RectF(x - 26f * px, px, x + w + 26f * px, h - px)
+        val cut = 10f * px
+        SaoLook.glassFill(c, pill, cut, top = 0xEE111A23.toInt(), bottom = 0xE6090E14.toInt(), paint = paint)
+        SaoLook.glassRim(c, pill, cut, 1.5f * px, SaoLook.AMBER, 0.9f, paint)
+        SaoLook.tickPair(c, pill.left + 8f * px, pill.centerY() - 6f * px, 12f * px, 12f * px, SaoLook.ORANGE, 0.9f, paint)
+        SaoLook.tickPair(c, pill.right - 20f * px, pill.centerY() - 6f * px, 12f * px, 12f * px, SaoLook.CYAN, 0.8f, paint)
         val fm = text.fontMetrics
         c.drawText(date, x, mid - (fm.ascent + fm.descent) / 2f, text)
         x += text.measureText(date)
@@ -160,27 +200,36 @@ internal class LauncherArt {
     /** The clock: large, white at the top falling to a pale blue. */
     fun clock(c: Canvas, px: Float, wDp: Float, hDp: Float, value: String) {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = LookType.regular
-            textSize = LauncherGrid.CLOCK_SP * px
+            typeface = SaoLook.faceBold
+            textSize = LauncherGrid.CLOCK_SP * 0.94f * px
             textAlign = Paint.Align.CENTER
-            letterSpacing = -0.035f
+            letterSpacing = 0.04f
         }
         // Centred on the figures' own height, not the line's.
-        val base = hDp * px / 2f + p.textSize * 0.363f
-        p.shader = LinearGradient(0f, base - p.textSize * 0.73f, 0f, base, Color.WHITE, Color.rgb(0xB9, 0xCE, 0xFF), Shader.TileMode.CLAMP)
+        val base = hDp * px / 2f + p.textSize * 0.36f
+        // Aincrad amber: pale gold at the top falling to saturated orange.
+        p.shader = LinearGradient(0f, base - p.textSize * 0.78f, 0f, base, SaoLook.GOLD, SaoLook.ORANGE, Shader.TileMode.CLAMP)
+        p.setShadowLayer(14f * px, 0f, 0f, Color.argb(120, 255, 120, 30))
         c.drawText(value, wDp * px / 2f, base, p)
+        p.clearShadowLayer()
     }
 
     /** The dock [r] (its own top left at the canvas' origin): glass, a lit rim, and [names] under where the buttons go. */
     fun dock(c: Canvas, px: Float, r: DpRect, names: List<String>) {
         val box = RectF(px, px, r.w * px - px, r.h * px - px)
-        val radius = LauncherGrid.DOCK_RADIUS * px
-        glass.fill(c, box, radius, 0, LinearGradient(0f, 0f, 0f, box.bottom, Color.argb(222, 35, 42, 59), Color.argb(222, 19, 23, 32), Shader.TileMode.CLAMP))
-        glass.rim(c, box, radius, 1.4f * px)
+        val cut = 30f * px
+        SaoLook.hexGrid(c, box, 20f * px, SaoLook.ORANGE, 0.06f, paint)
+        SaoLook.glassFill(c, box, cut, top = 0xE8151F29.toInt(), bottom = 0xE8060A0F.toInt(), paint = paint)
+        SaoLook.glassRim(c, box, cut, 1.8f * px, SaoLook.AMBER, 0.85f, paint)
+        // Inner hairline and two corner notches, like a SAO menu frame.
+        val inner = RectF(box.left + 6f * px, box.top + 6f * px, box.right - 6f * px, box.bottom - 6f * px)
+        SaoLook.glassRim(c, inner, 24f * px, 1f * px, SaoLook.ORANGE, 0.35f, paint)
+        SaoLook.tickPair(c, box.left + 20f * px, box.centerY() - 6f * px, 12f * px, 12f * px, SaoLook.ORANGE, 0.85f, paint)
+        SaoLook.tickPair(c, box.right - 32f * px, box.centerY() - 6f * px, 12f * px, 12f * px, SaoLook.CYAN, 0.85f, paint)
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = LookType.regular
             textAlign = Paint.Align.CENTER
-            color = Color.argb(214, 255, 255, 255)
+            color = SaoLook.GOLD
         }
         LauncherGrid.buttons(names.size).forEachIndexed { i, b ->
             val f = TextFit.fit(names[i], LauncherGrid.BUTTON_NAME_SP * px, (LauncherGrid.BUTTON + LauncherGrid.BUTTON_GAP - 8f) * px) { line, size ->
@@ -197,15 +246,24 @@ internal class LauncherArt {
         val sz = sizeDp * px
         val inset = BUTTON_INSET * px
         val box = RectF(inset, inset, sz - inset, sz - inset)
-        val radius = box.width() / 2f
+        val cut = box.width() * 0.23f
         if (on) {
-            glass.glow(c, sz / 2f, sz / 2f, sz / 2f, Look.ACCENT, 0.75f)
-            glass.on(c, box, radius)
+            glass.glow(c, sz / 2f, sz / 2f, sz / 2f, SaoLook.ORANGE, 0.8f)
+            paint.style = Paint.Style.FILL
+            paint.shader = LinearGradient(
+                box.left, box.top, box.right, box.bottom,
+                intArrayOf(Look.ON_LIGHT, Look.ON_MID, Look.ON_EDGE), Look.ON_STOPS, Shader.TileMode.CLAMP,
+            )
+            c.drawPath(SaoLook.cutPath(box, cut), paint)
+            paint.shader = null
+            SaoLook.glassRim(c, box, cut, 2.4f * px, SaoLook.GOLD, 0.95f, paint)
         } else {
-            glass.fill(c, box, radius, Color.argb(30, 255, 255, 255))
+            SaoLook.glassFill(c, box, cut, top = 0xD91A2530.toInt(), bottom = 0xCC070B10.toInt(), paint = paint)
+            SaoLook.glassRim(c, box, cut, 1.6f * px, SaoLook.AMBER, 0.7f, paint)
+            // Little HUD corner accents on each idle button.
+            SaoLook.brackets(c, box, 12f * px, 2f * px, SaoLook.ORANGE, 0.55f, paint, 5f * px)
         }
-        glass.rim(c, box, radius, 1.4f * px)
-        val g = Glyph(c, sz / 2f, sz / 2f, sizeDp * 0.36f * px)
+        val g = Glyph(c, sz / 2f, sz / 2f, sizeDp * 0.36f * px, if (on) Color.rgb(24, 13, 4) else SaoLook.INK)
         when (b) {
             LauncherButton.RECENTRE -> g.crosshair()
             LauncherButton.STEADY -> g.steady()
@@ -229,22 +287,29 @@ internal class LauncherArt {
         }
     }
 
-    /** The current page's mark, a pill of the lit accent, [wDp] by [hDp]. */
-    fun pagePill(c: Canvas, px: Float, wDp: Float, hDp: Float) = glass.on(c, RectF(0f, 0f, wDp * px, hDp * px), hDp * px / 2f)
+    /** The current page's mark, a chamfered bar of amber HUD light, [wDp] by [hDp]. */
+    fun pagePill(c: Canvas, px: Float, wDp: Float, hDp: Float) {
+        val r = RectF(0f, 0f, wDp * px, hDp * px)
+        paint.style = Paint.Style.FILL
+        paint.shader = Glass.onShader(r)
+        c.drawPath(SaoLook.cutPath(r, hDp * px * 0.3f), paint)
+        paint.shader = null
+    }
 
-    /** A page's edge button: a round glass with a chevron, toward the next page or the one before. */
+    /** A page's edge button: a chamfered glass plate with an amber chevron. */
     fun turn(c: Canvas, px: Float, sizeDp: Float, next: Boolean) {
         val sz = sizeDp * px
         val box = RectF(px, px, sz - px, sz - px)
-        glass.fill(c, box, box.width() / 2f, Look.alpha(Look.GLASS, 0.7f))
-        glass.rim(c, box, box.width() / 2f, 1.4f * px)
+        val cut = 14f * px
+        SaoLook.glassFill(c, box, cut, top = 0xD9121B24.toInt(), bottom = 0xD8070B10.toInt(), paint = paint)
+        SaoLook.glassRim(c, box, cut, 1.6f * px, SaoLook.AMBER, 0.8f, paint)
         val k = sizeDp * 0.13f * px * if (next) 1f else -1f
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3f * px
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            color = Color.WHITE
+            strokeWidth = 3.2f * px
+            strokeCap = Paint.Cap.SQUARE
+            strokeJoin = Paint.Join.MITER
+            color = SaoLook.ORANGE
         }
         val m = sz / 2f
         c.drawPath(Path().apply {
@@ -266,14 +331,15 @@ internal class LauncherArt {
     }
 
     /** A white glyph in a [box] px square centred on ([cx], [cy]). */
-    private class Glyph(val c: Canvas, val cx: Float, val cy: Float, val box: Float) {
+    private class Glyph(val c: Canvas, val cx: Float, val cy: Float, val box: Float, color: Int = Color.WHITE) {
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = box * 0.09f
             strokeCap = Paint.Cap.ROUND
-            color = Color.WHITE
+            this.color = color
         }
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        private val glyphColor = color
 
         /** PC screen: a monitor on its stand. */
         fun monitor() {
@@ -309,7 +375,7 @@ internal class LauncherArt {
         /** 0.5.46, Notifications: a bell with its clapper. */
         /** A headset seen from the front: the visor with two lenses, and the strap at the sides. */
         fun headset() {
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = glyphColor }
             val w = box
             val h = box * 0.5f
             val r = h * 0.3f
@@ -333,7 +399,7 @@ internal class LauncherArt {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = box * 0.07f
-                color = Color.WHITE
+                color = glyphColor
                 strokeJoin = Paint.Join.ROUND
                 strokeCap = Paint.Cap.ROUND
             }
@@ -386,6 +452,6 @@ internal class LauncherArt {
     companion object {
         /** The clear ring round a button's circle in its texture, for its glow. */
         const val BUTTON_INSET = 5f
-        private val ICON_RIM = intArrayOf(0x8CFFFFFF.toInt(), 0x24FFFFFF, 0x14FFFFFF, 0x3DFFFFFF)
+        private val ICON_RIM = intArrayOf(0x99FFE0A8.toInt(), 0x2AFFC266, 0x14FF8A1E, 0x99FF8A1E.toInt())
     }
 }

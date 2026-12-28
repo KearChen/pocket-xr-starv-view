@@ -40,7 +40,7 @@ import com.hayeco.flipspaces.ui.Glass
 internal object ControlCenterPainter {
     private fun t(id: Int, vararg args: Any): String = FlipSpacesApp.text(id, *args)
 
-    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val WHITE = 0xFFFFF4E2.toInt()
     private val glass = Glass()
     private val layoutGlyph = com.hayeco.flipspaces.ui.LayoutGlyph()
 
@@ -53,7 +53,7 @@ internal object ControlCenterPainter {
     private val bold: Typeface get() = com.hayeco.flipspaces.ui.LookType.medium
     private val regular: Typeface get() = com.hayeco.flipspaces.ui.LookType.regular
 
-    private fun white(alpha: Float) = Color.argb((alpha * 255).toInt().coerceIn(0, 255), 255, 255, 255)
+    private fun white(alpha: Float) = Color.argb((alpha * 255).toInt().coerceIn(0, 255), 255, 244, 226)
 
     /** 0.5.46: an app's icon by package, for the notifications (null draws its initial). */
     var iconOf: (String) -> android.graphics.Bitmap? = { null }
@@ -62,21 +62,26 @@ internal object ControlCenterPainter {
         val w = ControlCenterLayout.WIDTH_PX
         val h = l.heightPx
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.SRC)
-        // The glass: a dark, slightly blue body with a soft light falling from the top, and a rim lit from the top left.
-        // 0.5.73: nearly opaque, so the windows behind never read through it.
+        // SAO System Console: a chamfered near-black glass card with an amber rim, subtle hex lattice, outer brackets and
+        // the SAO UI fan typeface for the clock.
         val card = RectF(1f, 1f, w - 1f, h - 1f)
-        val radius = ControlCenterLayout.CARD_RADIUS
-        glass.fill(c, card, radius, 0, LinearGradient(0f, 0f, 0f, h, Color.argb(248, 32, 39, 56), Color.argb(248, 15, 18, 26), Shader.TileMode.CLAMP))
-        glass.rim(c, card, radius, 3f)
+        val cut = 34f
+        SaoLook.glassFill(c, card, cut, top = 0xF50D151E.toInt(), bottom = 0xF5060A10.toInt(), paint = fill)
+        SaoLook.hexGrid(c, RectF(card.left + 6f, card.top + 6f, card.right - 6f, card.bottom - 6f), 38f, SaoLook.ORANGE, 0.055f, fill)
+        SaoLook.glassRim(c, card, cut, 3f, SaoLook.AMBER, 0.9f, fill)
+        SaoLook.brackets(c, card, 48f, 3f, SaoLook.AMBER, 0.8f, stroke, 16f)
+        // Small HUD signature and accent pair, tucked in the bottom-right corner.
+        SaoLook.tickPair(c, card.right - 158f, card.bottom - 28f, 28f, 3f, SaoLook.CYAN, 0.7f, fill)
+        SaoLook.tag(c, "SYSTEM // SAO", card.right - 24f, card.bottom - 22f, 15f, SaoLook.ink(0.55f), text, Paint.Align.RIGHT)
         l.strip?.let { b ->
             val strip = RectF(b[0], b[1], b[2], b[3])
-            glass.fill(c, strip, STRIP_RADIUS, white(0.035f))
-            glass.rim(c, strip, STRIP_RADIUS, RIM, 0.6f)
+            SaoLook.glassFill(c, strip, 20f, top = 0xCC18232E.toInt(), bottom = 0xCC0C1219.toInt(), paint = fill)
+            SaoLook.glassRim(c, strip, 20f, RIM, SaoLook.AMBER, 0.55f, fill)
         }
         l.displayStrip?.let { b ->
             val strip = RectF(b[0], b[1], b[2], b[3])
-            glass.fill(c, strip, STRIP_RADIUS, white(0.035f))
-            glass.rim(c, strip, STRIP_RADIUS, RIM, 0.6f)
+            SaoLook.glassFill(c, strip, 20f, top = 0xCC18232E.toInt(), bottom = 0xCC0C1219.toInt(), paint = fill)
+            SaoLook.glassRim(c, strip, 20f, RIM, SaoLook.AMBER, 0.55f, fill)
         }
 
         for (hd in l.headings) {
@@ -115,46 +120,53 @@ internal object ControlCenterPainter {
         var x = hd.x
         val top = ControlCenterLayout.PAD
         if (s.clock.isNotEmpty()) {
-            text.letterSpacing = -0.03f
-            text.typeface = regular
-            text.textSize = 78f
-            text.color = WHITE
-            c.drawText(s.clock, x, top + 70f, text)
+            text.letterSpacing = 0.02f
+            text.typeface = SaoLook.faceBold
+            text.textSize = 74f
+            text.color = SaoLook.GOLD
+            c.drawText(s.clock, x, top + 68f, text)
             x += text.measureText(s.clock) + 28f
             text.letterSpacing = 0f
         }
         val under = listOfNotNull(s.date.ifEmpty { null }, s.batteryPct?.let { "$it%" }).joinToString("  \u00B7  ")
-        fitted(c, hd.text, x, if (under.isEmpty()) top + 54f else hd.baseline, 30f, right - x, WHITE, bold)
-        if (under.isNotEmpty()) fitted(c, under, x, hd.baseline + 34f, 23f, right - x, white(0.62f), regular)
+        fitted(c, hd.text, x, if (under.isEmpty()) top + 54f else hd.baseline, 30f, right - x, SaoLook.AMBER, bold)
+        if (under.isNotEmpty()) fitted(c, under, x, hd.baseline + 34f, 23f, right - x, SaoLook.ink(0.66f), regular)
     }
 
     /** One control's glass: its fill, lit when [hot], and its rim. */
     private fun surface(c: Canvas, r: RectF, radius: Float, hot: Boolean, alpha: Float = 0.06f) {
-        glass.fill(c, r, radius, white(if (hot) alpha + 0.09f else alpha))
-        glass.rim(c, r, radius, RIM, 0.85f)
+        val cut = minOf(radius, r.height() * 0.32f).coerceAtLeast(4f)
+        SaoLook.glassFill(
+            c, r, cut,
+            top = if (hot) 0xF52A2118.toInt() else 0xE8151F29.toInt(),
+            bottom = if (hot) 0xF0191008.toInt() else 0xE6090E14.toInt(),
+            paint = fill,
+        )
+        SaoLook.glassRim(c, r, cut, RIM, if (hot) SaoLook.ORANGE else SaoLook.AMBER, if (hot) 1f else 0.62f, fill)
+        if (hot) SaoLook.tickPair(c, r.left + 10f, r.top + 7f, 18f, 2f, SaoLook.ORANGE, 0.9f, fill)
     }
 
     /** The cursor speed: a wide bar filled to the speed, its name and value over it, between minus and plus. */
     private fun speedBar(c: Canvas, l: ControlCenterLayout.Layout, s: ControlCenterState) {
         val b = l.speedBar
         val r = RectF(b[0], b[1], b[2], b[3])
-        val radius = ControlCenterLayout.TILE_RADIUS
-        glass.fill(c, r, radius, white(0.06f))
+        val cut = r.height() * 0.28f
+        SaoLook.glassFill(c, r, cut, top = 0xE619232E.toInt(), bottom = 0xE60B1117.toInt(), paint = fill)
         val x = b[0] + (b[2] - b[0]) * s.cursorSpeed / 100f
-        glass.level(c, r, radius, x)
+        glass.level(c, r, 0f, x)
         if (s.cursorSpeed in 1..99) {
             // The level's edge, a bright line, so it reads on the glasses over the gradient.
-            fill.color = white(0.85f)
-            c.drawRoundRect(RectF(x - 5f, r.top + 26f, x - 1f, r.bottom - 26f), 2f, 2f, fill)
+            fill.color = SaoLook.GOLD
+            c.drawRect(x - 5f, r.top + 20f, x - 1f, r.bottom - 20f, fill)
         }
-        glass.rim(c, r, radius, RIM, 0.85f)
+        SaoLook.glassRim(c, r, cut, RIM, SaoLook.AMBER, 0.85f, fill)
         val left = r.left + ControlCenterLayout.TILE_H
         val right = r.right - ControlCenterLayout.TILE_H
         val value = "${s.cursorSpeed}"
-        text.typeface = bold
+        text.typeface = SaoLook.faceBold
         text.textSize = 34f
         val valueW = text.measureText(value)
-        text.color = WHITE
+        text.color = SaoLook.GOLD
         c.drawText(value, right - valueW, r.centerY() + 12f, text)
         val name = com.hayeco.flipspaces.core.UiText.get("spatial_cursor_speed", "Cursor speed")
         label(c, name, null, left, r.centerY(), right - valueW - 18f - left, 25f, WHITE, 0)
@@ -163,18 +175,18 @@ internal object ControlCenterPainter {
     /** StarV View brightness: a filled bar between minus and plus, its value over it (unknown shows "reading"). */
     private fun starvBrightnessBar(c: Canvas, b: FloatArray, s: ControlCenterState) {
         val r = RectF(b[0], b[1], b[2], b[3])
-        val radius = r.height() / 2f
-        glass.fill(c, r, radius, white(0.06f))
+        val cut = r.height() * 0.28f
+        SaoLook.glassFill(c, r, cut, top = 0xE619232E.toInt(), bottom = 0xE60B1117.toInt(), paint = fill)
         val level = s.starvBrightness
         if (level != null) {
             val share = (level - StarVViewProtocol.BRIGHTNESS_MIN).toFloat() /
                 (StarVViewProtocol.BRIGHTNESS_MAX - StarVViewProtocol.BRIGHTNESS_MIN)
             val x = b[0] + (b[2] - b[0]) * share.coerceIn(0f, 1f)
-            glass.level(c, r, radius, x)
-            fill.color = white(0.85f)
-            c.drawRoundRect(RectF(x - 5f, r.top + 10f, x - 1f, r.bottom - 10f), 2f, 2f, fill)
+            glass.level(c, r, 0f, x)
+            fill.color = SaoLook.GOLD
+            c.drawRect(x - 5f, r.top + 10f, x - 1f, r.bottom - 10f, fill)
         }
-        glass.rim(c, r, radius, RIM, 0.85f)
+        SaoLook.glassRim(c, r, cut, RIM, SaoLook.AMBER, 0.85f, fill)
         val label = if (level == null) t(R.string.pad_starv_brightness_reading) else t(
             R.string.pad_starv_brightness, level, StarVViewProtocol.BRIGHTNESS_MAX,
         )
@@ -261,15 +273,18 @@ internal object ControlCenterPainter {
                 val selected = s.follow == item.mode
                 val pill = rect(z, 9f)
                 if (selected) {
-                    glass.halo(c, pill, 26f, 20f, Look.HELD, 0.16f)
-                    glass.fill(c, pill, 26f, Color.rgb(243, 246, 255))
+                    glass.halo(c, pill, 26f, 20f, Look.HELD, 0.20f)
+                    fill.style = Paint.Style.FILL
+                    fill.shader = Glass.onShader(pill)
+                    c.drawPath(SaoLook.cutPath(pill, 12f), fill)
+                    fill.shader = null
                 } else if (hot && z.enabled) {
-                    glass.fill(c, pill, 26f, white(0.14f))
+                    SaoLook.glassFill(c, pill, 12f, top = 0xF02A2118.toInt(), bottom = 0xF0191008.toInt(), paint = fill)
                 }
                 val sub = if (item.mode == FollowMode.SPACE_LOCKED && !item.mode.available) t(R.string.space_cc_6dof_unavailable) else item.mode.dof
                 label(
                     c, item.mode.label, sub, cx, cy, pill.width() - SEGMENT_TEXT_PAD, 23f,
-                    if (selected) Color.rgb(16, 19, 27) else white(0.92f * dim), if (selected) Look.ACCENT_DEEP else white(0.56f * dim), centre = true,
+                    if (selected) Color.rgb(24, 13, 4) else white(0.92f * dim), if (selected) Color.rgb(92, 45, 8) else white(0.56f * dim), centre = true,
                 )
             }
             is ControlItem.Arrange -> {
@@ -563,7 +578,7 @@ internal object ControlCenterPainter {
     private const val STRIP_RADIUS = 40f
 
     /** A tile that is on: the accent's light across dark glass, its well carrying the full colour. */
-    private val TILE_ON = intArrayOf(0x4D5A93FF, 0x265A93FF, 0x175A5CF0)
+    val TILE_ON = intArrayOf(0x66FF9A32.toInt(), 0x38FF8A1E.toInt(), 0x1CFF6A12.toInt())
     private val TILE_ON_STOPS = floatArrayOf(0f, 0.6f, 1f)
 
     /** What the controls' marks and ends take from their width; the rest is text's (TextFitLocalesTest measures with these). */

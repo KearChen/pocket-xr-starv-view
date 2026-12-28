@@ -256,7 +256,20 @@ highp float sdSeg(highp vec2 p, highp vec2 a, highp vec2 b) {
     return length(pa - ba * h);
 }
 void main() {
-    if (uCircle > 5.5) {
+    if (uCircle > 6.5) {
+        // SAO targeting reticle: four diagonal bracket arcs, four axis ticks and a diamond centre.
+        highp vec2 p = vLocal * 2.0;
+        float d = length(p);
+        float aa = max(fwidth(d), 1e-4);
+        float ring = (1.0 - smoothstep(0.58 - aa, 0.58 + aa, d)) * smoothstep(0.45 - aa, 0.45 + aa, d);
+        float diag = smoothstep(0.22 - aa, 0.28 + aa, min(abs(p.x), abs(p.y)));
+        float tw = 0.036;
+        float tx = (1.0 - smoothstep(tw - aa, tw + aa, abs(p.y))) * smoothstep(0.62, 0.66, abs(p.x)) * (1.0 - smoothstep(0.94, 0.98, abs(p.x)));
+        float ty = (1.0 - smoothstep(tw - aa, tw + aa, abs(p.x))) * smoothstep(0.62, 0.66, abs(p.y)) * (1.0 - smoothstep(0.94, 0.98, abs(p.y)));
+        float diamond = 1.0 - smoothstep(0.16 - aa, 0.16 + aa, abs(p.x) + abs(p.y));
+        float a = max(max(ring * diag, max(tx, ty)), diamond) * uColor.a;
+        outColor = vec4(uColor.rgb * a, a);
+    } else if (uCircle > 5.5) {
         // 1.6.64: the resize corner's arc ([com.hayeco.flipspaces.core.spatial.CornerArc]). Metres from the corner circle's
         // centre ([uShape].xy the quad's half size, [uHalo].xy the centre from the quad's middle); the path is the quarter
         // arc of radius [uHalo].z from straight right to straight down, with tails [uShape].z long up the right edge and
@@ -320,6 +333,9 @@ void main() {
 
     /** 1.6.64: the resize corner's arc ([applyArc]). */
     const val CORNER_ARC = 6f
+
+    /** Sword Art Online style targeting reticle for the glasses' pointer. */
+    const val CIRCLE_SAO = 7f
 
     /** 0.5.68: the Space's blend source factor: every program writes premultiplied colour. */
     const val BLEND_SRC = GLES30.GL_ONE

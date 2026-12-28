@@ -9,16 +9,16 @@ class Look0568Test {
     @Test
     fun alphaScalesOnlyTheAlpha() {
         assertEquals(0x80FFFFFF.toInt(), Look.alpha(0xFFFFFFFF.toInt(), 0.5f + 0.5f / 255f))
-        assertEquals(0x005A93FF, Look.alpha(Look.ACCENT, 0f))
+        assertEquals((Look.ACCENT and 0x00FFFFFF), Look.alpha(Look.ACCENT, 0f))
         assertEquals(Look.ACCENT, Look.alpha(Look.ACCENT, 2f))
     }
 
     @Test
     fun rgbaIsStraight() {
         val c = Look.rgba(Look.ACCENT, 0.5f)
-        assertEquals(0x5A / 255f, c[0], 1e-6f)
-        assertEquals(0x93 / 255f, c[1], 1e-6f)
-        assertEquals(1f, c[2], 1e-6f)
+        assertEquals(((Look.ACCENT shr 16) and 0xFF) / 255f, c[0], 1e-6f)
+        assertEquals(((Look.ACCENT shr 8) and 0xFF) / 255f, c[1], 1e-6f)
+        assertEquals((Look.ACCENT and 0xFF) / 255f, c[2], 1e-6f)
         assertEquals(0.5f, c[3], 1e-6f)
     }
 
