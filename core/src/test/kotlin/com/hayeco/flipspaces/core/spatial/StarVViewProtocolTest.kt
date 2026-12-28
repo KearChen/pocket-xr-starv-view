@@ -2,6 +2,7 @@ package com.hayeco.flipspaces.core.spatial
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -30,6 +31,60 @@ class StarVViewProtocolTest {
         assertEquals(0x07, openHid[5].toInt() and 0xFF)
         assertEquals(0x01, openHid[6].toInt() and 0xFF)
         assertEquals(0xFF, openHid[7].toInt() and 0xFF)
+    }
+
+    @Test
+    fun displayCommandsMatchVerifiedHardwareBytes() {
+        fun bytes(p: ByteArray, from: Int, count: Int) =
+            p.copyOfRange(from, from + count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+
+        val getBrightness = StarVViewProtocol.getBrightness()
+        assertEquals(64, getBrightness.size)
+        assertEquals("42 00 09 06 02 01 00 FF", bytes(getBrightness, 0, 8))
+        assertEquals(0, getBrightness[8].toInt())
+
+        val setBrightness = StarVViewProtocol.setBrightness(5)
+        assertEquals("42 00 0F 06 02 02 05 FF", bytes(setBrightness, 0, 8))
+        assertEquals("42 00 0E 06 02 02 04 FF", bytes(StarVViewProtocol.setBrightness(4), 0, 8))
+        assertEquals("42 00 0B 06 02 02 01 FF", bytes(StarVViewProtocol.setBrightness(0), 0, 8))
+        assertEquals("42 00 14 06 02 02 0A FF", bytes(StarVViewProtocol.setBrightness(99), 0, 8))
+
+        assertEquals("42 00 0B 06 02 03 00 FF", bytes(StarVViewProtocol.getColorMode(), 0, 8))
+        assertEquals("42 00 0D 06 02 04 01 FF", bytes(StarVViewProtocol.setColorMode(1), 0, 8))
+        assertEquals("42 00 0C 06 02 04 00 FF", bytes(StarVViewProtocol.setColorMode(0), 0, 8))
+
+        assertEquals("42 00 0D 06 02 05 00 FF", bytes(StarVViewProtocol.get2D3D(), 0, 8))
+        assertEquals("42 00 0F 06 02 06 01 FF", bytes(StarVViewProtocol.set2D3D(1), 0, 8))
+        assertEquals("42 00 10 06 02 06 02 FF", bytes(StarVViewProtocol.set2D3D(2), 0, 8))
+    }
+
+    @Test
+    fun parsesDisplayResponsesAndIgnoresAckAndDebugFrames() {
+        fun frame(vararg b: Int) = ByteArray(64).also { p -> b.forEachIndexed { i, v -> p[i] = v.toByte() } }
+
+        val brightness = frame(0x42, 0x00, 0x00, 0x07, 0x02, 0x01, 0x00, 0x05, 0xFF)
+        assertEquals(5, StarVViewProtocol.parseBrightness(brightness, brightness.size))
+
+        val color = frame(0x42, 0x00, 0x00, 0x07, 0x02, 0x03, 0x00, 0x02, 0xFF)
+        assertEquals(2, StarVViewProtocol.parseColorMode(color, color.size))
+
+        val state = frame(0x42, 0x00, 0x00, 0x07, 0x02, 0x05, 0x00, 0x01, 0xFF)
+        assertEquals(1, StarVViewProtocol.parse2D3D(state, state.size))
+
+        val ack = frame(0x42, 0x00, 0x75, 0x08, 0x29, 0x01, 0x00, 0x00, 0x01, 0xFF)
+        assertNull(StarVViewProtocol.parseBrightness(ack, ack.size))
+        assertNull(StarVViewProtocol.parseColorMode(ack, ack.size))
+        assertNull(StarVViewProtocol.parse2D3D(ack, ack.size))
+
+        val debug = frame(0x42, 0x00, 0x00, 0x30, 0x01, 0x07, 0x5B, 0x44, 0x69, 0x73, 0x70, 0xFF)
+        assertNull(StarVViewProtocol.parseBrightness(debug, debug.size))
+        assertNull(StarVViewProtocol.parse2D3D(debug, debug.size))
+
+        // Out-of-range responses are rejected rather than shown as settings.
+        val zero = frame(0x42, 0x00, 0x00, 0x07, 0x02, 0x01, 0x00, 0x00, 0xFF)
+        assertNull(StarVViewProtocol.parseBrightness(zero, zero.size))
+        val badMode = frame(0x42, 0x00, 0x00, 0x07, 0x02, 0x05, 0x00, 0x00, 0xFF)
+        assertNull(StarVViewProtocol.parse2D3D(badMode, badMode.size))
     }
 
     @Test

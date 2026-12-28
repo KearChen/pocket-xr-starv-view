@@ -298,6 +298,18 @@
     <string name="pad_air_switch_to_3d">タップして 3D サイドバイサイドに切り替え</string>
     <string name="pad_air_switching_toast">グラスを %1$s に切り替えます。画面が再接続されるので、数秒お待ちください。</string>
     <string name="pad_air_switch_failed">グラスを切り替えられませんでした: %1$s</string>
+
+    <!-- Meizu StarV View display controls -->
+    <string name="pad_starv_brightness">グラスの明るさ: %1$d / %2$d</string>
+    <string name="pad_starv_brightness_reading">グラスの明るさ: 読み取り中</string>
+    <string name="pad_starv_color_mode">カラーモード: %1$s</string>
+    <string name="pad_starv_color_mode_subtitle">タップして切り替え: モード 1 / 2 / 3</string>
+    <string name="pad_starv_mode_value">モード %1$d</string>
+    <string name="pad_starv_2d3d">2D / 3D 表示: %1$s</string>
+    <string name="pad_starv_2d3d_subtitle">タップして 2D と 3D を切り替え</string>
+    <string name="pad_starv_2d">2D</string>
+    <string name="pad_starv_3d">3D</string>
+    <string name="pad_starv_reading">読み取り中</string>
     <string name="pad_no_file_picker">このスマホにはファイル選択アプリがありません</string>
     <string name="pad_backup_saved">設定を保存しました。後で復元できるようにファイルを保管してください。</string>
     <string name="pad_backup_failed">設定を保存できませんでした: %1$s</string>

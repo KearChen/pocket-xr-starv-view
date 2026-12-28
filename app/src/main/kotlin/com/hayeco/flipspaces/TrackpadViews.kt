@@ -722,6 +722,21 @@ interface PadHost {
     /** 1.2.3 (issue 54): switch the Air between 2D and 3D side by side. */
     fun airDisplaySwitch()
 
+    /** Meizu StarV View is plugged in, so the Menu offers its brightness, colour mode and 2D/3D rows. */
+    fun starvOffered(): Boolean
+
+    /** StarV View brightness 1..10, or null while it is being read. */
+    fun starvBrightness(): Int?
+    fun starvBrightnessChosen(level: Int)
+
+    /** StarV View colour mode 0..2, or null while it is being read. */
+    fun starvColorMode(): Int?
+    fun starvColorModeChosen(mode: Int)
+
+    /** StarV View 2D/3D state (1 = 2D, 2 = 3D), or null while it is being read. */
+    fun starvTwoDThreeD(): Int?
+    fun starvTwoDThreeDChosen(state: Int)
+
     /** 1.2.3 (issue 58): the focused window's label and whether its app shows Side by side 3D, or null with none focused. */
     fun focusedSideBySide(): Pair<String, Boolean>?
 
@@ -2557,6 +2572,7 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
     private fun menuState(): TrackpadMenu.State {
         val sideBySide = host.focusedSideBySide()
         val air = host.airDisplayOffered()
+        val starv = host.starvOffered()
         return TrackpadMenu.State(
             cover = cover,
             spaceActive = host.spaceActive(),
@@ -2575,6 +2591,7 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
             glassesKnown = host.glassesCheckAvailable(),
             airOffered = air,
             airOn = air && host.airDisplayOn(),
+            starvOffered = starv,
             directionApplies = com.hayeco.flipspaces.core.pointer.TrackpadSettings.directionApplies(settings.mode),
             developerShown = developerShown,
             glassesConnected = host.glassesConnected(),
@@ -2965,6 +2982,50 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                 closeDrawer()
                 host.airDisplaySwitch()
             })
+            // Meizu StarV View display controls over its HID control interface; only while the glasses are plugged in.
+            MenuItem.STARV_BRIGHTNESS -> {
+                val max = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.BRIGHTNESS_MAX
+                val level = host.starvBrightness()
+                val label = if (level == null) c.getString(R.string.pad_starv_brightness_reading)
+                    else c.getString(R.string.pad_starv_brightness, level, max)
+                listOf(sliderRow(R.drawable.ic_settings_sliders, label,
+                    progress = if (level == null) 0 else ((level - 1) * 100 + 4) / (max - 1), low = "1", high = max.toString()) { pos, text ->
+                    val v = 1 + ((pos.coerceIn(0, 100) * (max - 1) + 50) / 100)
+                    text.text = c.getString(R.string.pad_starv_brightness, v, max)
+                    host.starvBrightnessChosen(v)
+                })
+            }
+            MenuItem.STARV_COLOR_MODE -> {
+                val mode = host.starvColorMode()
+                val value = if (mode == null) c.getString(R.string.pad_starv_reading)
+                    else c.getString(R.string.pad_starv_mode_value, mode + 1)
+                listOf(row(R.drawable.ic_cover_view, c.getString(R.string.pad_starv_color_mode, value),
+                    subtitle = c.getString(R.string.pad_starv_color_mode_subtitle)) {
+                    if (mode == null) {
+                        host.starvColorMode()
+                    } else {
+                        host.starvColorModeChosen((mode + 1) % 3)
+                        buildDrawer()
+                    }
+                })
+            }
+            MenuItem.STARV_2D3D -> {
+                val state = host.starvTwoDThreeD()
+                val value = when (state) {
+                    1 -> c.getString(R.string.pad_starv_2d)
+                    2, 3 -> c.getString(R.string.pad_starv_3d)
+                    else -> c.getString(R.string.pad_starv_reading)
+                }
+                listOf(row(R.drawable.ic_cover_view, c.getString(R.string.pad_starv_2d3d, value),
+                    subtitle = c.getString(R.string.pad_starv_2d3d_subtitle)) {
+                    if (state == null) {
+                        host.starvTwoDThreeD()
+                    } else {
+                        host.starvTwoDThreeDChosen(if (state == 1) 2 else 1)
+                        buildDrawer()
+                    }
+                })
+            }
             MenuItem.TOUR -> listOf(row(R.drawable.ic_usage_intro, c.getString(R.string.tour_row), subtitle = c.getString(R.string.tour_row_detail)) {
                 closeDrawer()
                 host.openTour()

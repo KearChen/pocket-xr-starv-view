@@ -298,6 +298,18 @@
     <string name="pad_air_switch_to_3d">輕觸切換為 3D 左右並排</string>
     <string name="pad_air_switching_toast">眼鏡正在切換為 %1$s。螢幕會重新連線，請稍候幾秒。</string>
     <string name="pad_air_switch_failed">眼鏡未能切換：%1$s</string>
+
+    <!-- Meizu StarV View display controls -->
+    <string name="pad_starv_brightness">眼鏡亮度：%1$d / %2$d</string>
+    <string name="pad_starv_brightness_reading">眼鏡亮度：正在讀取</string>
+    <string name="pad_starv_color_mode">色彩模式：%1$s</string>
+    <string name="pad_starv_color_mode_subtitle">輕觸切換：模式 1 / 2 / 3</string>
+    <string name="pad_starv_mode_value">模式 %1$d</string>
+    <string name="pad_starv_2d3d">2D / 3D 顯示：%1$s</string>
+    <string name="pad_starv_2d3d_subtitle">輕觸在 2D 和 3D 之間切換</string>
+    <string name="pad_starv_2d">2D</string>
+    <string name="pad_starv_3d">3D</string>
+    <string name="pad_starv_reading">正在讀取</string>
     <string name="pad_no_file_picker">這支手機沒有檔案選擇器</string>
     <string name="pad_backup_saved">設定已儲存。請保留檔案，以便日後還原。</string>
     <string name="pad_backup_failed">設定未儲存：%1$s</string>

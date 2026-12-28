@@ -29,9 +29,26 @@ object StarVViewProtocol {
 
     const val HEADER = 0x42
     const val TAIL = 0xFF
+    const val GROUP_DISPLAY = 0x02
     const val GROUP_IMU = 0x03
     const val GROUP_ACK = 0x29
     const val TYPE_IMU_DATA = 0x02
+
+    // Display commands in group 0x02; verified live on StarV View (XGG010C) on 2026-12-27.
+    const val SUB_GET_BRIGHTNESS = 0x01
+    const val SUB_SET_BRIGHTNESS = 0x02
+    const val SUB_GET_COLOR_MODE = 0x03
+    const val SUB_SET_COLOR_MODE = 0x04
+    const val SUB_GET_2D3D = 0x05
+    const val SUB_SET_2D3D = 0x06
+    const val BRIGHTNESS_MIN = 1
+    const val BRIGHTNESS_MAX = 10
+    const val COLOR_MODE_MIN = 0
+    const val COLOR_MODE_MAX = 2
+    const val TWO_D = 1
+    const val THREE_D = 2
+    const val TWO_D3D_MIN = 1
+    const val TWO_D3D_MAX = 3
 
     fun isStarV(vendorId: Int, productId: Int = PRODUCT): Boolean =
         vendorId == VENDOR && productId == PRODUCT
@@ -73,6 +90,76 @@ object StarVViewProtocol {
         val crc = checksum16(p, 3, 4)
         p[1] = (crc ushr 8).toByte()
         p[2] = crc.toByte()
+    }
+
+    /**
+     * Short display command: header, 2-byte checksum over buf[3..6], length 6, group 0x02, sub-command,
+     * one value byte, 0xFF tail, zero-padded to 64 bytes. Verified live against XGG010C firmware.
+     */
+    private fun displayCommand(sub: Int, value: Int = 0): ByteArray = ByteArray(PACKET_BYTES).also { p ->
+        p[0] = HEADER.toByte()
+        p[3] = 0x06
+        p[4] = GROUP_DISPLAY.toByte()
+        p[5] = sub.toByte()
+        p[6] = value.toByte()
+        p[7] = TAIL.toByte()
+        val crc = checksum16(p, 3, 4)
+        p[1] = (crc ushr 8).toByte()
+        p[2] = crc.toByte()
+    }
+
+    /** 64-byte `sv_hid_get_brightness_level()` command. Response byte[7] is the level 1..10. */
+    fun getBrightness(): ByteArray = displayCommand(SUB_GET_BRIGHTNESS)
+
+    /** 64-byte `sv_hid_set_brightness_level(level)` command; the glasses clamp 1..10. */
+    fun setBrightness(level: Int): ByteArray =
+        displayCommand(SUB_SET_BRIGHTNESS, level.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX))
+
+    /** 64-byte display style (colour mode) query; response byte[7] is the mode 0..3. */
+    fun getColorMode(): ByteArray = displayCommand(SUB_GET_COLOR_MODE)
+
+    /** 64-byte display style switch; 0..2 are the three advertised modes. */
+    fun setColorMode(mode: Int): ByteArray =
+        displayCommand(SUB_SET_COLOR_MODE, mode.coerceIn(COLOR_MODE_MIN, COLOR_MODE_MAX))
+
+    /** 64-byte 2D/3D state query; response byte[7] is state 1..3 (1 = 2D, 2 = 3D). */
+    fun get2D3D(): ByteArray = displayCommand(SUB_GET_2D3D)
+
+    /** 64-byte 2D/3D state switch; firmware accepts 1..3. */
+    fun set2D3D(state: Int): ByteArray =
+        displayCommand(SUB_SET_2D3D, state.coerceIn(TWO_D3D_MIN, TWO_D3D_MAX))
+
+    /** Parses a display response `42 xx xx 07 02 sub 00 value FF`; ignores request checksum (responses use another one). */
+    private fun parseDisplayValue(p: ByteArray, size: Int, sub: Int): Int? {
+        if (size < 8) return null
+        fun u(i: Int) = p[i].toInt() and 0xFF
+        if (u(0) != HEADER) return null
+        if (u(4) != GROUP_DISPLAY || u(5) != sub || u(6) != 0) return null
+        return u(7)
+    }
+
+    fun parseBrightness(p: ByteArray, size: Int): Int? =
+        parseDisplayValue(p, size, SUB_GET_BRIGHTNESS)?.takeIf { it in BRIGHTNESS_MIN..BRIGHTNESS_MAX }
+
+    fun parseColorMode(p: ByteArray, size: Int): Int? =
+        parseDisplayValue(p, size, SUB_GET_COLOR_MODE)?.takeIf { it in COLOR_MODE_MIN..3 }
+
+    fun parse2D3D(p: ByteArray, size: Int): Int? =
+        parseDisplayValue(p, size, SUB_GET_2D3D)?.takeIf { it in TWO_D3D_MIN..TWO_D3D_MAX }
+
+    /** Last display settings read from or written to the glasses. Null fields mean "not known yet". */
+    data class DisplayState(
+        val brightness: Int? = null,
+        val colorMode: Int? = null,
+        val twoDThreeD: Int? = null,
+    ) {
+        val complete: Boolean get() = brightness != null && colorMode != null && twoDThreeD != null
+
+        fun mergedWith(other: DisplayState?): DisplayState = if (other == null) this else DisplayState(
+            brightness = other.brightness ?: brightness,
+            colorMode = other.colorMode ?: colorMode,
+            twoDThreeD = other.twoDThreeD ?: twoDThreeD,
+        )
     }
 
     /** One motion sample: accelerometer (m/s^2), gyro (rad/s), both in sensor axes, sequence byte and hardware timestamp (us). */

@@ -103,6 +103,10 @@ object TrackpadMenu {
         OPEN_ON_PLUG_IN(Section.WINDOWS_GLASSES),
         AIR_DISPLAY(Section.WINDOWS_GLASSES),
         AIR_DISPLAY_MODE(Section.WINDOWS_GLASSES),
+        // Meizu StarV View display controls over its HID control interface (brightness, colour mode, 2D/3D).
+        STARV_BRIGHTNESS(Section.WINDOWS_GLASSES),
+        STARV_COLOR_MODE(Section.WINDOWS_GLASSES),
+        STARV_2D3D(Section.WINDOWS_GLASSES),
 
         // 1.5.0: the tour of Pocket XR ([com.hayeco.flipspaces.core.tutorial.Tour]), over the gesture cards' row.
         TOUR(Section.HELP),
@@ -146,6 +150,8 @@ object TrackpadMenu {
         val glassesKnown: Boolean = false,
         val airOffered: Boolean = false,
         val airOn: Boolean = false,
+        /** Meizu StarV View is plugged in; its brightness, colour mode and 2D/3D rows show. */
+        val starvOffered: Boolean = false,
         val directionApplies: Boolean = false,
         val developerShown: Boolean = false,
         /** 1.6.75: the glasses are plugged in (their display is there), whether or not the Space is up on them. */
@@ -196,6 +202,7 @@ object TrackpadMenu {
         Item.OPEN_ON_PLUG_IN -> true
         Item.AIR_DISPLAY -> s.airOffered
         Item.AIR_DISPLAY_MODE -> s.airOffered && s.airOn
+        Item.STARV_BRIGHTNESS, Item.STARV_COLOR_MODE, Item.STARV_2D3D -> s.starvOffered
         // The tour is for the main screen; the cover is too small for it and keeps the gesture cards.
         Item.TOUR -> !s.cover
         Item.BUTTON_GUIDE -> !s.cover

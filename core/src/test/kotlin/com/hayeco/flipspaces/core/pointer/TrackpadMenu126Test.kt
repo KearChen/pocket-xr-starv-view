@@ -93,6 +93,11 @@ class TrackpadMenu126Test {
         assertFalse(Item.AIR_DISPLAY in TrackpadMenu.items(session))
         assertEquals(listOf(Item.AIR_DISPLAY), TrackpadMenu.items(session.copy(airOffered = true)).filter { it == Item.AIR_DISPLAY || it == Item.AIR_DISPLAY_MODE })
         assertTrue(Item.AIR_DISPLAY_MODE in TrackpadMenu.items(session.copy(airOffered = true, airOn = true)))
+        assertFalse(Item.STARV_BRIGHTNESS in TrackpadMenu.items(session))
+        assertFalse(Item.STARV_COLOR_MODE in TrackpadMenu.items(session))
+        assertFalse(Item.STARV_2D3D in TrackpadMenu.items(session))
+        val starv = TrackpadMenu.items(session.copy(starvOffered = true))
+        assertTrue(listOf(Item.STARV_BRIGHTNESS, Item.STARV_COLOR_MODE, Item.STARV_2D3D).all { it in starv })
         assertTrue(Item.SIDE_BY_SIDE_FLAT in TrackpadMenu.items(session.copy(sideBySideOn = true)))
         assertFalse(Item.SIDE_BY_SIDE_FLAT in TrackpadMenu.items(session))
         assertTrue(Item.DEVELOPER_CARD in TrackpadMenu.items(session.copy(developerShown = true)))
@@ -124,7 +129,7 @@ class TrackpadMenu126Test {
         val all = State(
             spaceActive = true, phoneLocked = true, steadyOffered = true, gameKeysOn = true, recording = true,
             controllerMode = GameControllerMode.TOUCH, textSizeShown = true, shapeShown = true, ai3dShown = true, sideBySideShown = true, sideBySideOn = true,
-            swipeScrollShown = true, windowCount = 2, glassesKnown = true, airOffered = true, airOn = true, directionApplies = true, developerShown = true, playBuild = true,
+            swipeScrollShown = true, windowCount = 2, glassesKnown = true, airOffered = true, airOn = true, starvOffered = true, directionApplies = true, developerShown = true, playBuild = true,
         )
         val open = TrackpadMenu.items(all)
         val cover = TrackpadMenu.items(all.copy(cover = true))

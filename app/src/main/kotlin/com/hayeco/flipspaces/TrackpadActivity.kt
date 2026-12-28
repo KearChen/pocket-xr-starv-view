@@ -1179,6 +1179,128 @@ open class TrackpadActivity : Activity(), PadHost {
 
     override fun focusedSideBySide(): Pair<String, Boolean>? = if (SpaceSession.active) SpaceSession.focusedSideBySide else null
 
+    // ---- Meizu StarV View display controls (brightness, colour mode, 2D/3D) ----
+    // Kept as the last state read from the glasses; null fields show "reading" while [starvReadState] runs.
+
+    @Volatile private var starvState = com.hayeco.flipspaces.core.spatial.StarVViewProtocol.DisplayState()
+    @Volatile private var starvBusy = false
+    @Volatile private var starvLastAttemptMs = 0L
+
+    override fun starvOffered(): Boolean =
+        com.hayeco.flipspaces.spatial.StarVViewControl.isPluggedIn(this)
+
+    override fun starvBrightness(): Int? {
+        starvMaybeRead()
+        return starvState.brightness
+    }
+
+    override fun starvColorMode(): Int? {
+        starvMaybeRead()
+        return starvState.colorMode
+    }
+
+    override fun starvTwoDThreeD(): Int? {
+        starvMaybeRead()
+        return starvState.twoDThreeD
+    }
+
+    private fun starvMaybeRead() {
+        if (starvState.complete || starvBusy) return
+        if (SystemClock.elapsedRealtime() - starvLastAttemptMs < STARV_RETRY_MS) return
+        starvReadState()
+    }
+
+    private fun starvReadState() {
+        if (starvBusy) return
+        starvBusy = true
+        starvLastAttemptMs = SystemClock.elapsedRealtime()
+        Thread({
+            var s = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.readState(this) }
+                .getOrDefault(com.hayeco.flipspaces.core.spatial.StarVViewProtocol.DisplayState())
+            if (!s.complete) {
+                // While head tracking holds the HID link open, answers arrive on its next read drains.
+                SystemClock.sleep(350)
+                val more = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.readState(this) }
+                    .getOrDefault(com.hayeco.flipspaces.core.spatial.StarVViewProtocol.DisplayState())
+                s = s.mergedWith(more)
+            }
+            val read = s
+            runOnUiThread {
+                starvBusy = false
+                starvState = starvState.mergedWith(read)
+                if (read.brightness != null || read.colorMode != null || read.twoDThreeD != null) {
+                    Log.i(TAG, "StarV View display state: brightness=${starvState.brightness} colorMode=${starvState.colorMode} 2D3D=${starvState.twoDThreeD}")
+                } else {
+                    Log.w(TAG, "StarV View display state: no answer from the glasses")
+                }
+                screen.refreshDrawer()
+            }
+        }, "starv-display").start()
+    }
+
+    override fun starvBrightnessChosen(level: Int) {
+        val v = level.coerceIn(
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.BRIGHTNESS_MIN,
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.BRIGHTNESS_MAX,
+        )
+        starvState = starvState.copy(brightness = v)
+        Thread({
+            val applied = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.setBrightness(this, v) }.getOrNull()
+            runOnUiThread {
+                if (applied != null) {
+                    starvLastAttemptMs = SystemClock.elapsedRealtime()
+                    starvState = starvState.copy(brightness = applied)
+                    Log.i(TAG, "StarV View brightness set to $applied")
+                } else {
+                    Log.w(TAG, "StarV View brightness set to $v failed")
+                }
+                screen.refreshDrawer()
+            }
+        }, "starv-display").start()
+    }
+
+    override fun starvColorModeChosen(mode: Int) {
+        val v = mode.coerceIn(
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.COLOR_MODE_MIN,
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.COLOR_MODE_MAX,
+        )
+        starvState = starvState.copy(colorMode = v)
+        Thread({
+            val applied = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.setColorMode(this, v) }.getOrNull()
+            runOnUiThread {
+                if (applied != null) {
+                    starvLastAttemptMs = SystemClock.elapsedRealtime()
+                    starvState = starvState.copy(colorMode = applied)
+                    Log.i(TAG, "StarV View colour mode set to $applied")
+                } else {
+                    Log.w(TAG, "StarV View colour mode set to $v failed")
+                }
+                screen.refreshDrawer()
+            }
+        }, "starv-display").start()
+    }
+
+    override fun starvTwoDThreeDChosen(state: Int) {
+        val v = state.coerceIn(
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D3D_MIN,
+            com.hayeco.flipspaces.core.spatial.StarVViewProtocol.TWO_D3D_MAX,
+        )
+        starvState = starvState.copy(twoDThreeD = v)
+        Thread({
+            val applied = runCatching { com.hayeco.flipspaces.spatial.StarVViewControl.set2D3D(this, v) }.getOrNull()
+            runOnUiThread {
+                if (applied != null) {
+                    starvLastAttemptMs = SystemClock.elapsedRealtime()
+                    starvState = starvState.copy(twoDThreeD = applied)
+                    Log.i(TAG, "StarV View 2D/3D state set to $applied")
+                } else {
+                    Log.w(TAG, "StarV View 2D/3D state set to $v failed")
+                }
+                screen.refreshDrawer()
+            }
+        }, "starv-display").start()
+    }
+
     override fun focusedShape(): Pair<String, Float>? = if (SpaceSession.active) SpaceSession.focusedShape else null
 
     override fun focusedSwipeScroll(): Pair<String, Boolean>? = if (SpaceSession.active) SpaceSession.focusedSwipeScroll else null
@@ -2615,6 +2737,7 @@ open class TrackpadActivity : Activity(), PadHost {
 
         /** 1.2.3 (issue 54): after a switch the Air's mode is read again this long later, once its screen is back. */
         private const val AIR_REREAD_MS = 4000L
+    private const val STARV_RETRY_MS = 1200L
 
         /** 1.2.3 (issue 57): the Menu reads the new text size back this long after a step. */
         private const val TEXT_SIZE_REFRESH_MS = 200L

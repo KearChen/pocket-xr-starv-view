@@ -305,6 +305,18 @@
     <string name="pad_air_switch_to_3d">Tippen für 3D Side-by-Side</string>
     <string name="pad_air_switching_toast">Die Brille wechselt zu %1$s. Ihr Bildschirm verbindet sich neu, das dauert ein paar Sekunden.</string>
     <string name="pad_air_switch_failed">Die Brille hat nicht umgeschaltet: %1$s</string>
+
+    <!-- Meizu StarV View display controls -->
+    <string name="pad_starv_brightness">Brillenhelligkeit: %1$d / %2$d</string>
+    <string name="pad_starv_brightness_reading">Brillenhelligkeit: wird gelesen</string>
+    <string name="pad_starv_color_mode">Farbmodus: %1$s</string>
+    <string name="pad_starv_color_mode_subtitle">Tippen zum Wechseln: Modus 1 / 2 / 3</string>
+    <string name="pad_starv_mode_value">Modus %1$d</string>
+    <string name="pad_starv_2d3d">2D-/3D-Anzeige: %1$s</string>
+    <string name="pad_starv_2d3d_subtitle">Tippen, um zwischen 2D und 3D zu wechseln</string>
+    <string name="pad_starv_2d">2D</string>
+    <string name="pad_starv_3d">3D</string>
+    <string name="pad_starv_reading">wird gelesen</string>
     <string name="pad_no_file_picker">Keine Dateiauswahl auf diesem Handy</string>
     <string name="pad_backup_saved">Einstellungen gesichert. Bewahre die Datei auf, um sie später wiederherzustellen.</string>
     <string name="pad_backup_failed">Einstellungen nicht gesichert: %1$s</string>

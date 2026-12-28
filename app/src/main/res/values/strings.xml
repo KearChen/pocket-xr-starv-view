@@ -397,6 +397,18 @@
     <string name="pad_air_switching_toast">The glasses switch to %1$s. Their screen reconnects, so give it a few seconds.</string>
     <!-- %1$s is the error -->
     <string name="pad_air_switch_failed">The glasses did not switch: %1$s</string>
+
+    <!-- Meizu StarV View display controls -->
+    <string name="pad_starv_brightness">Glasses brightness: %1$d / %2$d</string>
+    <string name="pad_starv_brightness_reading">Glasses brightness: reading</string>
+    <string name="pad_starv_color_mode">Color mode: %1$s</string>
+    <string name="pad_starv_color_mode_subtitle">Tap to switch mode 1 / 2 / 3</string>
+    <string name="pad_starv_mode_value">Mode %1$d</string>
+    <string name="pad_starv_2d3d">2D / 3D display: %1$s</string>
+    <string name="pad_starv_2d3d_subtitle">Tap to switch between 2D and 3D</string>
+    <string name="pad_starv_2d">2D</string>
+    <string name="pad_starv_3d">3D</string>
+    <string name="pad_starv_reading">reading</string>
     <string name="pad_no_file_picker">No file picker on this phone</string>
     <string name="pad_backup_saved">Settings saved. Keep the file to restore them later.</string>
     <!-- %1$s is the error -->

@@ -312,6 +312,18 @@
     <string name="pad_air_switch_to_3d">Toca para cambiar a 3D lado a lado</string>
     <string name="pad_air_switching_toast">Las gafas cambian a %1$s. Su pantalla se vuelve a conectar, así que espera unos segundos.</string>
     <string name="pad_air_switch_failed">Las gafas no cambiaron: %1$s</string>
+
+    <!-- Meizu StarV View display controls -->
+    <string name="pad_starv_brightness">Brillo de las gafas: %1$d / %2$d</string>
+    <string name="pad_starv_brightness_reading">Brillo de las gafas: leyendo</string>
+    <string name="pad_starv_color_mode">Modo de color: %1$s</string>
+    <string name="pad_starv_color_mode_subtitle">Toca para cambiar: modo 1 / 2 / 3</string>
+    <string name="pad_starv_mode_value">Modo %1$d</string>
+    <string name="pad_starv_2d3d">Pantalla 2D / 3D: %1$s</string>
+    <string name="pad_starv_2d3d_subtitle">Toca para cambiar entre 2D y 3D</string>
+    <string name="pad_starv_2d">2D</string>
+    <string name="pad_starv_3d">3D</string>
+    <string name="pad_starv_reading">leyendo</string>
     <string name="pad_no_file_picker">Este teléfono no tiene selector de archivos</string>
     <string name="pad_backup_saved">Ajustes guardados. Conserva el archivo para restaurarlos más tarde.</string>
     <string name="pad_backup_failed">No se guardaron los ajustes: %1$s</string>
