@@ -6387,20 +6387,44 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun openKeyboard(why: String) {
         val search = launcher.isOpen
         if (keyboard.isOpen && keyboard.forLauncher == search) return
+        val wasPanelKeyboard = keyboard.isOpen && !keyboard.forLauncher
         if (search) keyboardAfterLauncher = keyboard.isOpen
         keyboard.arrangement = store.spatialKeyboardArrangement
         keyboard.widthDeg = store.spatialKeyboardWidthDeg
         keyboard.nearness = store.spatialKeyboardNearness
+        keyboard.setChinese(store.spatialKeyboardChinese)
+        keyboard.pinyinLexicon = PinyinLexicons.cached()
+        PinyinLexicons.ensureLoaded(context) { lex ->
+            onGl {
+                if (keyboard.isOpen) {
+                    keyboard.pinyinLexicon = lex
+                    Log.i(tag, "pinyin dictionary ready for the spatial keyboard")
+                }
+            }
+        }
         fieldWatch = null
         // Somewhere to type: the front window, when none has been pressed yet.
         if (!search && focusedPanelId == null) layout.panels.lastOrNull()?.let { focus(it.id) }
         keyboard.open(keyboardDock(search), SystemClock.uptimeMillis(), search)
+        val panelId = if (keyboard.isOpen && !search) keyboardWindow()?.id else null
+        val hadIme = keyboardImePanel != null
+        keyboardImePanel = panelId
+        // Let the focused window's display connect to our IME first, then switch the system's default IME to it.
+        phoneKeyboardPolicy()
+        if (panelId != null) {
+            SpaceImeController.open(context)
+        } else if (hadIme || wasPanelKeyboard) {
+            SpaceImeController.close(context)
+        }
         SpaceSession.haptic(com.hayeco.flipspaces.core.pointer.PadHaptic.KEYBOARD_KEY)
         Log.i(tag, "spatial keyboard opened ($why): ${keyboard.arrangement}, %.0f deg wide at %.2f m, ${if (search) "for the launcher's search" else "for ${keyboardWindow()?.label ?: "no window"}"}".format(java.util.Locale.ROOT, keyboard.widthDeg, keyboard.place.distanceM))
     }
 
     /** The window the keyboard was typing into at the last frame: a press on another window has moved the focus by now. */
     private var keyboardUnder: Int? = null
+
+    /** The window whose display the invisible IME is switched in for, if any (null: not linked). */
+    private var keyboardImePanel: Int? = null
 
     /**
      * 1.9.1 (John Davis: "ability to trigger keyboard under each window"): a window's Keyboard button. It opens the keyboard
@@ -6427,6 +6451,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private fun keyboardClosed(why: String) {
         keyboardAfterLauncher = false
+        keyboardImePanel = null
+        // Put the panel's IME policy back before restoring the phone's IME, so a phone IME does not briefly bind
+        // to the panel display; both run in order on the panel host's call queue.
+        phoneKeyboardPolicy()
+        SpaceImeController.close(context)
         Log.i(tag, "spatial keyboard closed ($why)")
     }
 
@@ -6539,6 +6568,13 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             if (back) openKeyboard("back after the launcher's search")
         }
         keyboardUnder = focusedPanelId.takeIf { keyboard.isOpen && !keyboard.forLauncher }
+        val wantImePanel = if (keyboard.isOpen && !keyboard.forLauncher) keyboardWindow()?.id else null
+        if (wantImePanel != keyboardImePanel) {
+            val hadIme = keyboardImePanel != null
+            keyboardImePanel = wantImePanel
+            phoneKeyboardPolicy()
+            if (wantImePanel != null) SpaceImeController.open(context) else if (hadIme) SpaceImeController.close(context)
+        }
         phoneKeyboardPolicy()
         stepFieldWatch(nowMs)
         if (keyboardSettleAtMs != 0L && nowMs >= keyboardSettleAtMs) {
@@ -6556,19 +6592,34 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         keyboardActions(keyboard.frame(nowMs, dock))
     }
 
-    /** The displays whose text fields bring up no phone keyboard now: this one is up for them, or comes when they are tapped. */
-    private val quietDisplays = HashSet<Int>()
+    /** Each open display's IME policy last sent to the panel service ([com.hayeco.flipspaces.core.spatial.PanelDisplays]). */
+    private val panelImePolicies = HashMap<Int, Int>()
 
     private fun phoneKeyboardPolicy() {
         val quiet = (keyboard.isOpen && !keyboard.forLauncher) || (keyboardOn && fieldsReadable)
-        if (!quiet && quietDisplays.isEmpty()) return
-        val open = panels.values.mapNotNull { it.displayId }.toSet()
-        quietDisplays.retainAll(open)
-        if (quiet) {
-            for (id in open) if (quietDisplays.add(id)) PanelHost.phoneKeyboard(id, on = false)
+        // Only the display of the window the spatial keyboard is under connects the IME to its text field.
+        val localDisplay = if (keyboard.isOpen && !keyboard.forLauncher) {
+            keyboardWindow()?.id?.let { panels[it]?.displayId }
         } else {
-            quietDisplays.forEach { PanelHost.phoneKeyboard(it, on = true) }
-            quietDisplays.clear()
+            null
+        }
+        val open = panels.values.mapNotNull { it.displayId }.toSet()
+        panelImePolicies.keys.retainAll(open)
+        for (id in open) {
+            val want = when {
+                id == localDisplay -> com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_LOCAL
+                quiet -> com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_HIDE
+                else -> com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_FALLBACK_DISPLAY
+            }
+            val was = panelImePolicies[id]
+            if (was == want) continue
+            if (was == null && want == com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_FALLBACK_DISPLAY) {
+                // The display already starts at FALLBACK_DISPLAY: nothing to send.
+                panelImePolicies[id] = want
+                continue
+            }
+            panelImePolicies[id] = want
+            PanelHost.displayImePolicy(id, want)
         }
     }
 
@@ -6580,6 +6631,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 audio?.playSoundEffect(android.media.AudioManager.FX_KEYPRESS_STANDARD)
             }
             is KeyboardAction.Type -> if (keyboard.forLauncher) xr.type(a.text) else keyboardSend(keyboardKeys.type(a.text))
+            is KeyboardAction.Commit -> commitKeyboardText(a.text)
+            is KeyboardAction.Language -> {
+                store.spatialKeyboardChinese = a.chinese
+                Log.i(tag, "spatial keyboard input mode: ${if (a.chinese) "Chinese (pinyin)" else "letters"}")
+            }
             is KeyboardAction.Replace -> keyboardKeys.type(a.text)?.let { keyboardSend(keyboardKeys.press(SpaceKey.Plain.BACKSPACE, emptySet()) + it) }
             is KeyboardAction.Press -> if (keyboard.forLauncher) keyboardSearch(a.key) else keyboardSend(keyboardKeys.press(a.key, a.mods))
             KeyboardAction.WinAlone -> if (!keyboard.forLauncher) keyboardSend(com.hayeco.flipspaces.ShortcutKeys.alone(com.hayeco.flipspaces.ShortcutKeys.Mod.WIN))
@@ -6606,6 +6662,27 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private val audio by lazy { context.getSystemService(android.media.AudioManager::class.java) }
 
+    /** A whole word or phrase from the spatial keyboard (Chinese, full-width punctuation or raw pinyin). */
+    private fun commitKeyboardText(text: String) {
+        if (text.isEmpty()) return
+        if (keyboard.forLauncher) {
+            xr.type(text)
+            return
+        }
+        val pkg = keyboardWindow()?.packageName ?: return
+        if (SpaceIme.commit(text, pkg)) return
+        // The invisible IME is not bound to this window (switch failed or the field was not connected): paste it.
+        Log.w(tag, "spatial keyboard: no IME connection for $pkg (IME is on ${SpaceIme.currentPackage() ?: "nothing"}); pasting instead")
+        runCatching {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Pocket XR", text))
+            keyboardSend(listOf(
+                com.hayeco.flipspaces.ShortcutKeys.Key(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_PASTE, 0),
+                com.hayeco.flipspaces.ShortcutKeys.Key(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_PASTE, 0),
+            ))
+        }.onFailure { Log.w(tag, "spatial keyboard paste failed: ${it.javaClass.simpleName}: ${it.message}") }
+    }
+
     private fun keyboardSend(keys: List<com.hayeco.flipspaces.ShortcutKeys.Key>?) {
         val t = SystemClock.uptimeMillis()
         keys?.forEach { panelKey(SpaceCommand.PanelKey(it.action, it.keyCode, it.metaState, 0, t)) }
@@ -6631,6 +6708,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val keyboardFaces = arrayOfNulls<CanvasTexture>(2)
     private var keyboardHeader: CanvasTexture? = null
     private var keyboardAccents: CanvasTexture? = null
+    private var keyboardCandidates: CanvasTexture? = null
     private val keyboardLook = LookTween(Look.ENTER_MS, Look.EXIT_MS)
 
     /** The light on each item that is, or just was, under a pointer or a press. */
@@ -6646,6 +6724,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         keyboardHeader = null
         keyboardAccents?.release()
         keyboardAccents = null
+        keyboardCandidates?.release()
+        keyboardCandidates = null
         keyboardHot.clear()
         keyboardHit.clear()
     }
@@ -6666,7 +6746,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         fun face(upper: Boolean, signs: Boolean, letters: Boolean): CanvasTexture {
             val slot = if (upper) 1 else 0
             val t = keyboardFaces[slot] ?: CanvasTexture(w, h).also { keyboardFaces[slot] = it }
-            t.draw("${l.arrangement}/$signs/$letters") { c -> SpaceKeyboardPainter.paint(c, l, signs, letters) }
+            t.draw("${l.arrangement}/$signs/$letters/${keyboard.chinese}") { c -> SpaceKeyboardPainter.paint(c, l, signs, letters, keyboard.chinese) }
             return t
         }
         val tex = face(shift, shift, capitals)
@@ -6689,6 +6769,29 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val rimM = rimWidthM(shown)
         drawLabel(tex.id, viewProj * shown.model(), alpha)
         drawLabel(head.id, viewProj * PanelCurve.rect(shown, 0f, 0f, 1f, KeyboardLayout.HEADER_H / hPx).model, alpha)
+
+        // Unreleased (spatial keyboard Chinese input): the pinyin candidates float just above the card.
+        val strip = keyboard.candidateStrip
+        if (strip != null) {
+            val cw = (strip.right - strip.left).toInt()
+            val ch = KeyboardLayout.CANDIDATE_H.toInt()
+            val ctex = keyboardCandidates?.takeIf { it.width == cw && it.height == ch } ?: CanvasTexture(cw, ch).also {
+                keyboardCandidates?.release()
+                keyboardCandidates = it
+            }
+            ctex.draw("${strip.pinyin}/${strip.candidates.joinToString(",")}") { c -> SpaceKeyboardPainter.paintCandidates(c, strip) }
+            val cr = android.graphics.RectF(strip.left, strip.top, strip.right, strip.bottom)
+            val cat = lift(PanelCurve.rect(shown, cr.left / wPx, cr.top / hPx, cr.right / wPx, cr.bottom / hPx), CONTROL_LIFT)
+            drawLabel(ctex.id, viewProj * cat.model, alpha)
+            val hov = strip.hover
+            if (hov != null && hov in strip.candidates.indices) {
+                val cellL = strip.left + hov * strip.cellW
+                val cellR = cellL + strip.cellW
+                val hr = android.graphics.RectF(cellL + 4f, strip.rowTop + 4f, cellR - 4f, strip.bottom - 6f)
+                val hat = lift(PanelCurve.rect(shown, hr.left / wPx, hr.top / hPx, hr.right / wPx, hr.bottom / hPx), CONTROL_LIFT + 0.001f)
+                colorOn(hat, viewProj, look(Look.INK, 0.12f * alpha), Rounding(14f * m, hr.width() * m, hr.height() * m, Look.alpha(Look.RIM_FOCUS, alpha), rimM))
+            }
+        }
 
         fun quad(r: android.graphics.RectF, share: Float) = lift(PanelCurve.rect(shown, r.left / wPx, r.top / hPx, r.right / wPx, r.bottom / hPx), share)
         fun round(r: android.graphics.RectF, radius: Float) = Rounding(radius * m, r.width() * m, r.height() * m)

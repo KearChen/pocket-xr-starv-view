@@ -237,4 +237,18 @@ interface IPanelHost {
      * hint leaves the service.
      */
     String textField(int displayId, long sinceMs) = 49;
+
+    /**
+     * Unreleased (spatial keyboard Chinese input): sets the IME policy of [displayId] while the spatial keyboard is
+     * up: [com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_LOCAL] so Pocket XR's invisible input method
+     * connects to the focused app, or FALLBACK_DISPLAY / HIDE afterwards. Null when done, else why not.
+     */
+    String displayImePolicy(int displayId, int policy) = 50;
+
+    /**
+     * Unreleased (spatial keyboard Chinese input): makes pocket XR's invisible input method the default (enabling it
+     * first when [enable]), or switches back to the previous IME ([component], [enable] false). Null when done, else
+     * the `ime` command's output.
+     */
+    String setInputMethod(String component, boolean enable) = 51;
 }

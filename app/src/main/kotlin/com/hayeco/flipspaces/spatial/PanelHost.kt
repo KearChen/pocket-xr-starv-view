@@ -81,8 +81,8 @@ object PanelHost {
     // 1.2.3: 17, the virtual gamepad (gamepadOpen, gamepadInput, gamepadClose) and injectTouches (issue 59).
     // 1.6.45: 18, removeTasks; and every service started since 1.2.3 had kept 17 though 1.6.16 to 1.6.44 added calls.
     // Bridge test 11: 19, launchFullScreen.
-    // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
-    private const val SERVICE_VERSION = 20
+    // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard); 21, displayImePolicy and setInputMethod (Chinese input).
+    private const val SERVICE_VERSION = 21
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -616,6 +616,29 @@ object PanelHost {
             val h = host ?: return@execute
             val err = runCatching { h.phoneKeyboard(displayId, on) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
             if (err != null) Log.w(PANEL_TAG, "display $displayId: $err")
+        }
+    }
+
+    /** Unreleased: this display's IME policy ([com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_LOCAL] etc). */
+    fun displayImePolicy(displayId: Int, policy: Int) {
+        calls.execute {
+            val h = host ?: return@execute
+            val err = runCatching { h.displayImePolicy(displayId, policy) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            if (err != null) Log.w(PANEL_TAG, "display $displayId: $err")
+        }
+    }
+
+    /** Unreleased: enables/switches the default input method (the spatial keyboard's invisible IME, or back). */
+    fun setInputMethod(component: String, enable: Boolean, done: ((String?) -> Unit)? = null) {
+        calls.execute {
+            val h = host
+            if (h == null) {
+                main.post { done?.invoke("the panel service is not connected") }
+                return@execute
+            }
+            val err = runCatching { h.setInputMethod(component, enable) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            if (err != null) Log.w(PANEL_TAG, "input method $component: $err")
+            main.post { done?.invoke(err) }
         }
     }
 

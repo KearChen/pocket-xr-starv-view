@@ -866,6 +866,11 @@ class SpaceStore(context: Context) {
             ?: java.util.Locale.getDefault().let { com.hayeco.flipspaces.core.spatial.KeyArrangement.forLocale(it.language, it.country) }
         set(value) = prefs.edit().putString(KEY_SPATIAL_KEYBOARD_ARRANGEMENT, value.name).apply()
 
+    /** Unreleased: Chinese pinyin input on the spatial keyboard; on by default when the phone is in Chinese. */
+    var spatialKeyboardChinese: Boolean
+        get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD_CHINESE, java.util.Locale.getDefault().language.startsWith("zh"))
+        set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD_CHINESE, value).apply()
+
     /** 0.5.37 (Mike: snap a dragged window to the one it nears, with a setting to turn it off): on by default. */
     var snapWindows: Boolean
         get() = prefs.getBoolean(KEY_SNAP_WINDOWS, true)
@@ -1052,6 +1057,7 @@ class SpaceStore(context: Context) {
         private const val KEY_SPATIAL_KEYBOARD_WIDTH = "spatial_keyboard_width"
         private const val KEY_SPATIAL_KEYBOARD_NEARNESS = "spatial_keyboard_nearness"
         private const val KEY_SPATIAL_KEYBOARD_ARRANGEMENT = "spatial_keyboard_arrangement"
+        private const val KEY_SPATIAL_KEYBOARD_CHINESE = "spatial_keyboard_chinese"
         private const val KEY_SNAP_WINDOWS = "snap_windows_0537"
         private const val KEY_HEAD_SCROLL = "head_scroll_146"
         private const val KEY_NEW_INSTANCE = "new_instance_0537"

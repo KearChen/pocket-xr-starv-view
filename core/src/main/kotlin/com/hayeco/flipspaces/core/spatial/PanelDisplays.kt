@@ -42,6 +42,9 @@ object PanelDisplays {
      */
     const val DENSITY_DPI = 330
 
+    /** `WindowManager.DISPLAY_IME_POLICY_LOCAL`: the IME connects to the window on this display (Pocket XR's spatial IME bridge). */
+    const val IME_POLICY_LOCAL = 0
+
     /** `WindowManager.DISPLAY_IME_POLICY_FALLBACK_DISPLAY`: the keyboard shows on the phone. */
     const val IME_POLICY_FALLBACK_DISPLAY = 1
 

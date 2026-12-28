@@ -203,6 +203,9 @@ class SpaceLauncher(val columns: Int = 5, val rows: Int = 3) {
 
     fun type(c: Char) = setQuery(query + c)
 
+    /** Unreleased (spatial keyboard Chinese input): commits a whole word or phrase to the search. */
+    fun type(text: String) = setQuery(query + text)
+
     fun backspace() = setQuery(query.dropLast(1))
 
     /** Apps matching the search, in catalog order. */

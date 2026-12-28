@@ -12,6 +12,7 @@ import com.hayeco.flipspaces.FlipSpacesApp
 import com.hayeco.flipspaces.R
 import com.hayeco.flipspaces.core.Look
 import com.hayeco.flipspaces.core.spatial.AccentStrip
+import com.hayeco.flipspaces.core.spatial.CandidateStrip
 import com.hayeco.flipspaces.core.spatial.KeyMod
 import com.hayeco.flipspaces.core.spatial.KeyboardItem
 import com.hayeco.flipspaces.core.spatial.KeyboardLayout
@@ -41,8 +42,8 @@ internal object SpaceKeyboardPainter {
 
     private fun white(alpha: Float) = Color.argb((alpha * 255).toInt().coerceIn(0, 255), 255, 244, 226)
 
-    /** The card and its keys. [shift]: the signs' upper faces; [capitals]: the letters'. */
-    fun paint(c: Canvas, l: KeyboardLayout, shift: Boolean, capitals: Boolean) {
+    /** The card and its keys. [shift]: the signs' upper faces; [capitals]: the letters'; [chinese]: pinyin mode. */
+    fun paint(c: Canvas, l: KeyboardLayout, shift: Boolean, capitals: Boolean, chinese: Boolean = false) {
         val w = KeyboardLayout.WIDTH_PX
         val h = KeyboardLayout.HEIGHT_PX
         c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.SRC)
@@ -52,7 +53,7 @@ internal object SpaceKeyboardPainter {
         SaoLook.hexGrid(c, RectF(card.left + 6f, card.top + 6f, card.right - 6f, card.bottom - 6f), 36f, SaoLook.ORANGE, 0.05f, fill)
         SaoLook.glassRim(c, card, cut, 3f, SaoLook.AMBER, 0.85f, fill)
         SaoLook.brackets(c, card, 44f, 3f, SaoLook.AMBER, 0.7f, stroke, 15f)
-        for (z in l.keys) key(c, z, (z.item as KeyboardItem.Key).key, shift, capitals)
+        for (z in l.keys) key(c, z, (z.item as KeyboardItem.Key).key, shift, capitals && !chinese, chinese)
         // The resize handle: an arc following the card's corner, as on a window.
         stroke.color = SaoLook.ORANGE
         stroke.strokeWidth = 5f
@@ -62,7 +63,7 @@ internal object SpaceKeyboardPainter {
 
     fun keyRect(z: KeyboardZone) = RectF(z.left + KeyboardLayout.KEY_INSET, z.top + KeyboardLayout.KEY_INSET, z.right - KeyboardLayout.KEY_INSET, z.bottom - KeyboardLayout.KEY_INSET)
 
-    private fun key(c: Canvas, z: KeyboardZone, key: SpaceKey, shift: Boolean, capitals: Boolean) {
+    private fun key(c: Canvas, z: KeyboardZone, key: SpaceKey, shift: Boolean, capitals: Boolean, chinese: Boolean) {
         val r = keyRect(z)
         val types = key is SpaceKey.Type || key == SpaceKey.Plain.SPACE
         // Chamfered SAO key caps. What types is a little brighter than what acts, so the letters read as one block.
@@ -96,6 +97,14 @@ internal object SpaceKeyboardPainter {
             })
             SpaceKey.CapsLock -> label(c, r, "Caps Lock")
             SpaceKey.Arrangement -> globe(c, x, y)
+            SpaceKey.Language -> {
+                if (chinese) {
+                    fill.color = Color.argb(52, 255, 138, 46)
+                    c.drawRoundRect(RectF(r.left + 6f, r.top + 6f, r.right - 6f, r.bottom - 6f), 8f, 8f, fill)
+                }
+                centred(c, if (chinese) "中" else "英", x, y - 5f, 34f, if (chinese) SaoLook.AMBER else INK, r.width() - 8f)
+                centred(c, if (chinese) "拼音" else "EN", x, r.bottom - 17f, 16f, white(if (chinese) 0.7f else 0.5f), r.width() - 12f)
+            }
             is SpaceKey.Plain -> when (key) {
                 SpaceKey.Plain.BACKSPACE -> label(c, r, "Backspace")
                 SpaceKey.Plain.TAB -> label(c, r, "Tab")
@@ -161,6 +170,56 @@ internal object SpaceKeyboardPainter {
         SaoLook.glassRim(c, r, 18f, 2.4f, SaoLook.ORANGE, 0.95f, fill)
         strip.chars.forEachIndexed { i, ch ->
             centred(c, ch.toString(), (i + 0.5f) * KeyboardLayout.ACCENT_W, r.centerY(), 46f, INK, KeyboardLayout.ACCENT_W, SaoLook.faceBold)
+        }
+    }
+
+    /** The pinyin candidate strip floating above the card: the pinyin line on top, Chinese candidates beneath. */
+    fun paintCandidates(c: Canvas, strip: CandidateStrip) {
+        val w = (strip.right - strip.left).toInt()
+        val h = KeyboardLayout.CANDIDATE_H.toInt()
+        c.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.SRC)
+        val card = RectF(1f, 1f, w - 1f, h - 1f)
+        SaoLook.glassFill(c, card, 26f, top = 0xF30D151E.toInt(), bottom = 0xF3060A10.toInt(), paint = fill)
+        SaoLook.hexGrid(c, RectF(card.left + 6f, card.top + 6f, card.right - 6f, card.bottom - 6f), 34f, SaoLook.ORANGE, 0.05f, fill)
+        SaoLook.glassRim(c, card, 26f, 2.6f, SaoLook.AMBER, 0.92f, fill)
+        SaoLook.brackets(c, card, 30f, 2.2f, SaoLook.AMBER, 0.55f, stroke, 12f)
+
+        // Pinyin line: a small orange tick, the "拼音" label, then what the letters spell.
+        val lineCy = KeyboardLayout.CANDIDATE_LINE_H / 2f - 2f
+        fill.color = SaoLook.ORANGE
+        c.drawRoundRect(RectF(24f, lineCy - 9f, 30f, lineCy + 9f), 3f, 3f, fill)
+        fitted(c, "拼音", 42f, lineCy, 21f, white(0.55f), 70f)
+        text.textAlign = Paint.Align.LEFT
+        text.typeface = SaoLook.face
+        val pinyin = TextFit.fit(strip.pinyin, 30f, w - 160f) { t, sz ->
+            text.textSize = sz
+            text.measureText(t)
+        }
+        text.textSize = pinyin.size
+        text.color = SaoLook.AMBER
+        c.drawText(pinyin.text, 112f, lineCy + pinyin.size * 0.355f, text)
+        stroke.color = white(0.16f)
+        stroke.strokeWidth = 1.5f
+        c.drawLine(22f, KeyboardLayout.CANDIDATE_LINE_H - 1f, w - 22f, KeyboardLayout.CANDIDATE_LINE_H - 1f, stroke)
+
+        val rowTop = KeyboardLayout.CANDIDATE_LINE_H
+        val rowH = h - rowTop
+        if (strip.candidates.isEmpty()) {
+            centred(c, "词典载入中…", w / 2f, rowTop + rowH / 2f, 28f, white(0.55f), w - 80f)
+            return
+        }
+        val cellW = w / strip.candidates.size.toFloat()
+        strip.candidates.forEachIndexed { i, word ->
+            val cx = (i + 0.5f) * cellW
+            val cy = rowTop + rowH / 2f - 1f
+            centred(c, word, cx, cy, 42f, if (i == 0) INK else white(0.84f), cellW - 18f)
+            if (i == 0) {
+                fill.color = SaoLook.ORANGE
+                c.drawRoundRect(RectF(cx - 22f, h - 12f, cx + 22f, h - 8f), 2f, 2f, fill)
+            } else {
+                fill.color = white(0.14f)
+                c.drawRect(RectF(i * cellW - 0.75f, rowTop + 22f, i * cellW + 0.75f, h - 22f), fill)
+            }
         }
     }
 

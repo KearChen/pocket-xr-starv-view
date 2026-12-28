@@ -20,6 +20,9 @@ class FlipSpacesApp : Application() {
     override fun onCreate() {
         super.onCreate()
         started = this
+        // Unreleased (spatial keyboard Chinese input): if the last process stopped while the spatial keyboard's
+        // invisible IME was the default, put the phone's previous keyboard back.
+        com.hayeco.flipspaces.spatial.SpaceImeController.recoverIfNeeded(this)
         // Core's words in the phone's language: core names a string in strings.xml, read here at the time it is shown.
         com.hayeco.flipspaces.core.UiText.lookup = { key -> appString(key) }
         // Unreleased (built-in helper, stage 2): core's status and banner words name the backend in use.

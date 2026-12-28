@@ -67,6 +67,36 @@ class SpatialKeyboardShotsTest {
     }
 
     @Test
+    fun drawTheChineseKeyboardAndCandidates() {
+        val l = KeyboardLayout.of(KeyArrangement.QWERTY)
+        val candidates = com.hayeco.flipspaces.core.spatial.CandidateStrip("shijian", listOf("时间", "实践", "事件", "时间"), 1)
+        val stripBmp = picture(KeyboardLayout.WIDTH_PX, KeyboardLayout.CANDIDATE_H) { SpaceKeyboardPainter.paintCandidates(it, candidates) }
+        save("kb-zh-candidates", stripBmp)
+        assertTrue("the candidate strip is drawn", stripBmp.getPixel(400, 100) ushr 24 > 100)
+        val card = picture(KeyboardLayout.WIDTH_PX, KeyboardLayout.HEIGHT_PX) { SpaceKeyboardPainter.paint(it, l, false, false, chinese = true) }
+        save("kb-zh", card)
+        // The Chinese card with its candidate strip floating above it, as the glasses show it.
+        val gap = KeyboardLayout.CANDIDATE_GAP.toInt()
+        val full = Bitmap.createBitmap(KeyboardLayout.WIDTH_PX.toInt(), KeyboardLayout.CANDIDATE_H.toInt() + gap + KeyboardLayout.HEIGHT_PX.toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(full).apply {
+            drawBitmap(stripBmp, 0f, 0f, null)
+            drawBitmap(card, 0f, (KeyboardLayout.CANDIDATE_H + gap).toInt().toFloat(), null)
+        }
+        save("kb-zh-full", full)
+    }
+
+    @Test
+    fun bundledPinyinDictionaryLoads() {
+        val lex = PinyinLexicons.loadNow(app)
+        assertEquals("你好", lex.candidates("nihao", 8).first())
+        assertTrue("微信", lex.candidates("weixin", 8).contains("微信"))
+        assertTrue("时间", lex.candidates("shijian", 8).contains("时间"))
+        assertEquals("好的", lex.candidates("haode", 8).first())
+        assertEquals("辛苦了", lex.candidates("xinkule", 8).first())
+        assertTrue(lex.candidates("zhongguo", 8).contains("中国"))
+    }
+
+    @Test
     @Config(qualifiers = "ru-w412dp-h915dp-xxhdpi")
     fun russian() = shoot("kb-ru", KeyArrangement.QWERTY, false, "Telegram")
 

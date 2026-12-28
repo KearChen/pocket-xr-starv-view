@@ -59,6 +59,9 @@ sealed interface SpaceKey {
     /** Turns to the next [KeyArrangement]. */
     data object Arrangement : SpaceKey
 
+    /** Switches the letters between English and Chinese pinyin (the candidate strip shows above the card). */
+    data object Language : SpaceKey
+
     /** The keys that go to the app as they are. [repeats] while held. */
     enum class Plain(val repeats: Boolean) : SpaceKey {
         BACKSPACE(true), TAB(false), ENTER(false), SPACE(true), ESCAPE(false), DELETE(true), LEFT(true), UP(true), DOWN(true), RIGHT(true),
@@ -105,7 +108,7 @@ class KeyboardLayout private constructor(val arrangement: KeyArrangement) {
             listOf(SpaceKey.Mod(KeyMod.SHIFT) to 2.25f) + chars(rows[2]) + (SpaceKey.Mod(KeyMod.SHIFT, right = true) to 2.75f),
             listOf(
                 SpaceKey.Mod(KeyMod.CTRL) to 1.5f, SpaceKey.Mod(KeyMod.WIN) to 1.25f, SpaceKey.Mod(KeyMod.ALT) to 1.25f,
-                SpaceKey.Plain.SPACE to 4f, SpaceKey.Arrangement to 1f, SpaceKey.Plain.ESCAPE to 1f, SpaceKey.Plain.DELETE to 1f,
+                SpaceKey.Plain.SPACE to 3f, SpaceKey.Language to 1f, SpaceKey.Arrangement to 1f, SpaceKey.Plain.ESCAPE to 1f, SpaceKey.Plain.DELETE to 1f,
                 SpaceKey.Plain.LEFT to 1f, SpaceKey.Plain.UP to 1f, SpaceKey.Plain.DOWN to 1f, SpaceKey.Plain.RIGHT to 1f,
             ),
         )
@@ -187,6 +190,11 @@ class KeyboardLayout private constructor(val arrangement: KeyArrangement) {
         const val ACCENT_H = 108f
         const val ACCENT_GAP = 8f
 
+        /** The pinyin candidate strip floating over the card's top edge. */
+        const val CANDIDATE_H = 132f
+        const val CANDIDATE_GAP = 12f
+        const val CANDIDATE_LINE_H = 44f
+
         private val SHIFTED: Map<Char, Char> = "`1234567890-=[]\\;',./".zip("~!@#$%^&*()_+{}|:\"<>?").toMap()
 
         private val made = HashMap<KeyArrangement, KeyboardLayout>()
@@ -222,6 +230,25 @@ data class AccentStrip(val source: Int, val key: KeyboardZone, val chars: List<C
     }
 }
 
+/** The pinyin composition and its Chinese candidates, floating above the card's top edge. */
+data class CandidateStrip(val pinyin: String, val candidates: List<String>, val hover: Int?) {
+    val left: Float = KeyboardLayout.PAD
+    val right: Float = KeyboardLayout.WIDTH_PX - KeyboardLayout.PAD
+    val bottom: Float = -KeyboardLayout.CANDIDATE_GAP
+    val top: Float = bottom - KeyboardLayout.CANDIDATE_H
+    val rowTop: Float = top + KeyboardLayout.CANDIDATE_LINE_H
+
+    val cellW: Float get() = forCount(candidates.size)
+
+    private fun forCount(n: Int): Float = if (n <= 0) (right - left) else (right - left) / n
+
+    /** The candidate at ([x], [y]) inside the strip; the whole strip (the pinyin line too) selects by [x]. */
+    fun at(x: Float, y: Float): Int? {
+        if (candidates.isEmpty() || x < left || x > right || y < top || y > bottom) return null
+        return ((x - left) / cellW).toInt().coerceIn(0, candidates.size - 1)
+    }
+}
+
 /** What the keyboard asks the Space to do. */
 sealed interface KeyboardAction {
     /** A press landed: a tick to feel and hear. */
@@ -229,6 +256,9 @@ sealed interface KeyboardAction {
 
     /** [text] typed as it is. */
     data class Type(val text: Char) : KeyboardAction
+
+    /** Text that is not a plain key event: a Chinese word, a full-width sign, or raw pinyin committed as it is. */
+    data class Commit(val text: String) : KeyboardAction
 
     /** The letter just typed gives way to [text], picked from its accents. */
     data class Replace(val text: Char) : KeyboardAction
@@ -242,6 +272,10 @@ sealed interface KeyboardAction {
     data object Closed : KeyboardAction
     data class Pinned(val on: Boolean) : KeyboardAction
     data class Arranged(val arrangement: KeyArrangement) : KeyboardAction
+
+    /** The 中/英 key: [chinese] pinyin input is on or off. */
+    data class Language(val chinese: Boolean) : KeyboardAction
+
     data class Resized(val widthDeg: Float) : KeyboardAction
 
     /** Brought nearer or taken further away, now [distanceM] away: [nearness] of where it floats by itself. */
@@ -361,6 +395,33 @@ class SpaceKeyboard {
     var accents: AccentStrip? = null
         private set
 
+    /** Chinese pinyin mode (the 中/英 key). Letters build a pinyin buffer rather than typing themselves. */
+    var chinese = false
+        private set
+
+    /** The lexicon the candidate strip asks; the app sets it once the bundled dictionary has loaded. */
+    var pinyinLexicon: PinyinLexicon? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            refreshCandidates()
+        }
+
+    /** What the letters typed in Chinese mode spell so far (logical keys, lower-case, `v` for ü). */
+    var pinyin = ""
+        private set
+
+    /** Chinese candidates for [pinyin], best first. */
+    var candidates: List<String> = emptyList()
+        private set
+
+    /** The candidate under the pointer, if any. */
+    var candidateHover: Int? = null
+        private set
+
+    val candidateStrip: CandidateStrip?
+        get() = if (chinese && pinyin.isNotEmpty()) CandidateStrip(pinyin, candidates, candidateHover) else null
+
     val layout: KeyboardLayout get() = KeyboardLayout.of(arrangement)
     val mods: Set<KeyMod> get() = held
     val shift: Boolean get() = KeyMod.SHIFT in held
@@ -409,6 +470,7 @@ class SpaceKeyboard {
         lastFrameMs = Long.MIN_VALUE
         toldWidthDeg = widthDeg
         toldNearness = nearness
+        clearComposing()
         letGo()
     }
 
@@ -420,6 +482,7 @@ class SpaceKeyboard {
     fun close() {
         isOpen = false
         forLauncher = false
+        clearComposing()
         letGo()
     }
 
@@ -430,6 +493,52 @@ class SpaceKeyboard {
         caps = false
         accents = null
         roomSize = null
+    }
+
+    /** Switches pinyin Chinese input on or off; a composition in progress is dropped. */
+    fun setChinese(on: Boolean) {
+        if (chinese == on) return
+        chinese = on
+        clearComposing()
+    }
+
+    private fun clearComposing() {
+        pinyin = ""
+        candidates = emptyList()
+        candidateHover = null
+    }
+
+    private fun refreshCandidates() {
+        candidates = if (chinese && pinyin.isNotEmpty()) {
+            pinyinLexicon?.candidates(pinyin, PinyinLexicon.MAX_CANDIDATES).orEmpty()
+        } else {
+            emptyList()
+        }
+        candidateHover = null
+    }
+
+    private fun appendPinyin(ch: Char): Boolean {
+        if (pinyin.length >= SimplePinyinLexicon.MAX_LETTERS) return false
+        pinyin += ch
+        refreshCandidates()
+        return true
+    }
+
+    private fun trimPinyin(): Boolean {
+        if (pinyin.isEmpty()) return false
+        pinyin = pinyin.dropLast(1)
+        refreshCandidates()
+        return true
+    }
+
+    /** What Space/Enter commits while composing: the top candidate, or the raw letters when there is none. */
+    private fun composingChoice(): String = candidates.firstOrNull() ?: pinyin
+
+    /** Full-width signs while typing Chinese; null keeps the key's own character (or a shortcut). */
+    private fun chinesePunctuation(c: Char): Char? = when (c) {
+        ',' -> '，'; '.' -> '。'; '?' -> '？'; '!' -> '！'; ':' -> '：'; ';' -> '；'
+        '(' -> '（'; ')' -> '）'; '[' -> '【'; ']' -> '】'; '<' -> '《'; '>' -> '》'
+        else -> null
     }
 
     fun panel(): SpacePanel = SpacePanel(PANEL_ID, "", "", "", place.yawDeg, place.pitchDeg, place.distanceM, widthDeg, heightDeg)
@@ -444,6 +553,8 @@ class SpaceKeyboard {
     fun covers(ray: Ray): Boolean {
         if (!isOpen) return false
         val (x, y) = point(ray) ?: return false
+        val strip = candidateStrip
+        if (strip != null && strip.at(x, y) != null) return true
         return layout.at(x, y) != null
     }
 
@@ -460,6 +571,14 @@ class SpaceKeyboard {
         val on = rays.associate { (source, ray) -> source to (holds[source]?.zone ?: aim(source, ray)) }
         hovers.clear()
         for ((source, zone) in on) if (zone != null) hovers[source] = zone
+        val strip = candidateStrip
+        if (strip != null) {
+            val ray = rays.firstOrNull { it.first == 0 }?.second ?: rays.firstOrNull()?.second
+            val picked = ray?.let { point(it) }?.let { (x, y) -> strip.at(x, y) }
+            if (picked != candidateHover) candidateHover = picked
+        } else {
+            candidateHover = null
+        }
         accents?.let { strip ->
             val ray = rays.firstOrNull { it.first == strip.source }?.second ?: return@let
             pick(strip, ray)
@@ -480,6 +599,15 @@ class SpaceKeyboard {
 
     fun down(source: Int, ray: Ray, nowMs: Long): List<KeyboardAction> {
         if (!isOpen) return emptyList()
+        // The candidate strip floats above the card's plane: choose straight from it, without a hold or repeat.
+        candidateStrip?.let { strip ->
+            val picked = point(ray)?.let { (x, y) -> strip.at(x, y) }
+            if (picked != null) {
+                val word = candidates[picked]
+                clearComposing()
+                return listOf(KeyboardAction.Tick, KeyboardAction.Commit(word))
+            }
+        }
         val zone = aim(source, ray) ?: return emptyList()
         val hold = Hold(zone, nowMs)
         hovers[source] = zone
@@ -590,24 +718,70 @@ class SpaceKeyboard {
                 arrangement = arrangement.next()
                 out += KeyboardAction.Arranged(arrangement)
             }
+            SpaceKey.Language -> {
+                chinese = !chinese
+                clearComposing()
+                out += KeyboardAction.Language(chinese)
+            }
             is SpaceKey.Type -> {
-                val upper = if (key.letter) capitals else shift
-                out += if (held.any { it != KeyMod.SHIFT }) {
-                    KeyboardAction.Press(key, held.toSet())
-                } else {
-                    hold.letter = key.takeIf { it.letter && !forLauncher }
-                    hold.letterUpper = upper
-                    hold.nextMs = nowMs + HOLD_MS
-                    KeyboardAction.Type(if (upper) key.upper else key.lower)
+                when {
+                    held.any { it != KeyMod.SHIFT } -> out += KeyboardAction.Press(key, held.toSet())
+                    chinese && key.letter -> {
+                        // Letters spell pinyin instead of reaching the app; its candidate strip shows the choices.
+                        appendPinyin(key.lower)
+                    }
+                    chinese -> {
+                        val upper = shift
+                        val typedChar = if (upper) key.upper else key.lower
+                        val punct = chinesePunctuation(typedChar)
+                        if (pinyin.isNotEmpty()) {
+                            // A sign after pinyin first commits the best candidate (as Chinese keyboards do).
+                            val choice = composingChoice()
+                            clearComposing()
+                            out += KeyboardAction.Commit(choice)
+                            out += if (punct != null) KeyboardAction.Commit(punct.toString()) else KeyboardAction.Type(typedChar)
+                        } else if (punct != null) {
+                            out += KeyboardAction.Commit(punct.toString())
+                        } else {
+                            out += KeyboardAction.Type(typedChar)
+                        }
+                    }
+                    else -> {
+                        val upper = if (key.letter) capitals else shift
+                        hold.letter = key.takeIf { it.letter && !forLauncher }
+                        hold.letterUpper = upper
+                        hold.nextMs = nowMs + HOLD_MS
+                        out += KeyboardAction.Type(if (upper) key.upper else key.lower)
+                    }
                 }
                 typed()
             }
             is SpaceKey.Plain -> {
-                val action = KeyboardAction.Press(key, held.toSet())
-                out += action
-                if (key.repeats) {
-                    hold.action = action
-                    hold.nextMs = nowMs + HOLD_MS
+                when {
+                    chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.SPACE -> {
+                        val choice = composingChoice()
+                        clearComposing()
+                        out += KeyboardAction.Commit(choice)
+                    }
+                    chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.BACKSPACE -> {
+                        // Backspace edits the pinyin buffer first, then the text in the app once it is empty.
+                        trimPinyin()
+                    }
+                    chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.ENTER -> {
+                        // Enter commits the candidate rather than sending a chat message on a half-typed word.
+                        val choice = composingChoice()
+                        clearComposing()
+                        out += KeyboardAction.Commit(choice)
+                    }
+                    chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.ESCAPE -> clearComposing()
+                    else -> {
+                        val action = KeyboardAction.Press(key, held.toSet())
+                        out += action
+                        if (key.repeats) {
+                            hold.action = action
+                            hold.nextMs = nowMs + HOLD_MS
+                        }
+                    }
                 }
                 typed()
             }

@@ -1242,6 +1242,9 @@ class XrLauncher {
 
     fun type(c: Char) = setQuery(query + c)
 
+    /** Unreleased (spatial keyboard Chinese input): commits a whole word or phrase to the search. */
+    fun type(text: String) = setQuery(query + text)
+
     fun backspace() = setQuery(query.dropLast(1))
 
     /** A key from a keyboard. Returns actions as a tap would. */

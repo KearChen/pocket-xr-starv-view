@@ -591,5 +591,21 @@
         <service
             android:name="com.google.android.play.core.assetpacks.ExtractionForegroundService"
             tools:node="remove" />
+
+        <!-- Unreleased: the spatial keyboard's invisible input method. It has no keyboard window; while it is the
+             default IME it receives the focused app's InputConnection and the spatial keyboard commits Chinese
+             words through it (spatial/SpaceImeService.kt). Switched in only while the spatial keyboard is up. -->
+        <service
+            android:name=".spatial.SpaceImeService"
+            android:exported="true"
+            android:label="@string/space_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/space_ime" />
+        </service>
     </application>
 </manifest>

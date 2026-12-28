@@ -642,6 +642,35 @@ class PanelHostService : IPanelHost.Stub() {
         describe(e)
     }
 
+    override fun displayImePolicy(displayId: Int, policy: Int): String? = guardText {
+        if (Build.VERSION.SDK_INT < 31) return@guardText null
+        runCatching {
+            method(windowManager, "setDisplayImePolicy") { it.parameterTypes.size == 2 }
+                .invoke(windowManager, displayId, policy)
+        }.fold(onSuccess = { null }, onFailure = { "IME policy $policy for display $displayId: ${describe(it)}" })
+    }
+
+    override fun setInputMethod(component: String, enable: Boolean): String? = guardText {
+        if (enable) {
+            val on = runIme("enable", component)
+            logI("ime enable $component: ${on ?: "ok"}")
+        }
+        val set = runIme("set", component)
+        if (set == null) logI("ime set $component: ok") else logI("ime set $component failed: $set")
+        set
+    }
+
+    /** Runs `ime <action> <component>` and returns null on exit 0, else what it printed. */
+    private fun runIme(action: String, component: String): String? {
+        val process = ProcessBuilder("ime", action, component).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            process.destroy()
+            return "ime $action timed out. Output: $output"
+        }
+        return if (process.exitValue() == 0) null else "ime $action exit ${process.exitValue()}: ${output.trim()}"
+    }
+
     override fun releaseDisplay(displayId: Int) {
         sizeResults.remove(displayId)
         val token = tokens.remove(displayId) ?: return
