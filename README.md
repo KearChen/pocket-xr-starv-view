@@ -26,10 +26,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB）
+- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB，含眼镜亮度 / 色彩模式 / 2D-3D 显示控制）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`7EA7060EDE6EA2577085F3E17328E829C96920D7CF057506E180C11DBA756F77`
+- SHA-256：`E907D19B4C77A5076CAD5693EDA24D239F3391D7983DB4BDC90B73B82962EE2C`
 
 安装：
 
