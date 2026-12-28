@@ -97,7 +97,10 @@ class StarVViewLink private constructor(
         }
         starts++
         lastStartMs = SystemClock.elapsedRealtime()
-        startLine = "setImu=${ok1}, openHidData=${ok2} on interface ${ctrl.id}"
+        // 200 Hz is plenty for 3DoF with the frame-time prediction, and cuts the 500 Hz USB wake-ups,
+        // fusion and tremor work to 40 %. Set after openHidData so the firmware keeps it on this stream.
+        val ok3 = write(ctrl, ctrlOut, StarVViewProtocol.setImuFrequency(IMU_RATE_HZ))
+        startLine = "setImu=${ok1}, openHidData=${ok2}, imuRate=${IMU_RATE_HZ.toInt()}Hz=${ok3} on interface ${ctrl.id}"
         android.util.Log.i(TAG, "head tracking: StarV View $startLine")
         requestControlState()
     }
@@ -234,6 +237,8 @@ class StarVViewLink private constructor(
         private const val COMMAND_TIMEOUT_MS = 300
         private const val RESEND_MS = 3_000L
         private const val DUMP_REPORTS = 5
+        /** StarV View IMU rate requested from the firmware; 200 Hz is a supported tier (see StarVViewProtocol). */
+        private const val IMU_RATE_HZ = 200f
 
         /** The open head-tracking link, so the Menu's display controls share its USB connection instead of fighting it. */
         @Volatile private var current: StarVViewLink? = null

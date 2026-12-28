@@ -59,6 +59,28 @@ class StarVViewProtocolTest {
     }
 
     @Test
+    fun imuFrequencyCommandsMatchFirmwareTiers() {
+        fun bytes(p: ByteArray, from: Int, count: Int) =
+            p.copyOfRange(from, from + count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+
+        assertEquals("42 00 15 06 03 05 07 FF", bytes(StarVViewProtocol.setImuFrequency(200f), 0, 8))
+        assertEquals(0, StarVViewProtocol.setImuFrequency(200f)[8].toInt())
+        assertEquals("42 00 16 06 03 05 08 FF", bytes(StarVViewProtocol.setImuFrequency(100f), 0, 8))
+        assertEquals("42 00 17 06 03 05 09 FF", bytes(StarVViewProtocol.setImuFrequency(50f), 0, 8))
+        assertEquals("42 00 18 06 03 05 0A FF", bytes(StarVViewProtocol.setImuFrequency(25f), 0, 8))
+        assertEquals("42 00 19 06 03 05 0B FF", bytes(StarVViewProtocol.setImuFrequency(12.5f), 0, 8))
+        assertEquals("42 00 0E 06 03 05 00 FF", bytes(StarVViewProtocol.setImuFrequency(500f), 0, 8))
+
+        assertEquals(0, StarVViewProtocol.imuFrequencyCode(500f))
+        assertEquals(7, StarVViewProtocol.imuFrequencyCode(499f))
+        assertEquals(8, StarVViewProtocol.imuFrequencyCode(100f))
+        assertEquals(9, StarVViewProtocol.imuFrequencyCode(99f))
+        assertEquals(10, StarVViewProtocol.imuFrequencyCode(25f))
+        assertEquals(11, StarVViewProtocol.imuFrequencyCode(24f))
+        assertEquals(0, StarVViewProtocol.imuFrequencyCode(Float.NaN))
+    }
+
+    @Test
     fun parsesDisplayResponsesAndIgnoresAckAndDebugFrames() {
         fun frame(vararg b: Int) = ByteArray(64).also { p -> b.forEachIndexed { i, v -> p[i] = v.toByte() } }
 

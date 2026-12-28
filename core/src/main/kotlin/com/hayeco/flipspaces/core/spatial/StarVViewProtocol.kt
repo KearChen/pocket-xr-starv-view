@@ -50,6 +50,16 @@ object StarVViewProtocol {
     const val TWO_D3D_MIN = 1
     const val TWO_D3D_MAX = 3
 
+    // IMU stream controls in group 0x03; mirrored from StarV's libsv_hid.so (sv_hid_set_imu_frequency).
+    // Payload codes: 0 = 500 Hz, 7 = 200 Hz, 8 = 100 Hz, 9 = 50 Hz, 10 = 25 Hz, 11 = 12.5 Hz.
+    const val SUB_SET_IMU_FREQUENCY = 0x05
+    const val IMU_RATE_500_HZ = 0
+    const val IMU_RATE_200_HZ = 7
+    const val IMU_RATE_100_HZ = 8
+    const val IMU_RATE_50_HZ = 9
+    const val IMU_RATE_25_HZ = 10
+    const val IMU_RATE_12_5_HZ = 11
+
     fun isStarV(vendorId: Int, productId: Int = PRODUCT): Boolean =
         vendorId == VENDOR && productId == PRODUCT
 
@@ -93,13 +103,13 @@ object StarVViewProtocol {
     }
 
     /**
-     * Short display command: header, 2-byte checksum over buf[3..6], length 6, group 0x02, sub-command,
-     * one value byte, 0xFF tail, zero-padded to 64 bytes. Verified live against XGG010C firmware.
+     * Short command: header, 2-byte checksum over buf[3..6], length 6, group, sub-command,
+     * one value byte, 0xFF tail, zero-padded to 64 bytes. Display commands verified live against XGG010C firmware.
      */
-    private fun displayCommand(sub: Int, value: Int = 0): ByteArray = ByteArray(PACKET_BYTES).also { p ->
+    private fun shortCommand(group: Int, sub: Int, value: Int = 0): ByteArray = ByteArray(PACKET_BYTES).also { p ->
         p[0] = HEADER.toByte()
         p[3] = 0x06
-        p[4] = GROUP_DISPLAY.toByte()
+        p[4] = group.toByte()
         p[5] = sub.toByte()
         p[6] = value.toByte()
         p[7] = TAIL.toByte()
@@ -107,6 +117,24 @@ object StarVViewProtocol {
         p[1] = (crc ushr 8).toByte()
         p[2] = crc.toByte()
     }
+
+    private fun displayCommand(sub: Int, value: Int = 0): ByteArray =
+        shortCommand(GROUP_DISPLAY, sub, value)
+
+    /** Maps a requested rate to the firmware's discrete IMU rate code (highest tier at or below [hz]; 500 Hz otherwise). */
+    fun imuFrequencyCode(hz: Float): Int = when {
+        !hz.isFinite() || hz >= 500f -> IMU_RATE_500_HZ
+        hz >= 200f -> IMU_RATE_200_HZ
+        hz >= 100f -> IMU_RATE_100_HZ
+        hz >= 50f -> IMU_RATE_50_HZ
+        hz >= 25f -> IMU_RATE_25_HZ
+        hz >= 12.5f -> IMU_RATE_12_5_HZ
+        else -> IMU_RATE_500_HZ
+    }
+
+    /** 64-byte `sv_hid_set_imu_frequency(hz)` command; the glasses choose the next supported tier up. */
+    fun setImuFrequency(hz: Float): ByteArray =
+        shortCommand(GROUP_IMU, SUB_SET_IMU_FREQUENCY, imuFrequencyCode(hz))
 
     /** 64-byte `sv_hid_get_brightness_level()` command. Response byte[7] is the level 1..10. */
     fun getBrightness(): ByteArray = displayCommand(SUB_GET_BRIGHTNESS)
