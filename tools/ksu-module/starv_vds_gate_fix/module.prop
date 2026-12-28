@@ -1,0 +1,6 @@
+id=starv_vds_gate_fix
+name=StarV View virtual display gate fix
+version=1.0
+versionCode=1
+author=KearChen
+description=Fix HyperOS 4 SurfaceFlinger refresh-rate gate that starves extra virtual displays when a 120Hz pacesetter is active (2+ Pocket XR panels)

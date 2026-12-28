@@ -138,6 +138,13 @@ adb shell su -c 'rm -rf /data/adb/modules/starv_high_refresh; resetprop -n vendo
 # 重启后恢复默认 60 Hz
 ```
 
+## 多窗口画面冻结修复（HyperOS 4 SurfaceFlinger bug，需 root）
+
+开了 120 Hz 后同时开 ≥2 个虚拟屏窗口时，会出现「一个窗口激活、其它窗口画面不刷新，但声音 / 触控正常」，触摸松手回 60 Hz 后恢复。这是 HyperOS 4（实测 `OS4.0.10.0.XBLCNXM`，Android 17）系统的问题：小米改写的 `libsurfaceflinger.so` 在 `SurfaceFlinger::addOutputsToRefreshArgs()` 里用一个全 SF 共享的计数器对虚拟屏做跳帧门控，120 Hz pacesetter + 两个 60 Hz 虚拟屏时，遍历顺序里第一个虚拟屏永远被跳过、第二个每帧都合成。
+
+修复：用 KernelSU 模块 `starv_vds_gate_fix` 把设备自己的 `libsurfaceflinger.so` 打 1 条指令补丁（`0x511cd8: cbz w8, …` → `b …`，让门控永远放行），开机由 `post-fs-data.sh` bind mount 覆盖。补丁脚本与模块模板见 [`tools/ksu-module/starv_vds_gate_fix/`](tools/ksu-module/starv_vds_gate_fix)，完整证据链 / 反汇编 / 安装 / 回滚见 [`docs/virtual-display-freeze-fix.md`](docs/virtual-display-freeze-fix.md)。
+
+注意：补丁按当前系统构建的 `libsurfaceflinger.so`（sha256 `14dfd52d…0f4ea6`）做 4 字节替换，系统 OTA 更新后需重新用设备新库生成补丁库。
 ## 从源码构建
 
 环境：JDK 17+、Android SDK Platform 37、NDK 27.0.12077973、CMake 3.22.1（Gradle 9.8.2，仓库无 `gradlew`）。
