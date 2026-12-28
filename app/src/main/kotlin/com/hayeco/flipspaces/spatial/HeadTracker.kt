@@ -411,6 +411,10 @@ object HeadTracker {
         graceHandler.removeCallbacks(beatTick)
         thread?.interrupt()
         runCatching { openLink?.close() }
+        // Also unblock the USB HID reader (StarV View / VITURE): interrupting a thread blocked in
+        // UsbDeviceConnection.bulkTransfer does not return until the transfer times out, and an old reader
+        // that survived stop() would fight the next one for the same HID interfaces and split the reports.
+        runCatching { closeViture() }
         GlassesNetwork.ShellHelper.close()
         networkCallback?.let { cb -> runCatching { appContext?.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         networkCallback = null
@@ -1762,7 +1766,14 @@ object HeadTracker {
         val fused = ArrayList<HeadPose>(64)
         // 0.5.55: the GC figures at the last chain line, for the "head gc:" line ([gcLine]).
         gcMark()
+        val myGeneration = threadGeneration.get()
+        var generationCheck = 0
         while (!Thread.currentThread().isInterrupted) {
+            // Belt and suspenders: a reader thread whose generation was stopped must never keep reading alongside
+            // the replacement thread, even if a lower layer swallowed its interrupt.
+            if ((generationCheck++ and 63) == 0 && myGeneration != null && generation.current != myGeneration) {
+                return everStreamed
+            }
             val n = try {
                 source.read(reports)
             } catch (e: Exception) {

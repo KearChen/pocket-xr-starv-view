@@ -40,6 +40,7 @@ class StarVViewLink private constructor(
     private val imuOut: UsbEndpoint? = endpoint(imu, UsbConstants.USB_DIR_OUT)
     private val timeoutMs = readTimeoutMs
     private val closed = AtomicBoolean(false)
+    private val closeLock = Any()
     private val ctrlRunning = AtomicBoolean(true)
     private val writeLock = Any()
     private val stateLock = Any()
@@ -204,17 +205,28 @@ class StarVViewLink private constructor(
         runCatching { manager.deviceList.values.any { it.deviceName == device.deviceName } }.getOrDefault(false)
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        ctrlRunning.set(false)
-        runCatching { ctrlThread.join(300) }
-        if (current === this) current = null
-        if (attached()) {
-            runCatching { write(ctrl, ctrlOut, StarVViewProtocol.openHidData(false)) }
-            runCatching { write(ctrl, ctrlOut, StarVViewProtocol.setImu(false)) }
+        synchronized(closeLock) {
+            if (!closed.compareAndSet(false, true)) return
+            ctrlRunning.set(false)
+            // Keep the reader's interrupt: when stop() interrupts a thread that is closing its link here, the
+            // interrupt must still end its loop, not be swallowed by join() and let the old reader reconnect.
+            try {
+                ctrlThread.join(300)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            val wasCurrent = current === this
+            if (wasCurrent) current = null
+            // Only the link that still owns the glasses switches the stream off. A newer link has already sent
+            // setImu(true); an old reader closing late must not send setImu(false) and kill the new stream.
+            if (wasCurrent && attached()) {
+                runCatching { write(ctrl, ctrlOut, StarVViewProtocol.openHidData(false)) }
+                runCatching { write(ctrl, ctrlOut, StarVViewProtocol.setImu(false)) }
+            }
+            runCatching { connection.releaseInterface(ctrl) }
+            runCatching { connection.releaseInterface(imu) }
+            runCatching { connection.close() }
         }
-        runCatching { connection.releaseInterface(ctrl) }
-        runCatching { connection.releaseInterface(imu) }
-        runCatching { connection.close() }
     }
 
     companion object {

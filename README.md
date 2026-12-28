@@ -9,8 +9,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 ## 适配内容
 
-- **3DoF 头部追踪**：通过 USB HID 接口 3（控制 / ACK）与接口 4（六轴 IMU，实测约 240 Hz）读取数据，
+- **3DoF 头部追踪**：通过 USB HID 接口 3（控制 / ACK）与接口 4（六轴 IMU，实测约 508 Hz）读取数据，
   窗口在空间中稳定悬停；支持「身体锚定 3DoF」「空间锁定 / 跟随」等模式。
+- **3DoF 稳定性修复**：修复旧 head-tracker 线程在 stop / restart 时因中断被吞而残留、与新手线程争抢 StarV View HID 接口，
+  导致约每 21 秒断流一次、周期性回退到 HEAD_LOCKED 的「头转了画面不动」问题；现在单线程稳定读取。
 - **自动识别眼镜**：按 USB `vendor-id=10821`、`product-id=8272`（`0x2A45:0x2050`）识别 StarV View，
   默认轴向 `XRIGHT_ZUP_YFRONT`，FOV 50°；3840×1080 按左右分屏 3D 处理，1920×1080 为 2D。
 - **零偏自学习**：首次连接时自动学习静态陀螺仪零偏并永久保存，之后每次连接无需重新标定。
@@ -28,10 +30,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB；控制中心 / 手机菜单保留亮度和色彩模式，启动器 3D 按钮同时切 Space 视图与眼镜固件 2D/3D）
+- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB；3DoF 稳定性修复，控制中心 / 手机菜单保留亮度和色彩模式，启动器 3D 按钮同时切 Space 视图与眼镜固件 2D/3D）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`6B0C44E2166AAB878087FAC91C890C68AAA37F36507CF6B38A75F1ACEA5A0013`
+- SHA-256：`22840B7B22A5C9A3EA4C07E015AF558CD2D45580946DB13AA5C788DDF5B427CB`
 
 安装：
 
@@ -50,7 +52,7 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 
 > 提示：重新插拔眼镜或手机重启后，如果再次弹出 USB 权限提示，重新点「允许」即可；
 > 3DoF 状态可在手机界面（「无头部追踪 / 身体锚定 3DoF」）或
-> `adb logcat -s PocketXR-Tracking` 里确认（`imu=2xx Hz`、`pose=yaw/pitch/roll`、`ok: 身体锚定 (3DoF)`）。
+> `adb logcat -s PocketXR-Tracking` 里确认（`imu=508 Hz`、`pose=yaw/pitch/roll`、`ok: 身体锚定 (3DoF)`）。
 
 ## 眼镜显示设置
 
@@ -208,13 +210,14 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 修改 `GlassesProfile.kt`、`HeadTracker.kt`、`SpaceStore.kt`、`WideCanvas.kt`、`Tour.kt`、`app/src/main/res/xml/usb_glasses.xml`
 - 新增枚举 `GlassesModel.STARV_VIEW`（默认轴向 `AxisMap.XRIGHT_ZUP_YFRONT`，FOV 50°），`Tour` 标为未列出 / 未测试
 - 眼镜显示控制：新增 StarV View 固件 HID 控制（亮度 / 色彩模式 / 2D-3D）；2D/3D 联动到启动器 3D 按钮（`SpaceActivity.switchView` 同时写 `SpaceStore.view` 和 `StarVViewControl.set2D3D`），控制中心和手机触控板菜单只保留亮度 / 色彩模式；StarV 不再由 `followGlasses` 反向覆盖视图，避免切换固件时短暂回退 2D
+- 3DoF 稳定性：`StarVViewLink.close()` 保留线程中断标记并只在仍持有当前 link 时发送停流命令，`HeadTracker.stop()` 同步关闭 USB HID link，`stream()` 增加 generation 检查，避免旧追踪线程残留并与新线程抢 USB HID 接口；实测单线程稳定约 508 Hz，读取间隔 p95 约 2.4 ms
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 
 ## 已知限制
 
 - 仅 **3DoF** 头部追踪（无 6DoF、无手势 / 手部追踪），画面按 2D / 左右分屏 3D 处理。
-- IMU 实测约 240 Hz（驱动回报 500 Hz），因为 `StarVViewLink.read()` 每轮会对接口 3 的 IN 端点做一次 1 ms 超时的 drain。
+- 3D 左右分屏固件为 3840×1080 @ 60 Hz，2D 固件为 1920×1080 @ 120 Hz；60 Hz 模式下头部追踪的 pose-to-photons 延迟会高于 120 Hz。
 - 小米 / MIUI 默认把外接屏刷新率锁在 60 Hz，需按上文开启 120 Hz。
 - 仅在小米 25098PN5AC（Android 17）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
 
