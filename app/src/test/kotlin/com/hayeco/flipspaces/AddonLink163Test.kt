@@ -43,19 +43,12 @@ class AddonLink163Test {
         assertEquals("com.hayeco.flipspaces.addon/.NotesListener", AddonLink.component(holder, "NotesListener").flattenToShortString())
     }
 
-    /** This build's own choice: built in only in the Play build (-Ppocketxr.play=true). */
+    /** This fork builds the add-on's services into every APK, so they are always Pocket XR's own components. */
     @Test fun thisBuild() {
-        assertEquals(BuildConfig.PLAY_BUILD, AddonLink.BUILT_IN)
-        if (BuildConfig.PLAY_BUILD) {
-            assertEquals(app.packageName, AddonLink.PACKAGE)
-            assertEquals(ComponentName(app.packageName, "com.hayeco.flipspaces.addon.PointerAccess"), AddonLink.POINTER)
-            assertTrue(AddonLink.isInstalled(app))
-        } else {
-            assertEquals(AddonLink.ADDON_PACKAGE, AddonLink.PACKAGE)
-            assertEquals(ComponentName(AddonLink.ADDON_PACKAGE, "com.hayeco.flipspaces.addon.PointerAccess"), AddonLink.POINTER)
-            assertEquals(ComponentName(AddonLink.ADDON_PACKAGE, "com.hayeco.flipspaces.addon.NotesListener"), AddonLink.NOTES)
-            // Robolectric has no add-on installed.
-            assertFalse(AddonLink.isInstalled(app))
-        }
+        assertTrue(AddonLink.BUILT_IN)
+        assertEquals(app.packageName, AddonLink.PACKAGE)
+        assertEquals(ComponentName(app.packageName, "com.hayeco.flipspaces.addon.PointerAccess"), AddonLink.POINTER)
+        assertEquals(ComponentName(app.packageName, "com.hayeco.flipspaces.addon.NotesListener"), AddonLink.NOTES)
+        assertTrue(AddonLink.isInstalled(app))
     }
 }

@@ -44,23 +44,22 @@ class AddonPanel0121Test {
         pm.installPackage(PackageInfo().apply { packageName = AddonLink.PACKAGE })
     }
 
-    @Test fun notInstalledShowsInstall() {
-        pm.setCanRequestPackageInstalls(true)
+    /** This fork builds the listener into Pocket XR, so the only setup left is turning notification access on. */
+    @Test fun builtInShowsTurnOn() {
         val p = AddonPanel(app)
-        assertEquals(AddonSetup.State.NOT_INSTALLED, p.step.state)
-        assertTrue(p.labels().contains(AddonSetup.INSTALL))
+        assertEquals(AddonSetup.State.ACCESS_OFF, p.step.state)
+        assertTrue(p.step.done)
+        assertTrue(p.labels().contains(AddonSetup.TURN_ON))
+        assertFalse(p.labels().contains(AddonSetup.INSTALL))
     }
 
-    @Test fun withoutInstallPermissionOneTapOpensTheSetting() {
-        pm.setCanRequestPackageInstalls(false)
+    @Test fun turnOnOpensTheBuiltInSetup() {
         val p = AddonPanel(app)
-        assertEquals(AddonSetup.State.NEEDS_PERMISSION, p.step.state)
-        assertTrue(p.labels().contains(AddonSetup.ALLOW))
-        val allow = (0 until p.childCount).map { p.getChildAt(it) }.first { (it as? android.widget.TextView)?.text == AddonSetup.ALLOW }
-        allow.performClick()
+        val turnOn = (0 until p.childCount).map { p.getChildAt(it) }.first { (it as? android.widget.TextView)?.text == AddonSetup.TURN_ON }
+        turnOn.performClick()
         val started = shadowOf(app).nextStartedActivity
-        assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, started.action)
-        assertEquals("package:${app.packageName}", started.dataString)
+        assertEquals(AddonLink.setupIntent(app, AddonLink.SETUP_NOTES)?.component, started.component)
+        assertEquals(AddonLink.SETUP_NOTES, started.getStringExtra("kind"))
     }
 
     @Test fun installedShowsTheAddonsSetup() {

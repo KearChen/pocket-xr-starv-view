@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
 
 /**
- * Unreleased (Crr66): with the old add-on app installed, the Play build shows the dialog once and Remove opens the add-on's
- * App info; other builds never show it. One test, as the "asked in this run" flag lives for the whole process.
+ * Unreleased (Crr66): with the old add-on app installed, Pocket XR shows the dialog once and Remove opens the add-on's
+ * App info. This fork carries the add-on's services in every build, so every build offers to remove the old app.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -33,10 +33,6 @@ class OldAddonNoticeDialogTest {
 
         OldAddonNotice.offer(activity)
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
-        if (!BuildConfig.PLAY_BUILD) {
-            assertNull("only the Play build carries the add-on itself", dialog)
-            return
-        }
         dialog!!
         assertEquals(activity.getString(R.string.home_old_addon_title), shadowOf(dialog).title)
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()

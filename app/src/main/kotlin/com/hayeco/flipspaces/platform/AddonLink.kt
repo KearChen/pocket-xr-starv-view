@@ -40,8 +40,8 @@ object AddonLink {
     /** The add-on app's package. Its classes keep this package name in every build, the Play build's included. */
     const val ADDON_PACKAGE = "com.hayeco.flipspaces.addon"
 
-    /** 1.6.3: the services are Pocket XR's own (the Google Play build), not a second app's. */
-    val BUILT_IN: Boolean = BuildConfig.PLAY_BUILD
+    /** 1.6.3: the services built into Pocket XR itself (every build in this fork), not a second app's. */
+    val BUILT_IN: Boolean = true
 
     /** The package that holds the services: the add-on's, or Pocket XR's own in the Play build ([BUILT_IN]). */
     val PACKAGE: String = holder(BUILT_IN, BuildConfig.APPLICATION_ID)

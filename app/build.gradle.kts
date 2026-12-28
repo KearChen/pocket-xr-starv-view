@@ -149,7 +149,6 @@ android {
     // Play build it comes with the add-on's services from :addon-play instead (below), so there is still one copy.
     sourceSets {
         getByName("main") {
-            if (!play) aidl.directories.add("../addon/src/main/aidl")
             // PC screens: Moonlight's Java streaming code (GPLv3), kept apart from Pocket XR's own (src/moonlight/README.md).
             java.directories.add("src/moonlight/java")
             // 1.6.26: the tip (TipJar). Google Play's build tips through Play Billing (src/playtip); the others open Ko-fi
@@ -169,20 +168,18 @@ android {
         // 1.2.1: REQUEST_INSTALL_PACKAGES for the add-on's one-tap install, in every release but Google Play's (debug
         // builds declare it in src/debug).
         if (!play) getByName("release").manifest.srcFile("src/selfinstall/AndroidManifest.xml")
-        // 1.6.3: the Play build carries the add-on's services itself (:addon-play), so its words for them say "turn on",
-        // never "install the add-on" (src/play/res, every language). On the build types, so they win over main's.
-        if (play) {
-            getByName("debug").res.directories.add("src/play/res")
-            getByName("release").res.directories.add("src/play/res")
-        }
+        // 1.6.3: the add-on's services are built into every build in this fork, so the wording says "turn on", never
+        // "install the add-on".
+        getByName("debug").res.directories.add("src/play/res")
+        getByName("release").res.directories.add("src/play/res")
     }
 }
 
 dependencies {
     implementation(project(":core"))
-    // 1.6.3 (Google Play): the add-on's pointer service, notification listener, link and setup screen, built from the
-    // add-on's own files (addon-play/build.gradle.kts; the module exists only in the Play build, settings.gradle.kts).
-    if ((findProperty("pocketxr.play") as String?) == "true") implementation(project(":addon-play"))
+    // 1.6.3: the add-on's pointer service, notification listener, link and setup screen, built from the add-on's own
+    // files (addon-play/build.gradle.kts). This fork includes them in every build, not only the Play one.
+    implementation(project(":addon-play"))
     // 1.6.26: the tip through Google Play (src/playtip/TipJar.kt), in the Play build only. It adds the BILLING permission.
     if ((findProperty("pocketxr.play") as String?) == "true") implementation(libs.billing.ktx)
     // Unreleased (Mike, 12 Dec 2026): Google Play's in-app rating sheet (src/playtip/ReviewPrompt.kt), in the Play build only.

@@ -74,6 +74,7 @@ object PhoneNotifications {
             NoteRow(keys[i], apps.getOrNull(i) ?: pkg, pkg, titles.getOrNull(i).orEmpty(), texts.getOrNull(i).orEmpty(), posted.getOrElse(i) { 0L }, clearable.getOrElse(i) { false })
         }
         version++
+        Log.i(TAG, "notifications updated: ${rows.size} row(s)")
     }
 
     /** The app's icon, round, 96 px, cached (main or GL thread). */

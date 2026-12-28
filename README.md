@@ -23,6 +23,9 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
   与色彩模式（循环切换）；2D / 3D 合并到**启动器的 3D 按钮**：按一下同时切换 Pocket XR 的 Space 视图（2D / 左右分屏 3D）
   与 StarV View 固件的 2D / 3D 状态。全部通过 USB HID 控制接口 3 直接读写眼镜固件（自动读取当前状态，写入后回读确认），
   无需原厂 MYVU App。
+- **手机通知内置**：本 fork 把上游仅 Google Play 版内置的 add-on 服务全部打进主 APK（通知监听 `NotesListener`、指针服务
+  `PointerAccess` 与授权引导 `SetupActivity`），**不需要再安装单独的 Pocket XR Add-on**。控制中心里的「Notifications / 通知」
+  页面可以直接查看手机通知、点开应用、清除单条或全部清除；通知实时刷新（通知监听随系统在锁屏解锁后绑定）。
 
 > 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.3，未做改动。
 
@@ -30,10 +33,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（64.8 MB；3DoF 稳定性修复，控制中心 / 手机菜单保留亮度和色彩模式，启动器 3D 按钮同时切 Space 视图与眼镜固件 2D/3D）
+- **`PocketXR-StarvView-1.9.3.apk`**（65.0 MB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D）
 - 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`22840B7B22A5C9A3EA4C07E015AF558CD2D45580946DB13AA5C788DDF5B427CB`
+- SHA-256：`53E9DF8ABD6E03193F1A354FA34F645BC5A78B1CEF583A0A87813A63BCEA5FB7`
 
 安装：
 
@@ -80,6 +83,16 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 写入后在后台线程发送并回读确认。已在小米 17 Pro（Android 17）+ StarV View XGG010C 上实机验证：
 启动器 3D 按钮双向切换（2D → 3D、3D → 2D）时 Space 视图与固件状态同步，日志确认固件 `1 → 2` / `2 → 1`、
 显示模式在 1920×1080@120 与 3840×1080@60 间切换；新版控制中心只保留亮度与色彩模式（见下方实机截图）。
+
+## 手机通知
+
+主 APK 已内置通知监听，不再需要 Pocket XR Add-on：
+
+1. 在空间控制中心点「Notifications / 通知」。
+2. 首次使用点 **「允许通知访问 / Allow notification access」**，按页面提示在手机的通知使用权页面打开 Pocket XR；
+   如果系统提示「受限设置」，按引导在应用信息里允许受限设置后再开启。
+3. 开启后手机上的通知会实时出现在通知页，可点开对应应用、清除单条或全部清除。
+4. 如果之前装过独立的 Pocket XR Add-on，应用会提示可以卸载它；内置版本与它不冲突。
 
 ## 首次准备
 
@@ -210,6 +223,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 修改 `GlassesProfile.kt`、`HeadTracker.kt`、`SpaceStore.kt`、`WideCanvas.kt`、`Tour.kt`、`app/src/main/res/xml/usb_glasses.xml`
 - 新增枚举 `GlassesModel.STARV_VIEW`（默认轴向 `AxisMap.XRIGHT_ZUP_YFRONT`，FOV 50°），`Tour` 标为未列出 / 未测试
 - 眼镜显示控制：新增 StarV View 固件 HID 控制（亮度 / 色彩模式 / 2D-3D）；2D/3D 联动到启动器 3D 按钮（`SpaceActivity.switchView` 同时写 `SpaceStore.view` 和 `StarVViewControl.set2D3D`），控制中心和手机触控板菜单只保留亮度 / 色彩模式；StarV 不再由 `followGlasses` 反向覆盖视图，避免切换固件时短暂回退 2D
+- 通知内置：`settings.gradle.kts` / `app/build.gradle.kts` 始终打包 `:addon-play`，`AddonLink.BUILT_IN = true`，并统一采用 Play 版内置组件的文案；主 APK 自带 `NotesListener`、`PointerAccess`、`SetupActivity`、`LinkService`，无需单独 Add-on；`PhoneNotifications.update` 增加行数日志便于排查
 - 3DoF 稳定性：`StarVViewLink.close()` 保留线程中断标记并只在仍持有当前 link 时发送停流命令，`HeadTracker.stop()` 同步关闭 USB HID link，`stream()` 增加 generation 检查，避免旧追踪线程残留并与新线程抢 USB HID 接口；实测单线程稳定约 508 Hz，读取间隔 p95 约 2.4 ms
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
