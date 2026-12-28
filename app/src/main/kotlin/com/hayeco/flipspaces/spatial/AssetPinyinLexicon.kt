@@ -4,17 +4,19 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.hayeco.flipspaces.core.spatial.BinaryPinyinPhraseIndex
 import com.hayeco.flipspaces.core.spatial.PinyinLexicon
 import com.hayeco.flipspaces.core.spatial.SimplePinyinLexicon
 
 /**
- * Unreleased (spatial keyboard Chinese input): the bundled offline pinyin dictionary, parsed once in the background
- * when the Space first needs it. The files are built by tools/pinyin/build_pinyin_lexicon.py.
+ * Unreleased (spatial keyboard Chinese input): the bundled offline pinyin dictionary, loaded once in the background
+ * when the Space first needs it. The files are built by tools/pinyin/build_pinyin_lexicon.py from rime-ice.
  */
 object PinyinLexicons {
     private const val TAG = "FlipSpaces/Pinyin"
     private const val CHARS_ASSET = "pinyin/chars.tsv"
-    private const val PHRASES_ASSET = "pinyin/phrases.tsv"
+    private const val PHRASES_ASSET = "pinyin/phrases.bin"
+    private const val PREFIX_ASSET = "pinyin/prefix.bin"
 
     @Volatile private var loaded: PinyinLexicon? = null
     @Volatile private var loading = false
@@ -66,18 +68,11 @@ object PinyinLexicons {
                 chars[line.substring(0, tab)] = line.substring(tab + 1)
             }
         }
-        val phrases = HashMap<String, List<String>>(60000)
-        context.assets.open(PHRASES_ASSET).bufferedReader(Charsets.UTF_8).useLines { lines ->
-            for (line in lines) {
-                if (line.isEmpty() || line.startsWith("#")) continue
-                val tab = line.indexOf('\t')
-                if (tab <= 0 || tab >= line.length - 1) continue
-                val words = line.substring(tab + 1).split(',')
-                if (words.isNotEmpty()) phrases[line.substring(0, tab)] = words
-            }
-        }
+        val phraseBytes = context.assets.open(PHRASES_ASSET).use { it.readBytes() }
+        val prefixBytes = context.assets.open(PREFIX_ASSET).use { it.readBytes() }
+        val phrases = BinaryPinyinPhraseIndex(phraseBytes, prefixBytes)
         val ms = SystemClock.uptimeMillis() - start
-        android.util.Log.i(TAG, "pinyin lexicon loaded: ${chars.size} syllables, ${phrases.size} pinyin keys, ${ms} ms")
+        android.util.Log.i(TAG, "pinyin lexicon loaded: ${chars.size} syllables, ${phrases.keyCount} pinyin keys, $ms ms")
         return SimplePinyinLexicon(chars, phrases)
     }
 }

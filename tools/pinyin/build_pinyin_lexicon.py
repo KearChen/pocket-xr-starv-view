@@ -1,20 +1,46 @@
 #!/usr/bin/env python3
 """Build the offline pinyin lexicon bundled in the APK (app/src/main/assets/pinyin).
 
-Inputs (MIT licensed, downloaded separately, not kept in the repo):
-  - https://github.com/mozillazg/phrase-pinyin-data/blob/master/large_pinyin.txt
-  - https://github.com/mozillazg/pinyin-data/blob/master/pinyin.txt
-  - https://github.com/fxsjy/jieba/blob/master/jieba/dict.txt
+The phrase data comes from rime-ice (GPL-3.0), specifically:
+  - cn_dicts/8105.dict.yaml   single characters with weights
+  - cn_dicts/base.dict.yaml   words with pinyin and weights
+  - cn_dicts/ext.dict.yaml    extended words with pinyin and weights
+  - cn_dicts/others.dict.yaml extra / dialect pronunciations
+  - https://github.com/iDvel/rime-ice
+
+The raw rime-ice files are downloaded separately and are not kept in the repo. A
+downloaded copy usually has names such as ``cn_dicts_base.dict.yaml`` or lives under
+``cn_dicts/base.dict.yaml``; both layouts are accepted.
 
 Usage:
-  python build_pinyin_lexicon.py <data-dir> <out-dir>
+  python build_pinyin_lexicon.py <rime-data-dir> <out-dir>
 
 Outputs:
   chars.tsv    syllable<TAB>characters in frequency order (ni<TAB>你呢泥...)
-  phrases.tsv  tone-less concatenated pinyin<TAB>whole words, best first (nihao<TAB>你好,...)
+  phrases.bin  compact, sorted phrase index (see the format notes below)
+  prefix.bin   top completions for every 1-4 letter pinyin prefix
+
+phrases.bin format (all integers little-endian):
+  header:  magic "PXPH" (4 bytes), version (uint32 = 1), block_size (uint32 = 32),
+           block_count (uint32), key_count (uint32)
+  offsets: block_count + 1 uint32 absolute file offsets into `data`
+  blocks:  up to block_size entries, keys sorted lexicographically
+  entry:   key_len (uint8), key (ASCII lower-case a-z), score (uint8, log2 weight * 8),
+           cand_count (uint8), repeated cand_count times: word_len (uint8), word (UTF-8)
+Candidates within an entry are already ordered best first, so no weights are stored.
+
+prefix.bin format (all integers little-endian):
+  header:  magic "PXPF" (4 bytes), version (uint32 = 1), count (uint32)
+  offsets: count + 1 uint32 absolute file offsets into `data`
+  entry:   prefix_len (uint8), prefix (ASCII lower-case a-z), cand_count (uint8),
+           repeated cand_count times: word_len (uint8), word (UTF-8)
+Short prefixes are pre-ranked by weight because with 770k+ keys the lexicographically
+first keys under ``shi``/``zhong`` are mostly rare long-tail words, not the common ones.
 """
+import math
 import os
 import re
+import struct
 import sys
 import unicodedata
 
@@ -43,7 +69,7 @@ CURATED = """
 旅游 火锅 奶茶 咖啡
 """
 
-# words missing from phrase-pinyin-data; pinyin hand-checked
+# Words missing from rime-ice (or preferred with a particular reading); pinyin hand-checked.
 MANUAL_PINYIN = {
     "美团": "mei tuan",
     "饿了么": "e le me",
@@ -89,6 +115,12 @@ MANUAL_PINYIN = {
 }
 
 TONE_MAP = str.maketrans({"ü": "v", "ǖ": "v", "ǘ": "v", "ǚ": "v", "ǜ": "v", "Ü": "v"})
+CURATED_WEIGHT = 50_000_000
+MAX_KEY_LETTERS = 24
+MAX_CANDIDATES_PER_KEY = 16
+BLOCK_SIZE = 32
+MAGIC = b"PXPH"
+FORMAT_VERSION = 1
 
 
 def norm_pinyin(s: str) -> str:
@@ -98,118 +130,274 @@ def norm_pinyin(s: str) -> str:
     return re.sub(r"[^a-z]", "", s)
 
 
+def pinyin_key(text: str):
+    """Turn a rime pinyin field (``ni hao`` / ``lü xing``) into a compact key, or None."""
+    syllables = []
+    for raw in text.strip().lower().replace("'", " ").split():
+        s = norm_pinyin(raw)
+        if not s or len(s) > 6:
+            return None
+        syllables.append(s)
+    if not syllables:
+        return None
+    key = "".join(syllables)
+    if not 2 <= len(key) <= MAX_KEY_LETTERS:
+        return None
+    return key
+
+
+def find_dict(data_dir: str, name: str):
+    candidates = [
+        os.path.join(data_dir, "cn_dicts_%s.dict.yaml" % name),
+        os.path.join(data_dir, "cn_dicts", "%s.dict.yaml" % name),
+        os.path.join(data_dir, "%s.dict.yaml" % name),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    sys.exit("missing rime-ice dictionary %s (looked in %s)" % (name, data_dir))
+
+
+def dict_lines(path: str):
+    """Yield tab-separated body lines after the YAML ``...`` separator."""
+    in_body = False
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\r\n")
+            if not in_body:
+                if line.strip() == "...":
+                    in_body = True
+                continue
+            if not line or line.lstrip().startswith("#"):
+                continue
+            yield line
+
+
+def load_chars(path: str):
+    """syllable -> {char: weight} from the 8105 character table."""
+    table = {}
+    for line in dict_lines(path):
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        ch = parts[0].strip()
+        syllable = norm_pinyin(parts[1])
+        if len(ch) != 1 or not syllable or len(syllable) > 6:
+            continue
+        try:
+            weight = int(parts[2]) if len(parts) > 2 and parts[2].strip() else 1
+        except ValueError:
+            weight = 1
+        bucket = table.setdefault(syllable, {})
+        if weight > bucket.get(ch, -1):
+            bucket[ch] = weight
+    return table
+
+
+def add_entries(path: str, default_weight: int, buckets: dict, word_keys: dict, stats: dict):
+    """Add word entries that carry an explicit pinyin column (word<TAB>pinyin[<TAB>weight])."""
+    for line in dict_lines(path):
+        parts = line.split("\t")
+        if len(parts) < 2:
+            stats["skipped"] += 1
+            continue
+        word = parts[0].strip()
+        if not word:
+            stats["skipped"] += 1
+            continue
+        key = pinyin_key(parts[1])
+        if key is None:
+            stats["skipped"] += 1
+            continue
+        try:
+            weight = int(parts[2]) if len(parts) > 2 and parts[2].strip() else default_weight
+        except ValueError:
+            weight = default_weight
+        buckets.setdefault(key, []).append((word, weight))
+        # Remember the highest-weighted reading for curated-word pinyin lookup.
+        prev = word_keys.get(word)
+        if prev is None or weight > prev[0]:
+            word_keys[word] = (weight, key)
+        stats["entries"] += 1
+
+
+def score_byte(weight: int) -> int:
+    if weight <= 1:
+        return 0
+    return min(255, max(0, int(round(math.log2(weight) * 8))))
+
+
+def merge_buckets(buckets: dict):
+    """Deduplicate candidates per key, sort by weight desc, and cap each key."""
+    merged = {}
+    total = 0
+    for key in sorted(buckets):
+        best = {}
+        for word, weight in buckets[key]:
+            if word not in best or weight > best[word]:
+                best[word] = weight
+        if not best:
+            continue
+        ordered = sorted(best.items(), key=lambda item: (-item[1], len(item[0]), item[0]))
+        words = ordered[:MAX_CANDIDATES_PER_KEY]
+        merged[key] = words
+        total += len(words)
+    return merged, total
+
+
+def encode_entry(key: str, words, score: int = 0, with_score: bool = False):
+    entry = bytearray()
+    kb = key.encode("ascii")
+    if not 1 <= len(kb) <= 255:
+        raise ValueError("bad key length: %r" % key)
+    if not 1 <= len(words) <= 255:
+        raise ValueError("bad candidate count for %r" % key)
+    entry.append(len(kb))
+    entry.extend(kb)
+    if with_score:
+        entry.append(score)
+    entry.append(len(words))
+    for word in words:
+        wb = word.encode("utf-8")
+        if not 1 <= len(wb) <= 255:
+            raise ValueError("word too long (%d bytes): %r" % (len(wb), word))
+        entry.append(len(wb))
+        entry.extend(wb)
+    return entry
+
+
+def build_phrases_binary(merged: dict) -> bytes:
+    keys = sorted(merged)
+    block_count = (len(keys) + BLOCK_SIZE - 1) // BLOCK_SIZE
+    header_size = 20 + (block_count + 1) * 4
+    data = bytearray()
+    offsets = [header_size]
+    pos = header_size
+
+    for block_start in range(0, len(keys), BLOCK_SIZE):
+        for key in keys[block_start:block_start + BLOCK_SIZE]:
+            ordered = merged[key]
+            entry = encode_entry(key, [w for w, _ in ordered], score_byte(ordered[0][1]), with_score=True)
+            data.extend(entry)
+            pos += len(entry)
+        offsets.append(pos)
+
+    if len(offsets) != block_count + 1:
+        raise AssertionError("offset table mismatch")
+    if block_count == 0:
+        offsets = [header_size]
+    blob = bytearray()
+    blob.extend(struct.pack("<4sIIII", MAGIC, FORMAT_VERSION, BLOCK_SIZE, block_count, len(keys)))
+    for off in offsets:
+        blob.extend(struct.pack("<I", off))
+    blob.extend(data)
+    return bytes(blob)
+
+
+def build_prefix_index(merged: dict, max_prefix: int = 4, top_k: int = 8) -> dict:
+    """For each short prefix, the best few completions by weight (then shorter key)."""
+    keys = sorted(merged)
+    result = {}
+    for plen in range(1, max_prefix + 1):
+        cur_pref = None
+        best = {}
+
+        def flush():
+            if cur_pref is None or not best:
+                return
+            ordered = sorted(best.items(), key=lambda item: item[1])[:top_k]
+            result[cur_pref] = [word for word, _ in ordered]
+
+        for key in keys:
+            if len(key) <= plen:
+                continue
+            pref = key[:plen]
+            if pref != cur_pref:
+                flush()
+                cur_pref = pref
+                best = {}
+            for rank, (word, weight) in enumerate(merged[key][:4]):
+                priority = (-weight, rank, len(key), key)
+                old = best.get(word)
+                if old is None or priority < old:
+                    best[word] = priority
+        flush()
+    return result
+
+
+def build_prefix_binary(prefix_map: dict) -> bytes:
+    prefixes = sorted(prefix_map)
+    count = len(prefixes)
+    header_size = 12 + (count + 1) * 4
+    data = bytearray()
+    offsets = [header_size]
+    pos = header_size
+    for pref in prefixes:
+        entry = encode_entry(pref, prefix_map[pref])
+        data.extend(entry)
+        pos += len(entry)
+        offsets.append(pos)
+    blob = bytearray(struct.pack("<4sII", b"PXPF", FORMAT_VERSION, count))
+    for off in offsets:
+        blob.extend(struct.pack("<I", off))
+    blob.extend(data)
+    return bytes(blob)
+
+
 def main():
     if len(sys.argv) != 3:
-        sys.exit("usage: build_pinyin_lexicon.py <data-dir> <out-dir>")
+        sys.exit("usage: build_pinyin_lexicon.py <rime-data-dir> <out-dir>")
     data_dir, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
 
-    # jieba word frequencies rank characters and whole words.
-    freq = {}
-    with open(os.path.join(data_dir, "jieba_dict.txt"), encoding="utf-8", errors="ignore") as f:
-        for line in f:
-            parts = line.split()
-            if len(parts) < 2:
-                continue
-            try:
-                f0 = int(parts[1])
-            except ValueError:
-                continue
-            w = parts[0]
-            if f0 > freq.get(w, 0):
-                freq[w] = f0
-
-    # Single characters, one line per reading.
-    chars = {}
-    with open(os.path.join(data_dir, "pinyin.txt"), encoding="utf-8", errors="ignore") as f:
-        for line in f:
-            m = re.match(r"U\+([0-9A-Fa-f]+):\s*([^#]+)", line.strip())
-            if not m:
-                continue
-            cp = int(m.group(1), 16)
-            if not 0x4E00 <= cp <= 0x9FFF:
-                continue
-            ch = chr(cp)
-            for py in m.group(2).split(","):
-                k = norm_pinyin(py)
-                if k and len(k) <= 6:
-                    chars.setdefault(k, set()).add(ch)
-    for k in chars:
-        chars[k] = sorted(chars[k], key=lambda c: (-freq.get(c, 0), c))
-
-    # Whole words with their pinyin; keep common ones (jieba frequency >= 2) and cap 8 per key.
+    chars_table = load_chars(find_dict(data_dir, "8105"))
     buckets = {}
-    with open(os.path.join(data_dir, "large_pinyin.txt"), encoding="utf-8", errors="ignore") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or ":" not in line:
-                continue
-            w, py = line.split(":", 1)
-            w = w.strip()
-            if not 2 <= len(w) <= 6 or any(not "\u4e00" <= ch <= "\u9fff" for ch in w):
-                continue
-            f0 = freq.get(w, 0)
-            if f0 < 2:
-                continue
-            key = norm_pinyin(py)
-            if 2 <= len(key) <= 24:
-                buckets.setdefault(key, []).append((f0, w))
+    word_keys = {}
+    stats = {"entries": 0, "skipped": 0}
+    add_entries(find_dict(data_dir, "base"), 100, buckets, word_keys, stats)
+    add_entries(find_dict(data_dir, "ext"), 100, buckets, word_keys, stats)
+    add_entries(find_dict(data_dir, "others"), 50, buckets, word_keys, stats)
 
-    def add_word(word, pinyin, rank_score):
-        key = norm_pinyin(pinyin)
-        if key and word:
-            buckets.setdefault(key, []).append((rank_score, word))
-
+    # Curated everyday words: give them a strong boost so they stay first in their key.
     seen_curated = set()
+    curated_added = 0
     for word in CURATED.split():
         if word in seen_curated:
             continue
         seen_curated.add(word)
-        # Find its pinyin from phrase data or the manual table.
         py = MANUAL_PINYIN.get(word)
-        if not py:
-            # lazy lookup in large_pinyin
-            if not hasattr(main, "_pinyin_by_word"):
-                table = {}
-                with open(os.path.join(data_dir, "large_pinyin.txt"), encoding="utf-8", errors="ignore") as f:
-                    for line in f:
-                        line = line.strip()
-                        if ":" in line and not line.startswith("#"):
-                            w0, p0 = line.split(":", 1)
-                            table.setdefault(w0.strip(), p0.strip())
-                main._pinyin_by_word = table
-            py = main._pinyin_by_word.get(word)
-        if py:
-            add_word(word, py, 2_000_000)
+        if py is not None:
+            key = pinyin_key(py)
         else:
+            entry = word_keys.get(word)
+            key = entry[1] if entry else None
+        if key is None:
             sys.stderr.write("warning: no pinyin for curated word %s\n" % word)
-
-    out_phrases = []
-    total = 0
-    for key, items in buckets.items():
-        items.sort(key=lambda x: (-x[0], len(x[1]), x[1]))
-        seen = []
-        for _, w in items:
-            if w not in seen:
-                seen.append(w)
-            if len(seen) >= 8:
-                break
-        if items[0][0] < 10 and seen[0] not in seen_curated:
             continue
-        out_phrases.append((key, seen))
-        total += len(seen)
-    out_phrases.sort(key=lambda x: x[0])
+        buckets.setdefault(key, []).append((word, CURATED_WEIGHT))
+        curated_added += 1
 
-    with open(os.path.join(out_dir, "phrases.tsv"), "w", encoding="utf-8", newline="\n") as f:
-        for k, ws in out_phrases:
-            f.write(k + "\t" + ",".join(ws) + "\n")
+    merged, total_candidates = merge_buckets(buckets)
+    blob = build_phrases_binary(merged)
+    with open(os.path.join(out_dir, "phrases.bin"), "wb") as f:
+        f.write(blob)
+    prefix_map = build_prefix_index(merged)
+    prefix_blob = build_prefix_binary(prefix_map)
+    with open(os.path.join(out_dir, "prefix.bin"), "wb") as f:
+        f.write(prefix_blob)
+
     with open(os.path.join(out_dir, "chars.tsv"), "w", encoding="utf-8", newline="\n") as f:
-        for k in sorted(chars):
-            f.write(k + "\t" + "".join(chars[k][:64]) + "\n")
+        for syllable in sorted(chars_table):
+            items = sorted(chars_table[syllable].items(), key=lambda item: (-item[1], item[0]))
+            f.write(syllable + "\t" + "".join(ch for ch, _ in items[:64]) + "\n")
 
-    print("phrases: %d keys, %d candidates; chars: %d syllables" % (len(out_phrases), total, len(chars)))
-    for path in ("phrases.tsv", "chars.tsv"):
-        print(path, os.path.getsize(os.path.join(out_dir, path)), "bytes")
+    print("rime entries: %d (skipped %d)" % (stats["entries"], stats["skipped"]))
+    print("curated words: %d" % curated_added)
+    print("phrases: %d keys, %d candidates" % (len(merged), total_candidates))
+    print("prefix table: %d prefixes" % len(prefix_map))
+    print("chars: %d syllables" % len(chars_table))
+    for name in ("phrases.bin", "prefix.bin", "chars.tsv"):
+        print(name, os.path.getsize(os.path.join(out_dir, name)), "bytes")
 
 
 if __name__ == "__main__":

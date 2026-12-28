@@ -32,7 +32,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
   通知监听器断开重连时不会把手机里已有的旧通知全部当成新通知弹出来。
 - **空间键盘中文输入**：空间键盘加入「中/拼音 ↔ 英/EN」切换键和离线拼音候选引擎；中文模式下字母拼出拼音，
   键盘上方浮出 SAO 玻璃候选条，点候选格、空格或回车把中文提交到当前窗口；支持退格删拼音、Esc 取消组合、
-  全角标点、常用词与 5 万+ 拼音词条。通过内置的隐形输入法服务 `SpaceImeService` 桥接任意应用输入框，
+  全角标点、常用词与 77 万+ 拼音键 / 87 万候选的 rime-ice 离线词库。通过内置的隐形输入法服务 `SpaceImeService` 桥接任意应用输入框，
   空间键盘关闭后自动恢复手机原来的默认输入法。
 - **SAO 风格眼镜 UI（刀剑神域 / Aincrad HUD）**：全局换成暖黑玻璃 + 琥珀 / 橙色主题；启动器加入六边形网格、
   `SAO // SYSTEM` / `LINK START` HUD 标签、SAO 字体时钟、切角玻璃 Dock 与八边形按钮；控制中心和空间键盘改为切角
@@ -48,10 +48,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.3.apk`**（65.63 MiB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音输入；IMU 200 Hz 省电）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `362`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.3.apk`**（74.67 MiB；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音输入与 rime-ice 77 万键 / 87 万候选离线词库；IMU 200 Hz 省电）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.3`，versionCode `363`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`7D5AB52F94EFB838836E98D2025CD6093FEFFAAC43A4434237C4FBBC80FEB3EF`
+- SHA-256：`21CD7F8F13F9CDA1E3F78F141790EE36245A0D388745D77A5DF4A05CD928FBB5`
 
 安装：
 
@@ -137,9 +137,13 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 - **拼音组词**：中文模式下字母键只拼写拼音（如 `nihao`、`shijian`、`weixin`），键盘上方浮出 SAO 玻璃候选条；
   点候选格直接上屏，空格 / 回车提交首候选（没有候选时提交原始拼音），退格先删拼音，Esc 清空组合，
   标点自动切换为全角（`，。？！：；（）【】《》`），Ctrl 等组合快捷键仍然作为按键发给应用。
-- **离线词典**：内置 `app/src/main/assets/pinyin/{chars,phrases}.tsv`（约 5.1 万拼音键 / 8.1 万候选，419 个拼音音节），
-  由 `tools/pinyin/build_pinyin_lexicon.py` 从 MIT 许可的 phrase-pinyin-data、pinyin-data 与 jieba 词典生成，
-  并补充了微信、抖音、支付宝、美团、空间键盘等常用词与「好的 / 辛苦了 / 在吗」等口语词；运行时不联网。
+- **离线词典**：内置 `app/src/main/assets/pinyin/{chars.tsv,phrases.bin,prefix.bin}`，数据来自 GPL-3.0 的
+  [rime-ice](https://github.com/iDvel/rime-ice)（`8105` / `base` / `ext` / `others` 词库）：**775,494 个拼音键 /
+  870,453 个候选词条**、414 个拼音音节，其中 `phrases.bin` 约 22.3 MB 紧凑二进制索引，另有 12,867 条 1–4 字母
+  前缀的预排序候选表（`prefix.bin`，约 0.9 MB）。短语键按拼音排序分块存放，打开时一次性读入字节数组后二分查找，
+  不构建几十万个 `HashMap` 对象；1–4 字母不完整拼音查预排前缀表（如 `weix` → 微信、`shij` → 时间 / 世界 / 实际），
+  5 字母以上扫描匹配键并按 rime-ice 词频排序（如 `zhongg` → 中国）。脚本
+  `tools/pinyin/build_pinyin_lexicon.py` 还补充了 343 个常用应用名与「好的 / 辛苦了 / 在吗」等口语词；运行时不联网。
 - **怎么送进应用**：Pocket XR 注册了一个无窗口的 `InputMethodService`（`SpaceImeService`，系统输入法列表里显示为
   「Pocket XR 空间输入法」）。空间键盘在某个窗口上打开时，面板服务先把这个窗口所在虚拟屏的 IME 策略设为
   `DISPLAY_IME_POLICY_LOCAL`，再把系统默认输入法切换到该隐形输入法（`ime enable` / `ime set`，走面板服务已有的
@@ -160,8 +164,11 @@ adb install -r PocketXR-StarvView-1.9.3.apk
 
 > 真机验证情况：已在小米 17 Pro（Android 17）上确认 `ime list -a` 能识别 `com.hayeco.flipspaces/.spatial.SpaceImeService`，
 > `ime enable / ime set` 可切换并可恢复原输入法；临时切到该隐形输入法后系统绑定服务并收到 `input started`
-> （`com.android.settings` / `com.miui.home`）。本次验证时 StarV View 眼镜未连接，**眼镜内候选条显示、点选上屏和
-> 跨窗口 IME 切换流程尚未在眼镜上实拍验证**；离线预览与单测覆盖了拼音组词、候选条点击、标点、退格 / 回车 / Esc 与语言切换。
+> （`com.android.settings` / `com.miui.home`）。rime-ice 离线词库也已在同一台手机的真实 APK 资源上加载验证：
+> 首次读取 `phrases.bin + prefix.bin` 约 84 ms（414 个音节 / 775,494 个拼音键），`nihao` / `shijian` / `weixin` /
+> `weix` / `zhongg` / `kongjianjianpan` / `abalaqiya` 等查询结果全部符合预期，平均单次候选查询约 0.7 ms。
+> 本次验证时 StarV View 眼镜未连接，**眼镜内候选条显示、点选上屏和跨窗口 IME 切换流程尚未在眼镜上实拍验证**；
+> 离线预览与单测覆盖了拼音组词、补全、候选条点击、标点、退格 / 回车 / Esc 与语言切换。
 
 ## 首次准备
 
@@ -331,7 +338,8 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - IMU 省电：反编译 MyVU `libsv_hid.so` 得到 IMU 频率设置命令，新增 `StarVViewProtocol.setImuFrequency()` / `imuFrequencyCode()` 与单测 `StarVViewProtocolTest`；`StarVViewLink` 启动追踪后请求 `IMU_RATE_HZ = 200f` 并在日志打印 `imuRate=200Hz=...`
 - SAO 风格眼镜 UI：新增 `SaoLook.kt` 与 `res/font/sao_ui*.otf`，修改 `Look.kt` / `LookType.kt` / `LauncherArt.kt` / `LauncherGl.kt` / `ControlCenterPainter.kt` / `SpaceKeyboardPainter.kt` / `SpaceRenderer.kt` / `GlKit.kt`；补充 `docs/SAO-THEME.md`、`docs/LICENSES.md` 与离线渲染预览图
 - 空间通知 HUD：新增 `core/.../spatial/NotificationHud.kt`（`NotificationHud` 队列与 4.2 秒显示时序、`NotificationAlertTracker` 新通知检测、`NotificationHudLayout` 顶部 32° × 9° 面板与关闭区命中）与 `app/.../spatial/NotificationHudPainter.kt`（1280×360 SAO 玻璃卡片），修改 `PhoneNotifications.kt`、`AddonLink.kt`、`SpaceRenderer.kt` 与中英文 `strings.xml`；监听器重连 / 清除时只做基线同步，不弹旧通知；补充 `NotificationHudTest`、`NotificationHudShotsTest` 与预览图 `note-hud.png`
-- 空间键盘中文输入：新增 `core/.../spatial/PinyinLexicon.kt`、`app/.../spatial/AssetPinyinLexicon.kt`、`SpaceImeService.kt`、`SpaceImeController.kt`、`res/xml/space_ime.xml` 与离线词典 `assets/pinyin/{chars,phrases}.tsv`（`tools/pinyin/build_pinyin_lexicon.py` 生成）；修改 `SpaceKeyboard.kt`（中文模式、候选条、`Language`/`Commit` 动作）、`SpaceKeyboardPainter.kt`（中文键帽与候选条绘制）、`SpaceStore.kt`、`SpaceRenderer.kt`（IME 策略 `LOCAL/HIDE/FALLBACK`、IME 切换与恢复、候选条纹理、提交文本与粘贴兜底）、`PanelHost.kt` / `PanelHostService.kt` / `IPanelHost.aidl`（新增 `displayImePolicy` 与 `setInputMethod`，面板服务版本 21）、`FlipSpacesApp.kt`（启动恢复原输入法）、`XrLauncher.kt` / `SpaceLauncher.kt`（整词提交）、AndroidManifest 与中英文字符串；补充 `SpaceKeyboardChineseTest`、`SpatialKeyboardShotsTest` 中文预览与 `kb-zh-full.png`
+- 空间键盘中文输入：新增 `core/.../spatial/PinyinLexicon.kt`、`app/.../spatial/AssetPinyinLexicon.kt`、`SpaceImeService.kt`、`SpaceImeController.kt`、`res/xml/space_ime.xml` 与离线词典 `assets/pinyin/{chars.tsv,phrases.bin,prefix.bin}`（`tools/pinyin/build_pinyin_lexicon.py` 生成）；修改 `SpaceKeyboard.kt`（中文模式、候选条、`Language`/`Commit` 动作）、`SpaceKeyboardPainter.kt`（中文键帽与候选条绘制）、`SpaceStore.kt`、`SpaceRenderer.kt`（IME 策略 `LOCAL/HIDE/FALLBACK`、IME 切换与恢复、候选条纹理、提交文本与粘贴兜底）、`PanelHost.kt` / `PanelHostService.kt` / `IPanelHost.aidl`（新增 `displayImePolicy` 与 `setInputMethod`，面板服务版本 21）、`FlipSpacesApp.kt`（启动恢复原输入法）、`XrLauncher.kt` / `SpaceLauncher.kt`（整词提交）、AndroidManifest 与中英文字符串；补充 `SpaceKeyboardChineseTest`、`SpatialKeyboardShotsTest` 中文预览与 `kb-zh-full.png`
+- rime-ice 离线词库升级：将原 `phrases.tsv`（5.1 万拼音键 / 8.1 万候选）替换为 rime-ice `base + ext + others + 8105`（775,494 拼音键 / 870,453 候选）；新增 `core/.../spatial/PinyinPhraseIndex.kt` 与 `BinaryPinyinPhraseIndex.kt`（分块二分 + 预排前缀表），`SimplePinyinLexicon` 改为查 `PinyinPhraseIndex`（旧 `Map` 构造器保留给单测），`AssetPinyinLexicon` 直接读取 `phrases.bin` / `prefix.bin`；`SpatialKeyboardShotsTest` 增加新词库与前缀补全断言，新增 `BinaryPinyinPhraseIndexTest`
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 其余见 `git log`（本 fork 基于上游 `b499cebb`，v1.9.3）
 
@@ -341,7 +349,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 3D 左右分屏固件为 3840×1080 @ 60 Hz，2D 固件为 1920×1080 @ 120 Hz；60 Hz 模式下头部追踪的 pose-to-photons 延迟会高于 120 Hz。
 - 小米 / MIUI 默认把外接屏刷新率锁在 60 Hz，需按上文开启 120 Hz。
 - 仅在小米 25098PN5AC（Android 17）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
-- 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
+- 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，离线词库也已在 APK 内通过单测与加载验证；但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
 
 ## 致谢与许可
 

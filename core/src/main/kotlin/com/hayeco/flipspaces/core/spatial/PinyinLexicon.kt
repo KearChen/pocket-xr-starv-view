@@ -24,11 +24,13 @@ fun interface PinyinLexicon {
  */
 class SimplePinyinLexicon(
     chars: Map<String, String>,
-    phrases: Map<String, List<String>>,
+    private val phrases: PinyinPhraseIndex,
 ) : PinyinLexicon {
+    /** Small in-memory maps (tests, callers with a handful of phrases). */
+    constructor(chars: Map<String, String>, phrases: Map<String, List<String>>) :
+        this(chars, MapPinyinPhraseIndex(phrases))
+
     private val chars: Map<String, String> = chars
-    private val phrases: Map<String, List<String>> = phrases
-    private val keys: Array<String> = phrases.keys.sorted().toTypedArray()
 
     override fun candidates(pinyin: String, limit: Int): List<String> {
         val s = pinyin.lowercase(Locale.ROOT).filter { it in 'a'..'z' }.take(MAX_LETTERS)
@@ -36,7 +38,7 @@ class SimplePinyinLexicon(
         val out = LinkedHashSet<String>()
 
         // 1. The whole buffer is a known word (nihao -> 你好, shijian -> 时间, 实践, 事件).
-        phrases[s]?.let { words -> for (w in words) if (out.size < limit) out.add(w) }
+        phrases.exact(s)?.let { words -> for (w in words) if (out.size < limit) out.add(w) }
 
         // 2. The whole buffer is one syllable (ni -> 你, 呢, 泥...).
         if (s.length <= MAX_SYLLABLE) addChars(out, s, limit)
@@ -60,33 +62,12 @@ class SimplePinyinLexicon(
     }
 
     private fun addPrefixWords(out: MutableSet<String>, prefix: String, limit: Int) {
-        var i = lowerBound(prefix)
-        var scanned = 0
-        var added = 0
-        while (i < keys.size && scanned < 160 && added < 4) {
-            val key = keys[i++]
-            if (!key.startsWith(prefix)) break
-            scanned++
-            if (key.length == prefix.length) continue // already added as an exact word
-            val words = phrases[key] ?: continue
-            for (w in words) {
-                if (out.size >= limit) return
-                if (out.add(w)) {
-                    added++
-                    if (added >= 4) break
-                }
-            }
+        val remaining = minOf(MAX_PREFIX_WORDS, limit - out.size)
+        if (remaining <= 0) return
+        for (word in phrases.prefix(prefix, remaining)) {
+            if (out.size >= limit) return
+            out.add(word)
         }
-    }
-
-    private fun lowerBound(prefix: String): Int {
-        var lo = 0
-        var hi = keys.size
-        while (lo < hi) {
-            val mid = (lo + hi) ushr 1
-            if (keys[mid] < prefix) lo = mid + 1 else hi = mid
-        }
-        return lo
     }
 
     private class Path(val text: String, val score: Int)
@@ -108,7 +89,7 @@ class SimplePinyinLexicon(
             for (j in i + 1..minOf(n, i + MAX_KEY_LETTERS)) {
                 val key = s.substring(i, j)
                 // Whole-word options win over spelling it out syllable by syllable.
-                phrases[key]?.let { words ->
+                phrases.exact(key)?.let { words ->
                     val take = minOf(words.size, 3)
                     for (rank in 0 until take) {
                         val score = PHRASE_WEIGHT * key.length + (100 - rank * 7)
@@ -159,5 +140,6 @@ class SimplePinyinLexicon(
         const val MAX_KEY_LETTERS = 24
         private const val PHRASE_WEIGHT = 1000
         private const val CHAR_WEIGHT = 100
+        private const val MAX_PREFIX_WORDS = 4
     }
 }

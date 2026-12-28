@@ -69,7 +69,11 @@ class SpatialKeyboardShotsTest {
     @Test
     fun drawTheChineseKeyboardAndCandidates() {
         val l = KeyboardLayout.of(KeyArrangement.QWERTY)
-        val candidates = com.hayeco.flipspaces.core.spatial.CandidateStrip("shijian", listOf("时间", "实践", "事件", "时间"), 1)
+        val candidates = com.hayeco.flipspaces.core.spatial.CandidateStrip(
+            "shijian",
+            listOf("时间", "事件", "实践", "世间"),
+            1,
+        )
         val stripBmp = picture(KeyboardLayout.WIDTH_PX, KeyboardLayout.CANDIDATE_H) { SpaceKeyboardPainter.paintCandidates(it, candidates) }
         save("kb-zh-candidates", stripBmp)
         assertTrue("the candidate strip is drawn", stripBmp.getPixel(400, 100) ushr 24 > 100)
@@ -89,11 +93,19 @@ class SpatialKeyboardShotsTest {
     fun bundledPinyinDictionaryLoads() {
         val lex = PinyinLexicons.loadNow(app)
         assertEquals("你好", lex.candidates("nihao", 8).first())
-        assertTrue("微信", lex.candidates("weixin", 8).contains("微信"))
-        assertTrue("时间", lex.candidates("shijian", 8).contains("时间"))
+        val time = lex.candidates("shijian", 8)
+        assertEquals(listOf("时间", "事件", "实践"), time.take(3))
+        assertEquals("微信", lex.candidates("weixin", 8).first())
+        assertEquals("微信", lex.candidates("weix", 8).first())
         assertEquals("好的", lex.candidates("haode", 8).first())
         assertEquals("辛苦了", lex.candidates("xinkule", 8).first())
-        assertTrue(lex.candidates("zhongguo", 8).contains("中国"))
+        assertEquals("中国", lex.candidates("zhongguo", 8).first())
+        assertEquals("中国", lex.candidates("zhongg", 8).first())
+        assertEquals("空间键盘", lex.candidates("kongjianjianpan", 8).first())
+        assertTrue("西安", lex.candidates("xian", 8).contains("西安"))
+        assertEquals("你", lex.candidates("ni", 1).first())
+        // A long-tail rime-ice entry that the old 81k-candidate dictionary did not have.
+        assertTrue("阿巴拉契亚", lex.candidates("abalaqiya", 8).contains("阿巴拉契亚"))
     }
 
     @Test
