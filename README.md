@@ -9,7 +9,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 ## 适配内容
 
-- **SAO「LINK START」开机动画**：手机主屏冷启动时叠加 2.6 秒的刀剑神域 / Aincrad 风格标题卡——琥珀色指向环、旋转刻度、收拢十字准星、`LINK START` 标题和扫描线；轻触任意位置跳过。动画只在冷启动主界面播放一次，从空间自动拉起的触控板与 Activity 重建不会重播；设置入口在手机菜单 → 触控板 → 「SAO 开机动画」，默认开启。
+- **SAO「LINK START」开机动画**：手机主屏冷启动时叠加 2.6 秒的刀剑神域 / Aincrad 风格标题卡——琥珀色指向环、旋转刻度、收拢十字准星、`LINK START` 标题和扫描线；轻触任意位置跳过。同样的标题卡也会在眼镜 Space 启动时全屏播放一次 2.6 秒（1920×1080，眼镜端不显示「轻触跳过」；手机触控板仍可轻触跳过）。Space 从第一帧起就在卡片后方同时渲染，卡片结束后无缝切回空间启动器，不会黑屏。动画只在冷启动主界面 / Space 新启动时播放一次，从空间自动拉起的触控板与 Activity 重建不会重播；设置入口在手机菜单 → 触控板 → 「SAO 开机动画」，默认开启。
 - **3DoF 头部追踪**：通过 USB HID 接口 3（控制 / ACK）与接口 4（六轴 IMU，实测约 508 Hz）读取数据，
   窗口在空间中稳定悬停；支持「身体锚定 3DoF」「空间锁定 / 跟随」等模式。
 - **3DoF 稳定性修复**：修复旧 head-tracker 线程在 stop / restart 时因中断被吞而残留、与新手线程争抢 StarV View HID 接口，
@@ -266,6 +266,15 @@ StarV View 的 3DoF / 120 Hz / 固件显示设置功能。
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/media/starv-view/sao-boot-xr.png" width="720" alt="StarV View 眼镜 Space 里的 SAO LINK START 开机动画（真机截图）"></td>
+  </tr>
+  <tr>
+    <td align="center">StarV View 眼镜 Space 启动时的 SAO「LINK START」标题卡（1920×1080，眼镜端隐藏「轻触跳过」）</td>
+  </tr>
+</table>
+
 ## 外接屏 120 Hz（小米 / MIUI 被锁 60 Hz 的解法）
 
 StarV View 支持 1920×1080 @ 60 / 90 / 120 Hz，但在小米 MIUI / HyperOS 上 Pocket XR 请求 120 Hz 会被系统拒绝，
@@ -352,7 +361,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
-- SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览
+- SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
 - 其余见 `git log`（本 fork 基于上游 `43a536e3`，v1.9.8；上一基线 `20bfbeb1`，v1.9.6）
 
 ## 已知限制

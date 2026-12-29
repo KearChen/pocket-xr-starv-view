@@ -3,12 +3,15 @@ package com.hayeco.flipspaces.spatial
 import android.content.Context
 import com.hayeco.flipspaces.R
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
 import android.opengl.EGL14
 import android.opengl.EGLExt
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
+import com.hayeco.flipspaces.ui.SaoBootAnimationView
 import android.os.SystemClock
 import com.hayeco.flipspaces.Log
 import android.view.KeyEvent
@@ -1295,6 +1298,102 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private var gameClockLastNs = 0L
 
+    // ── SAO "LINK START" card in the XR Space ────────────────────────────────────────────────────────────────
+    // The phone's title card is a Canvas view; the glasses draw through GL. One artwork view renders the same
+    // frames into a reused bitmap, uploaded to a texture and drawn full screen (once per eye in side by side).
+    private val saoBootArt: SaoBootAnimationView? = runCatching { SaoBootAnimationView(context, showSkipHint = false) {} }.getOrNull()
+    @Volatile private var saoBootOn = false
+    @Volatile private var saoBootSkipped = false
+    private var saoBootDone = false
+    private var saoBootStartedMs = -1L
+    private var saoBootBitmap: Bitmap? = null
+    private var saoBootCanvas: Canvas? = null
+    private var saoBootTex = 0
+    private val saoBootVp = IntArray(4)
+    private val saoBootMvp = Mat4(FloatArray(16).also { it[0] = 2f; it[5] = 2f; it[10] = 1f; it[15] = 1f })
+
+    /** UI thread, before the first frame: show the SAO card when this Space starts. */
+    fun enableSaoBoot(on: Boolean) {
+        saoBootOn = on && saoBootArt != null
+        if (saoBootOn) Log.i(tag, "SAO boot: the LINK START card plays in the Space for ${SaoBootAnimationView.DURATION_MS} ms")
+    }
+
+    /** Any thread: whether the card is still covering the Space (for Back / touch to skip). */
+    fun saoBootActive(): Boolean = saoBootOn && !saoBootDone && !saoBootSkipped
+
+    /** Any thread: a Back or tap skips the card, like the phone overlay. */
+    fun skipSaoBoot() {
+        if (saoBootActive()) saoBootSkipped = true
+    }
+
+    /** Draws one frame of the card; true while the normal Space frame must wait. GL thread. */
+    private fun drawSaoBootFrame(): Boolean {
+        if (!saoBootOn || saoBootDone) return false
+        if (saoBootSkipped) {
+            finishSaoBoot()
+            return false
+        }
+        val now = SystemClock.uptimeMillis()
+        if (saoBootStartedMs < 0L) saoBootStartedMs = now
+        val elapsed = now - saoBootStartedMs
+        if (elapsed >= SaoBootAnimationView.DURATION_MS) {
+            finishSaoBoot()
+            return false
+        }
+        val art = saoBootArt ?: run { finishSaoBoot(); return false }
+        val bmp = saoBootBitmap ?: Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888).also {
+            saoBootBitmap = it
+            saoBootCanvas = Canvas(it)
+        }
+        art.previewAt(saoBootCanvas!!, elapsed)
+        if (saoBootTex == 0) {
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0)
+            saoBootTex = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, saoBootTex)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, saoBootTex)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
+
+        GLES30.glGetIntegerv(GLES30.GL_VIEWPORT, saoBootVp, 0)
+        val vw = saoBootVp[2].takeIf { it > 0 } ?: viewport.surfaceWidth.coerceAtLeast(1)
+        val vh = saoBootVp[3].takeIf { it > 0 } ?: viewport.surfaceHeight.coerceAtLeast(1)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glViewport(0, 0, vw, vh)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+
+        // Side by side: each eye sees the whole card in its own half; 2D: one full-surface draw.
+        val eyeRects = if (eyes.size > 1 && eyes.all { it.width > 0 && it.height > 0 }) {
+            eyes.map { intArrayOf(it.x, it.y, it.width, it.height) }
+        } else {
+            listOf(intArrayOf(0, 0, vw, vh))
+        }
+        for (r in eyeRects) {
+            GLES30.glViewport(r[0], r[1], r[2], r[3])
+            drawTexture(saoBootTex, saoBootMvp, 1f, GlKit.FLIP_Y)
+        }
+        GLES30.glViewport(0, 0, vw, vh)
+        return true
+    }
+
+    private fun finishSaoBoot() {
+        saoBootDone = true
+        if (saoBootTex != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(saoBootTex), 0)
+            saoBootTex = 0
+        }
+        saoBootBitmap?.recycle()
+        saoBootBitmap = null
+        saoBootCanvas = null
+        Log.i(tag, "SAO boot: card finished, the Space comes in")
+    }
+
     private fun drawGameClockFrame(lock: com.hayeco.flipspaces.core.spatial.VblankLock) {
         // The hidden Space's swaps don't wait for the refresh (it ran about 170 a second): one frame a refresh is enough.
         val period = if (lock.periodNs > 0L) lock.periodNs else if (displayPeriodNs > 0L) displayPeriodNs else 16_666_667L
@@ -1335,6 +1434,13 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        // The Space is drawn first even while the SAO card is up: its panels load and paint during the
+        // 2.6 s card, so the frame right after the card is already the ready Space (no black gap).
+        renderSpaceFrame(gl)
+        if (saoBootOn && !saoBootDone && !saoBootSkipped && saoBootArt != null) drawSaoBootFrame()
+    }
+
+    private fun renderSpaceFrame(gl: GL10?) {
         // 1.6.38: a Space is up, for the next one's re-plug check ([LauncherAtStart]).
         SpaceSession.spaceFrameMs = SystemClock.elapsedRealtime()
         gameClock?.let {

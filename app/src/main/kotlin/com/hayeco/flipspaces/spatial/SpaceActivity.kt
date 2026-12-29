@@ -197,6 +197,8 @@ class SpaceActivity : Activity() {
         window.decorView.setBackgroundColor(Color.BLACK)
         opaqueWindow(window)
         renderer = SpaceRenderer(this)
+        // SAO "LINK START" card in the glasses: fresh starts only (a re-created Space does not replay it).
+        renderer.enableSaoBoot(savedInstanceState == null && SpaceStore(this).saoBootAnimation)
         view = newGlView(this)
         // Unreleased: Presentation mode, asked for by the intent (or kept by a re-created Space).
         presentedOn = savedInstanceState?.getInt(KEY_PRESENTED_ON, PresentedSpace.NONE)?.takeIf { it >= 0 }
@@ -1976,6 +1978,10 @@ class SpaceActivity : Activity() {
      * home) are left alone.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (renderer.saoBootActive() && event.action == KeyEvent.ACTION_DOWN) {
+            renderer.skipSaoBoot()
+            return true
+        }
         val keyboard = event.device?.let { !it.isVirtual && it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC } == true
         if (keyboard && shortcutKey(event)) return true
         val state = SpaceSession.state.value
@@ -1993,6 +1999,15 @@ class SpaceActivity : Activity() {
             PhoneKeyRoute.CONSUME -> true
             PhoneKeyRoute.PASS -> super.dispatchKeyEvent(event)
         }
+    }
+
+    /** A tap on the glasses skips the SAO card instead of reaching a window that is not drawn yet. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (renderer.saoBootActive()) {
+            renderer.skipSaoBoot()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     /** The key held down for a shortcut: its release is the Space's too, whatever modifiers are still held then. */

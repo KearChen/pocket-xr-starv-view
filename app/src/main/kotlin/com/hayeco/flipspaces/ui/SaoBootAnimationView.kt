@@ -26,7 +26,11 @@ import kotlin.math.sin
  * scan line and the SAO UI title card. Runs for [DURATION_MS]; a tap skips it and calls [onFinished]
  * exactly once. Drawn on a software Canvas overlay, so it sits above the trackpad's native frame.
  */
-class SaoBootAnimationView(context: Context, private val onFinished: () -> Unit) : View(context) {
+class SaoBootAnimationView(
+    context: Context,
+    private val showSkipHint: Boolean = true,
+    private val onFinished: () -> Unit,
+) : View(context) {
     private val unit = resources.displayMetrics.density
     private val saoFont: Typeface = runCatching { resources.getFont(R.font.sao_ui_bold) }.getOrElse { Typeface.DEFAULT_BOLD }
     private val saoLightFont: Typeface = runCatching { resources.getFont(R.font.sao_ui) }.getOrElse { Typeface.DEFAULT }
@@ -151,14 +155,16 @@ class SaoBootAnimationView(context: Context, private val onFinished: () -> Unit)
         val sweep = clamp01((elapsed - 1320f) / 780f)
         if (sweep > 0f && sweep < 1f) drawSweep(canvas, w, h, cx, u, sweep, fade)
 
-        // Tap hint at the bottom.
-        val hint = fade * clamp01((elapsed - 1100f) / 450f)
-        text.typeface = saoLightFont
-        text.textSize = u * 0.024f
-        text.letterSpacing = 0.18f
-        text.color = withAlpha(AMBER, 0.55f * hint)
-        text.style = Paint.Style.FILL
-        canvas.drawText(context.getString(R.string.sao_boot_skip), cx, h - u * 0.075f, text)
+        // Tap hint at the bottom: the phone overlay takes taps; the glasses card leaves it out (no touch screen).
+        if (showSkipHint) {
+            val hint = fade * clamp01((elapsed - 1100f) / 450f)
+            text.typeface = saoLightFont
+            text.textSize = u * 0.024f
+            text.letterSpacing = 0.18f
+            text.color = withAlpha(AMBER, 0.55f * hint)
+            text.style = Paint.Style.FILL
+            canvas.drawText(context.getString(R.string.sao_boot_skip), cx, h - u * 0.075f, text)
+        }
     }
 
     private fun drawBackdrop(canvas: Canvas, w: Float, h: Float, cx: Float, cy: Float, u: Float) {
