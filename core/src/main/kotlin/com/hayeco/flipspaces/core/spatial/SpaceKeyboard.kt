@@ -230,8 +230,24 @@ data class AccentStrip(val source: Int, val key: KeyboardZone, val chars: List<C
     }
 }
 
+/** Where a press in the candidate strip landed. */
+sealed interface CandidateHit {
+    /** A candidate of the current page (0-based into [CandidateStrip.candidates]). */
+    data class Choose(val index: Int) : CandidateHit
+
+    data object PreviousPage : CandidateHit
+    data object NextPage : CandidateHit
+    data object PageBar : CandidateHit
+}
+
 /** The pinyin composition and its Chinese candidates, floating above the card's top edge. */
-data class CandidateStrip(val pinyin: String, val candidates: List<String>, val hover: Int?) {
+data class CandidateStrip(
+    val pinyin: String,
+    val candidates: List<String>,
+    val hover: Int?,
+    val page: Int = 0,
+    val pageCount: Int = 1,
+) {
     val left: Float = KeyboardLayout.PAD
     val right: Float = KeyboardLayout.WIDTH_PX - KeyboardLayout.PAD
     val bottom: Float = -KeyboardLayout.CANDIDATE_GAP
@@ -242,10 +258,40 @@ data class CandidateStrip(val pinyin: String, val candidates: List<String>, val 
 
     private fun forCount(n: Int): Float = if (n <= 0) (right - left) else (right - left) / n
 
-    /** The candidate at ([x], [y]) inside the strip; the whole strip (the pinyin line too) selects by [x]. */
+    fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
+
+    /** The candidate row: the cell at ([x], [y]), or null outside the candidate row. */
     fun at(x: Float, y: Float): Int? {
-        if (candidates.isEmpty() || x < left || x > right || y < top || y > bottom) return null
+        if (candidates.isEmpty() || x < left || x > right || y < rowTop || y > bottom) return null
         return ((x - left) / cellW).toInt().coerceIn(0, candidates.size - 1)
+    }
+
+    /** A press at ([x], [y]): a candidate, a pager arrow (< > in the pinyin line), or the empty pinyin line. */
+    fun hit(x: Float, y: Float): CandidateHit? {
+        if (!contains(x, y)) return null
+        if (y >= rowTop) {
+            if (candidates.isEmpty()) return null
+            return CandidateHit.Choose(((x - left) / cellW).toInt().coerceIn(0, candidates.size - 1))
+        }
+        if (pageCount <= 1) return null
+        val local = x - left
+        val width = right - left
+        val nextLeft = width - PAGER_W
+        val labelLeft = nextLeft - PAGER_LABEL_W
+        val prevLeft = labelLeft - PAGER_W
+        return when {
+            local >= nextLeft -> CandidateHit.NextPage
+            local >= labelLeft -> CandidateHit.PageBar
+            local >= prevLeft -> CandidateHit.PreviousPage
+            else -> null
+        }
+    }
+
+    companion object {
+        /** Pager arrows and page number at the right end of the pinyin line, in canvas pixels. */
+        const val PAGER_W = 44f
+        const val PAGER_LABEL_W = 76f
+        const val PAGER_TOTAL = PAGER_W * 2 + PAGER_LABEL_W
     }
 }
 
@@ -411,16 +457,27 @@ class SpaceKeyboard {
     var pinyin = ""
         private set
 
-    /** Chinese candidates for [pinyin], best first. */
+    /** Chinese candidates on the current page for [pinyin], best first. */
     var candidates: List<String> = emptyList()
         private set
+
+    /** All candidates found for [pinyin] (up to [PinyinLexicon.MAX_CANDIDATES]), across all pages. */
+    private var allCandidates: List<String> = emptyList()
+    private var candidatePage = 0
+
+    /** Number of candidate pages (at least 1 while composing). */
+    val candidatePages: Int get() = maxOf(1, (allCandidates.size + PinyinLexicon.PAGE_SIZE - 1) / PinyinLexicon.PAGE_SIZE)
 
     /** The candidate under the pointer, if any. */
     var candidateHover: Int? = null
         private set
 
     val candidateStrip: CandidateStrip?
-        get() = if (chinese && pinyin.isNotEmpty()) CandidateStrip(pinyin, candidates, candidateHover) else null
+        get() = if (chinese && pinyin.isNotEmpty()) {
+            CandidateStrip(pinyin, candidates, candidateHover, candidatePage, candidatePages)
+        } else {
+            null
+        }
 
     val layout: KeyboardLayout get() = KeyboardLayout.of(arrangement)
     val mods: Set<KeyMod> get() = held
@@ -504,17 +561,47 @@ class SpaceKeyboard {
 
     private fun clearComposing() {
         pinyin = ""
+        allCandidates = emptyList()
         candidates = emptyList()
+        candidatePage = 0
         candidateHover = null
     }
 
     private fun refreshCandidates() {
-        candidates = if (chinese && pinyin.isNotEmpty()) {
+        allCandidates = if (chinese && pinyin.isNotEmpty()) {
             pinyinLexicon?.candidates(pinyin, PinyinLexicon.MAX_CANDIDATES).orEmpty()
         } else {
             emptyList()
         }
+        candidatePage = 0
+        showCandidatePage()
+    }
+
+    private fun showCandidatePage() {
+        val pages = candidatePages
+        if (candidatePage >= pages) candidatePage = pages - 1
+        if (candidatePage < 0) candidatePage = 0
+        val from = candidatePage * PinyinLexicon.PAGE_SIZE
+        candidates = allCandidates.drop(from).take(PinyinLexicon.PAGE_SIZE)
         candidateHover = null
+    }
+
+    /** Turns the candidate strip by [delta] pages; true when a page changed. */
+    fun turnCandidatePage(delta: Int): Boolean {
+        if (allCandidates.isEmpty()) return false
+        val next = (candidatePage + delta).coerceIn(0, candidatePages - 1)
+        if (next == candidatePage) return false
+        candidatePage = next
+        showCandidatePage()
+        return true
+    }
+
+    /** The candidate at [index] on the current page, committed and remembered by the lexicon. */
+    private fun commitCandidate(index: Int): List<KeyboardAction>? {
+        val word = candidates.getOrNull(index) ?: return null
+        pinyinLexicon?.chosen(word)
+        clearComposing()
+        return listOf(KeyboardAction.Tick, KeyboardAction.Commit(word))
     }
 
     private fun appendPinyin(ch: Char): Boolean {
@@ -531,8 +618,8 @@ class SpaceKeyboard {
         return true
     }
 
-    /** What Space/Enter commits while composing: the top candidate, or the raw letters when there is none. */
-    private fun composingChoice(): String = candidates.firstOrNull() ?: pinyin
+    /** What Space/Enter commits while composing: the top candidate overall, or the raw letters when there is none. */
+    private fun composingChoice(): String = allCandidates.firstOrNull() ?: pinyin
 
     /** Full-width signs while typing Chinese; null keeps the key's own character (or a shortcut). */
     private fun chinesePunctuation(c: Char): Char? = when (c) {
@@ -554,7 +641,7 @@ class SpaceKeyboard {
         if (!isOpen) return false
         val (x, y) = point(ray) ?: return false
         val strip = candidateStrip
-        if (strip != null && strip.at(x, y) != null) return true
+        if (strip != null && strip.contains(x, y)) return true
         return layout.at(x, y) != null
     }
 
@@ -601,11 +688,12 @@ class SpaceKeyboard {
         if (!isOpen) return emptyList()
         // The candidate strip floats above the card's plane: choose straight from it, without a hold or repeat.
         candidateStrip?.let { strip ->
-            val picked = point(ray)?.let { (x, y) -> strip.at(x, y) }
-            if (picked != null) {
-                val word = candidates[picked]
-                clearComposing()
-                return listOf(KeyboardAction.Tick, KeyboardAction.Commit(word))
+            val hit = point(ray)?.let { (x, y) -> strip.hit(x, y) } ?: return@let
+            when (hit) {
+                is CandidateHit.Choose -> commitCandidate(hit.index)?.let { return it }
+                CandidateHit.PreviousPage -> return if (turnCandidatePage(-1)) listOf(KeyboardAction.Tick) else emptyList()
+                CandidateHit.NextPage -> return if (turnCandidatePage(1)) listOf(KeyboardAction.Tick) else emptyList()
+                CandidateHit.PageBar -> return emptyList()
             }
         }
         val zone = aim(source, ray) ?: return emptyList()
@@ -726,6 +814,14 @@ class SpaceKeyboard {
             is SpaceKey.Type -> {
                 when {
                     held.any { it != KeyMod.SHIFT } -> out += KeyboardAction.Press(key, held.toSet())
+                    chinese && pinyin.isNotEmpty() && key.lower in '1'..'9' -> {
+                        // The top row picks a candidate of the current page (1-9), like a phone keyboard.
+                        commitCandidate(key.lower - '1')?.let { picked ->
+                            // Drop this branch's Tick so the candidate press produces exactly one tick.
+                            out.clear()
+                            out += picked
+                        }
+                    }
                     chinese && key.letter -> {
                         // Letters spell pinyin instead of reaching the app; its candidate strip shows the choices.
                         appendPinyin(key.lower)
@@ -737,6 +833,7 @@ class SpaceKeyboard {
                         if (pinyin.isNotEmpty()) {
                             // A sign after pinyin first commits the best candidate (as Chinese keyboards do).
                             val choice = composingChoice()
+                            pinyinLexicon?.chosen(choice)
                             clearComposing()
                             out += KeyboardAction.Commit(choice)
                             out += if (punct != null) KeyboardAction.Commit(punct.toString()) else KeyboardAction.Type(typedChar)
@@ -760,6 +857,7 @@ class SpaceKeyboard {
                 when {
                     chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.SPACE -> {
                         val choice = composingChoice()
+                        pinyinLexicon?.chosen(choice)
                         clearComposing()
                         out += KeyboardAction.Commit(choice)
                     }
@@ -770,6 +868,7 @@ class SpaceKeyboard {
                     chinese && pinyin.isNotEmpty() && key == SpaceKey.Plain.ENTER -> {
                         // Enter commits the candidate rather than sending a chat message on a half-typed word.
                         val choice = composingChoice()
+                        pinyinLexicon?.chosen(choice)
                         clearComposing()
                         out += KeyboardAction.Commit(choice)
                     }

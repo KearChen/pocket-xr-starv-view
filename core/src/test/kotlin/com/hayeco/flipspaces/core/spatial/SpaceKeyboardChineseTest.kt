@@ -119,6 +119,87 @@ class SpaceKeyboardChineseTest {
     }
 
     @Test
+    fun abbreviationsAndFuzzyPinyinCanBeSwitched() {
+        val phrases = mapOf("nihao" to listOf("你好"), "zhongguo" to listOf("中国"))
+        val abbr = mapOf("nh" to listOf("你好"), "zg" to listOf("中国"))
+        val on = SimplePinyinLexicon(
+            chars = mapOf("shi" to "是"),
+            phrases = MapPinyinPhraseIndex(phrases, abbr),
+            hooks = PinyinLexiconHooks(abbreviations = { true }, fuzzy = { true }),
+        )
+        val off = SimplePinyinLexicon(
+            chars = mapOf("shi" to "是"),
+            phrases = MapPinyinPhraseIndex(phrases, abbr),
+            hooks = PinyinLexiconHooks(abbreviations = { false }, fuzzy = { false }),
+        )
+        assertTrue(on.candidates("nh", 8).contains("你好"))
+        assertTrue(on.candidates("zg", 8).contains("中国"))
+        assertTrue(off.candidates("nh", 8).isEmpty())
+        // Fuzzy-only spelling: "si" is not a syllable in the tiny character table; fuzzy finds "shi" -> 是.
+        assertTrue(on.candidates("si", 8).contains("是"))
+        assertTrue(off.candidates("si", 8).isEmpty())
+    }
+
+    @Test
+    fun userChoicesBoostWordsInTheCandidateOrder() {
+        val chosen = ArrayList<String>()
+        val counts = HashMap<String, Int>()
+        val boosted = SimplePinyinLexicon(
+            chars = mapOf("ni" to "你呢"),
+            phrases = MapPinyinPhraseIndex(emptyMap()),
+            hooks = PinyinLexiconHooks(
+                boost = { (counts[it] ?: 0) * 18 },
+                onChosen = {
+                    chosen += it
+                    counts[it] = (counts[it] ?: 0) + 1
+                },
+            ),
+        )
+        assertEquals(listOf("你", "呢"), boosted.candidates("ni", 8).take(2))
+        val plain = SimplePinyinLexicon(mapOf("ni" to "你呢"), MapPinyinPhraseIndex(emptyMap()))
+        assertEquals("你", plain.candidates("ni", 8).first())
+        boosted.chosen("呢")
+        boosted.chosen("，")
+        assertEquals(listOf("呢"), chosen)
+        assertEquals(listOf("呢", "你"), boosted.candidates("ni", 8).take(2))
+    }
+
+    @Test
+    fun candidateStripPagesWithArrowsAndNumberKeysPickCurrentPage() {
+        val many = (0 until 25).joinToString("") { ('一' + it).toString() }
+        val k = SpaceKeyboard().apply {
+            open(KeyboardPlace(10f, -15f, 1.3f), 0L)
+            typeable = { true }
+            setChinese(true)
+            pinyinLexicon = SimplePinyinLexicon(mapOf("ni" to many), MapPinyinPhraseIndex(emptyMap()))
+        }
+        for (c in "ni") k.tap(k.item(c))
+        assertEquals(9, k.candidates.size)
+        assertEquals(3, k.candidatePages)
+        val first = k.candidateStrip!!
+        assertEquals(0, first.page)
+        assertEquals(3, first.pageCount)
+        val arrowY = (first.top + first.rowTop) / 2f
+        // Next page: the › arrow sits in the rightmost pager cell of the pinyin line.
+        k.down(0, k.ray(first.right - CandidateStrip.PAGER_W / 2f, arrowY), 0L)
+        assertEquals(1, k.candidateStrip!!.page)
+        assertEquals(k.candidates[1], many[10].toString())
+        // Digit 2 picks the second candidate of page 2 (the 11th candidate overall).
+        val actions = k.tap(k.item('2')).filterIsInstance<KeyboardAction.Commit>().single()
+        assertEquals(many[10].toString(), actions.text)
+        assertEquals("", k.pinyin)
+        // A fresh composition starts on page 1; ‹ goes back a page and stops at the first page.
+        for (c in "ni") k.tap(k.item(c))
+        val second = k.candidateStrip!!
+        val back = second.right - CandidateStrip.PAGER_W - CandidateStrip.PAGER_LABEL_W - CandidateStrip.PAGER_W / 2f
+        k.down(0, k.ray(second.right - CandidateStrip.PAGER_W / 2f, arrowY), 0L)
+        k.down(0, k.ray(back, arrowY), 0L)
+        assertEquals(0, k.candidateStrip!!.page)
+        k.down(0, k.ray(back, arrowY), 0L)
+        assertEquals(0, k.candidateStrip!!.page)
+    }
+
+    @Test
     fun aShortcutWithCtrlDoesNotChangePinyin() {
         val k = keyboard()
         k.tap(k.item('n')); k.tap(k.item('i'))

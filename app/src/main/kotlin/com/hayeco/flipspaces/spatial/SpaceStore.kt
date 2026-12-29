@@ -876,6 +876,16 @@ class SpaceStore(context: Context) {
         get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD_CHINESE, java.util.Locale.getDefault().language.startsWith("zh"))
         set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD_CHINESE, value).apply()
 
+    /** Pinyin initials shorthand (`nh` -> 你好, `zg` -> 中国) in the spatial keyboard; on by default. */
+    var spatialKeyboardAbbreviations: Boolean
+        get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD_ABBREV, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD_ABBREV, value).apply()
+
+    /** Common fuzzy pinyin (zh/z, ch/c, sh/s, in/ing, en/eng, an/ang, n/l); on by default. */
+    var spatialKeyboardFuzzy: Boolean
+        get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD_FUZZY, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD_FUZZY, value).apply()
+
     /** 0.5.37 (Mike: snap a dragged window to the one it nears, with a setting to turn it off): on by default. */
     var snapWindows: Boolean
         get() = prefs.getBoolean(KEY_SNAP_WINDOWS, true)
@@ -1070,6 +1080,8 @@ class SpaceStore(context: Context) {
         private const val KEY_SPATIAL_KEYBOARD_NEARNESS = "spatial_keyboard_nearness"
         private const val KEY_SPATIAL_KEYBOARD_ARRANGEMENT = "spatial_keyboard_arrangement"
         private const val KEY_SPATIAL_KEYBOARD_CHINESE = "spatial_keyboard_chinese"
+        private const val KEY_SPATIAL_KEYBOARD_ABBREV = "spatial_keyboard_abbrev"
+        private const val KEY_SPATIAL_KEYBOARD_FUZZY = "spatial_keyboard_fuzzy"
         private const val KEY_SNAP_WINDOWS = "snap_windows_0537"
         private const val KEY_HEAD_SCROLL = "head_scroll_146"
         private const val KEY_NEW_INSTANCE = "new_instance_0537"

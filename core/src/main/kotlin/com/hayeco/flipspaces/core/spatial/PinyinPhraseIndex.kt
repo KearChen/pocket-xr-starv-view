@@ -1,5 +1,8 @@
 package com.hayeco.flipspaces.core.spatial
 
+/** A dictionary word with its stored frequency weight (8 * log2(weight), 0..255). */
+data class ScoredWord(val word: String, val score: Int)
+
 /**
  * Whole-word phrase lookup used by [SimplePinyinLexicon]. Keys are lower-case, tone-less pinyin with vowels only
  * (`a`-`z`, `v` for `ü`). The app uses [BinaryPinyinPhraseIndex] over the bundled assets; tests can use a small map.
@@ -13,13 +16,32 @@ interface PinyinPhraseIndex {
      * distinct words. Used while the user is still typing (`weix` -> 微信, `zhongg` -> 中国).
      */
     fun prefix(prefix: String, limit: Int): List<String>
+
+    /**
+     * Whole-word completions by pinyin initials (`nh` -> 你好, `zg` -> 中国, `wsm` -> 为什么), best first.
+     * Indexes that do not have a separate abbreviation table return an empty list.
+     */
+    fun abbreviation(key: String, limit: Int): List<String> = emptyList()
+
+    /**
+     * Whole words for [key] together with their stored frequency weights. The default implementation gives a
+     * descending synthetic weight for indexes that only keep ordered words.
+     */
+    fun exactScored(key: String, limit: Int): List<ScoredWord> =
+        exact(key)?.take(limit)?.mapIndexed { rank, word -> ScoredWord(word, 200 - rank * 8) }.orEmpty()
 }
 
 /** In-memory phrase index used by tests and other small callers. */
-internal class MapPinyinPhraseIndex(private val phrases: Map<String, List<String>>) : PinyinPhraseIndex {
+internal class MapPinyinPhraseIndex(
+    private val phrases: Map<String, List<String>>,
+    private val abbreviations: Map<String, List<String>> = emptyMap(),
+) : PinyinPhraseIndex {
     private val keys: Array<String> = phrases.keys.sorted().toTypedArray()
 
     override fun exact(key: String): List<String>? = phrases[key]
+
+    override fun abbreviation(key: String, limit: Int): List<String> =
+        abbreviations[key]?.take(limit) ?: emptyList()
 
     override fun prefix(prefix: String, limit: Int): List<String> {
         if (prefix.isEmpty() || limit <= 0) return emptyList()

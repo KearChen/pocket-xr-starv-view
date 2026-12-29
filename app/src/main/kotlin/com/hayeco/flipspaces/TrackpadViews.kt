@@ -993,6 +993,14 @@ interface PadHost {
     fun spatialKeyboardOn(): Boolean = false
     fun spatialKeyboardChosen(on: Boolean) {}
 
+    /** Spatial keyboard pinyin initials shorthand, from the Menu. */
+    fun spatialKeyboardAbbreviationsOn(): Boolean = true
+    fun spatialKeyboardAbbreviationsChosen(on: Boolean) {}
+
+    /** Spatial keyboard fuzzy pinyin, from the Menu. */
+    fun spatialKeyboardFuzzyOn(): Boolean = true
+    fun spatialKeyboardFuzzyChosen(on: Boolean) {}
+
     /** SAO cold-start title card on the phone, from the Menu. */
     fun saoBootAnimationOn(): Boolean = true
     fun saoBootAnimationChosen(on: Boolean) {}
@@ -2804,6 +2812,20 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                 val on = host.spatialKeyboardOn()
                 listOf(row(R.drawable.ic_cover_keyboard, com.hayeco.flipspaces.core.spatial.SpaceKeyboard.LABEL, tick = on, subtitle = com.hayeco.flipspaces.core.spatial.SpaceKeyboard.SUBTITLE) {
                     host.spatialKeyboardChosen(!on)
+                    buildDrawer()
+                })
+            }
+            MenuItem.SPATIAL_KEYBOARD_ABBREV -> {
+                val on = host.spatialKeyboardAbbreviationsOn()
+                listOf(row(R.drawable.ic_cover_keyboard, c.getString(R.string.pad_spatial_keyboard_abbrev), tick = on, subtitle = c.getString(R.string.pad_spatial_keyboard_abbrev_subtitle)) {
+                    host.spatialKeyboardAbbreviationsChosen(!on)
+                    buildDrawer()
+                })
+            }
+            MenuItem.SPATIAL_KEYBOARD_FUZZY -> {
+                val on = host.spatialKeyboardFuzzyOn()
+                listOf(row(R.drawable.ic_cover_keyboard, c.getString(R.string.pad_spatial_keyboard_fuzzy), tick = on, subtitle = c.getString(R.string.pad_spatial_keyboard_fuzzy_subtitle)) {
+                    host.spatialKeyboardFuzzyChosen(!on)
                     buildDrawer()
                 })
             }

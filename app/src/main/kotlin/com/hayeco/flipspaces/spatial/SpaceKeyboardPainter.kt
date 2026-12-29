@@ -191,13 +191,24 @@ internal object SpaceKeyboardPainter {
         fitted(c, "拼音", 42f, lineCy, 21f, white(0.55f), 70f)
         text.textAlign = Paint.Align.LEFT
         text.typeface = SaoLook.face
-        val pinyin = TextFit.fit(strip.pinyin, 30f, w - 160f) { t, sz ->
+        val pagerW = if (strip.pageCount > 1) CandidateStrip.PAGER_TOTAL + 16f else 0f
+        val pinyin = TextFit.fit(strip.pinyin, 30f, w - 160f - pagerW) { t, sz ->
             text.textSize = sz
             text.measureText(t)
         }
         text.textSize = pinyin.size
         text.color = SaoLook.AMBER
         c.drawText(pinyin.text, 112f, lineCy + pinyin.size * 0.355f, text)
+        if (strip.pageCount > 1) {
+            val prevCx = w - CandidateStrip.PAGER_W - CandidateStrip.PAGER_LABEL_W - CandidateStrip.PAGER_W / 2f
+            val labelCx = w - CandidateStrip.PAGER_W - CandidateStrip.PAGER_LABEL_W / 2f
+            val nextCx = w - CandidateStrip.PAGER_W / 2f
+            val prevTint = if (strip.page > 0) SaoLook.AMBER else white(0.25f)
+            val nextTint = if (strip.page < strip.pageCount - 1) SaoLook.AMBER else white(0.25f)
+            centred(c, "‹", prevCx, lineCy, 34f, prevTint, CandidateStrip.PAGER_W, SaoLook.faceBold)
+            centred(c, "${strip.page + 1}/${strip.pageCount}", labelCx, lineCy, 22f, white(0.75f), CandidateStrip.PAGER_LABEL_W)
+            centred(c, "›", nextCx, lineCy, 34f, nextTint, CandidateStrip.PAGER_W, SaoLook.faceBold)
+        }
         stroke.color = white(0.16f)
         stroke.strokeWidth = 1.5f
         c.drawLine(22f, KeyboardLayout.CANDIDATE_LINE_H - 1f, w - 22f, KeyboardLayout.CANDIDATE_LINE_H - 1f, stroke)

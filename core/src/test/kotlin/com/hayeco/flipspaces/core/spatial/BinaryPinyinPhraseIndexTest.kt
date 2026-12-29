@@ -89,6 +89,36 @@ class BinaryPinyinPhraseIndexTest {
         assertTrue(lex.candidates("woaibeijing", 8).contains("我爱北京"))
     }
 
+    @Test
+    fun storedScoresAndAbbreviationTableDriveTheDecoder() {
+        val entries = listOf(
+            "nage" to listOf("那个"),
+            "dongxi" to listOf("东西"),
+            "shijian" to listOf("时间", "事件", "实践"),
+        )
+        val abbr = buildPrefix(listOf("nh" to listOf("你好"), "zg" to listOf("中国")))
+        val heavy = BinaryPinyinPhraseIndex(
+            buildPhrases(entries, scores = mapOf("nage" to 200, "dongxi" to 200, "shijian" to 150), blockSize = 2),
+            abbrData = abbr,
+        )
+        assertEquals(listOf(ScoredWord("时间", 150), ScoredWord("事件", 144), ScoredWord("实践", 138)), heavy.exactScored("shijian", 3))
+        assertEquals(listOf("你好"), heavy.abbreviation("nh", 8))
+        assertEquals(listOf("中国"), heavy.abbreviation("zg", 8))
+        assertTrue(heavy.abbreviation("zz", 8).isEmpty())
+
+        val chars = mapOf("na" to "拿", "ge" to "个", "dong" to "东", "xi" to "西")
+        val heavyLex = SimplePinyinLexicon(chars, heavy)
+        // Both two-syllable words have high stored weights: the whole-word path wins over character-by-character.
+        assertEquals("那个东西", heavyLex.candidates("nagedongxi", 8).first())
+
+        val light = BinaryPinyinPhraseIndex(
+            buildPhrases(entries, scores = mapOf("nage" to 10, "dongxi" to 10), blockSize = 2),
+        )
+        val lightLex = SimplePinyinLexicon(chars, light)
+        // With low stored weights the same input falls back to the higher-scoring character path.
+        assertEquals("拿个东西", lightLex.candidates("nagedongxi", 8).first())
+    }
+
     private fun buildPhrases(
         entries: List<Pair<String, List<String>>>,
         scores: Map<String, Int> = emptyMap(),

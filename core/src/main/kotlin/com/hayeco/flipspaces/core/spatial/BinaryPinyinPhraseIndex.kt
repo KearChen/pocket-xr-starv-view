@@ -23,12 +23,14 @@ package com.hayeco.flipspaces.core.spatial
 class BinaryPinyinPhraseIndex(
     private val data: ByteArray,
     prefixData: ByteArray? = null,
+    abbrData: ByteArray? = null,
 ) : PinyinPhraseIndex {
     private val blockSize: Int
     private val blockCount: Int
     val keyCount: Int
     private val offsetsStart = HEADER_SIZE
     private val prefixTable: PrefixTable? = prefixData?.let { PrefixTable(it) }
+    private val abbrTable: PrefixTable? = abbrData?.let { PrefixTable(it) }
 
     init {
         require(data.size >= HEADER_SIZE) { "phrases.bin is truncated" }
@@ -70,11 +72,34 @@ class BinaryPinyinPhraseIndex(
         return null
     }
 
+    override fun exactScored(key: String, limit: Int): List<ScoredWord> {
+        if (key.isEmpty() || blockCount == 0 || limit <= 0) return emptyList()
+        val block = findBlock(key)
+        if (block < 0) return emptyList()
+        var p = offsetAt(block)
+        val end = offsetAt(block + 1)
+        while (p < end) {
+            val cmp = compareKey(p, key)
+            if (cmp == 0) {
+                val stored = scoreAt(p)
+                return readPhraseWords(p, limit).mapIndexed { rank, word -> ScoredWord(word, stored - rank * 6) }
+            }
+            if (cmp > 0) return emptyList()
+            p = nextPhraseEntry(p)
+        }
+        return emptyList()
+    }
+
     override fun prefix(prefix: String, limit: Int): List<String> {
         if (prefix.isEmpty() || limit <= 0 || blockCount == 0) return emptyList()
         val table = prefixTable
         if (table != null && prefix.length <= table.maxPrefixLength) return table.lookup(prefix, limit)
         return scanPrefix(prefix, limit)
+    }
+
+    override fun abbreviation(key: String, limit: Int): List<String> {
+        if (key.isEmpty() || limit <= 0) return emptyList()
+        return abbrTable?.lookup(key, limit) ?: emptyList()
     }
 
     /** Scan sorted entries starting at the lower bound; used for prefixes longer than the pre-ranked table. */

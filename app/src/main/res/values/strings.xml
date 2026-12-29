@@ -1794,4 +1794,8 @@
     <string name="sao_boot_skip">TAP TO SKIP</string>
     <string name="pad_sao_boot_animation">SAO boot animation</string>
     <string name="pad_sao_boot_animation_subtitle">Play the LINK START opening when Pocket XR starts on the phone.</string>
+    <string name="pad_spatial_keyboard_abbrev">Pinyin initials</string>
+    <string name="pad_spatial_keyboard_abbrev_subtitle">Type pinyin initials: nh gives 你好, zg gives 中国.</string>
+    <string name="pad_spatial_keyboard_fuzzy">Fuzzy pinyin</string>
+    <string name="pad_spatial_keyboard_fuzzy_subtitle">Match zh/z, ch/c, sh/s, in/ing, en/eng, an/ang and n/l.</string>
 </resources>

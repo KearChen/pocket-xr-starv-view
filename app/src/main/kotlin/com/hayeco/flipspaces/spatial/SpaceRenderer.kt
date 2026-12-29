@@ -6791,7 +6791,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             keyboardSettleAtMs = 0L
             keyboardActions(keyboard.settle())
         }
-        if (!keyboardShown) return
+        if (!keyboardShown) {
+            SpaceIme.clearComposing()
+            return
+        }
         keyboard.typeable = if (keyboardWindow()?.let { com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(it.activityName) >= 0 } == true) NO_ACCENTS else keyboardKeys::canType
         val rays = ArrayList<Pair<Int, com.hayeco.flipspaces.core.spatial.Ray>>(2)
         for (side in pointer.activeHands) pointer.ray(head, side)?.let { rays += launcherSource(side) to it }
@@ -6800,6 +6803,17 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // With no window to go to, it stays where it opened.
         val dock = if (keyboard.forLauncher || keyboardWindow() != null) keyboardDock(keyboard.forLauncher) else null
         keyboardActions(keyboard.frame(nowMs, dock))
+        syncImeComposing()
+    }
+
+    /** Mirrors the spatial keyboard's pinyin buffer as the focused field's composing text. */
+    private fun syncImeComposing() {
+        if (!keyboard.isOpen || keyboard.forLauncher || !keyboard.chinese || keyboard.pinyin.isEmpty()) {
+            SpaceIme.clearComposing()
+            return
+        }
+        val pkg = keyboardWindow()?.packageName ?: return
+        SpaceIme.setComposing(keyboard.pinyin, pkg)
     }
 
     /** Each open display's IME policy last sent to the panel service ([com.hayeco.flipspaces.core.spatial.PanelDisplays]). */
@@ -6989,7 +7003,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 keyboardCandidates?.release()
                 keyboardCandidates = it
             }
-            ctex.draw("${strip.pinyin}/${strip.candidates.joinToString(",")}") { c -> SpaceKeyboardPainter.paintCandidates(c, strip) }
+            ctex.draw("${strip.pinyin}/${strip.page}/${strip.pageCount}/${strip.candidates.joinToString(",")}") { c -> SpaceKeyboardPainter.paintCandidates(c, strip) }
             val cr = android.graphics.RectF(strip.left, strip.top, strip.right, strip.bottom)
             val cat = lift(PanelCurve.rect(shown, cr.left / wPx, cr.top / hPx, cr.right / wPx, cr.bottom / hPx), CONTROL_LIFT)
             drawLabel(ctex.id, viewProj * cat.model, alpha)

@@ -17,6 +17,7 @@ object PinyinLexicons {
     private const val CHARS_ASSET = "pinyin/chars.tsv"
     private const val PHRASES_ASSET = "pinyin/phrases.bin"
     private const val PREFIX_ASSET = "pinyin/prefix.bin"
+    private const val ABBR_ASSET = "pinyin/abbr.bin"
 
     @Volatile private var loaded: PinyinLexicon? = null
     @Volatile private var loading = false
@@ -70,9 +71,23 @@ object PinyinLexicons {
         }
         val phraseBytes = context.assets.open(PHRASES_ASSET).use { it.readBytes() }
         val prefixBytes = context.assets.open(PREFIX_ASSET).use { it.readBytes() }
-        val phrases = BinaryPinyinPhraseIndex(phraseBytes, prefixBytes)
+        val abbrBytes = runCatching { context.assets.open(ABBR_ASSET).use { it.readBytes() } }.getOrNull()
+        val phrases = BinaryPinyinPhraseIndex(phraseBytes, prefixBytes, abbrBytes)
+        val store = SpaceStore(context)
+        val user = PinyinUserStore.get(context)
         val ms = SystemClock.uptimeMillis() - start
-        android.util.Log.i(TAG, "pinyin lexicon loaded: ${chars.size} syllables, ${phrases.keyCount} pinyin keys, $ms ms")
-        return SimplePinyinLexicon(chars, phrases)
+        android.util.Log.i(
+            TAG,
+            "pinyin lexicon loaded: ${chars.size} syllables, ${phrases.keyCount} pinyin keys, " +
+                "abbr=${abbrBytes?.size ?: 0}B, $ms ms",
+        )
+        return SimplePinyinLexicon(
+            chars = chars,
+            phrases = phrases,
+            boost = user::boost,
+            onChosen = user::chosen,
+            abbreviations = { store.spatialKeyboardAbbreviations },
+            fuzzy = { store.spatialKeyboardFuzzy },
+        )
     }
 }

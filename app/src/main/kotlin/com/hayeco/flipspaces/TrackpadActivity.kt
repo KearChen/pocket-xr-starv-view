@@ -2191,6 +2191,24 @@ open class TrackpadActivity : Activity(), PadHost {
         if (SpaceSession.active) SpaceSession.send(SpaceCommand.ShowKeyboard(on))
     }
 
+    override fun spatialKeyboardAbbreviationsOn(): Boolean =
+        com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboardAbbreviations
+
+    override fun spatialKeyboardAbbreviationsChosen(on: Boolean) {
+        com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboardAbbreviations = on
+        Log.i(TAG, "pinyin initials: ${if (on) "on" else "off"} (the Menu)")
+        buzz(PadHaptic.MODE)
+    }
+
+    override fun spatialKeyboardFuzzyOn(): Boolean =
+        com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboardFuzzy
+
+    override fun spatialKeyboardFuzzyChosen(on: Boolean) {
+        com.hayeco.flipspaces.spatial.SpaceStore(this).spatialKeyboardFuzzy = on
+        Log.i(TAG, "fuzzy pinyin: ${if (on) "on" else "off"} (the Menu)")
+        buzz(PadHaptic.MODE)
+    }
+
     override fun saoBootAnimationOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).saoBootAnimation
 
     override fun saoBootAnimationChosen(on: Boolean) {

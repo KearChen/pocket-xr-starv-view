@@ -118,6 +118,8 @@ TONE_MAP = str.maketrans({"ü": "v", "ǖ": "v", "ǘ": "v", "ǚ": "v", "ǜ": "v",
 CURATED_WEIGHT = 50_000_000
 MAX_KEY_LETTERS = 24
 MAX_CANDIDATES_PER_KEY = 16
+MAX_ABBRS_PER_KEY = 8
+MAX_ABBR_LETTERS = 12
 BLOCK_SIZE = 32
 MAGIC = b"PXPH"
 FORMAT_VERSION = 1
@@ -194,7 +196,8 @@ def load_chars(path: str):
     return table
 
 
-def add_entries(path: str, default_weight: int, buckets: dict, word_keys: dict, stats: dict):
+def add_entries(path: str, default_weight: int, buckets: dict, word_keys: dict, stats: dict,
+                abbr_buckets: dict = None, word_abbr: dict = None):
     """Add word entries that carry an explicit pinyin column (word<TAB>pinyin[<TAB>weight])."""
     for line in dict_lines(path):
         parts = line.split("\t")
@@ -218,6 +221,19 @@ def add_entries(path: str, default_weight: int, buckets: dict, word_keys: dict, 
         prev = word_keys.get(word)
         if prev is None or weight > prev[0]:
             word_keys[word] = (weight, key)
+        if abbr_buckets is not None:
+            tokens = [norm_pinyin(raw) for raw in parts[1].strip().lower().replace("'", " ").split()]
+            # The pinyin column normally has one syllable per Chinese character; only build reliable
+            # initials for those entries (e.g. 微信 -> wx, 中国 -> zg).
+            if (len(tokens) >= 2 and len(tokens) == len(word)
+                    and all(t and len(t) <= 6 for t in tokens)):
+                abbr = "".join(t[0] for t in tokens)
+                if 2 <= len(abbr) <= MAX_ABBR_LETTERS:
+                    abbr_buckets.setdefault(abbr, []).append((word, weight))
+                    if word_abbr is not None:
+                        old = word_abbr.get(word)
+                        if old is None or weight > old[0]:
+                            word_abbr[word] = (weight, abbr)
         stats["entries"] += 1
 
 
@@ -227,7 +243,7 @@ def score_byte(weight: int) -> int:
     return min(255, max(0, int(round(math.log2(weight) * 8))))
 
 
-def merge_buckets(buckets: dict):
+def merge_buckets(buckets: dict, cap: int = MAX_CANDIDATES_PER_KEY):
     """Deduplicate candidates per key, sort by weight desc, and cap each key."""
     merged = {}
     total = 0
@@ -239,7 +255,7 @@ def merge_buckets(buckets: dict):
         if not best:
             continue
         ordered = sorted(best.items(), key=lambda item: (-item[1], len(item[0]), item[0]))
-        words = ordered[:MAX_CANDIDATES_PER_KEY]
+        words = ordered[:cap]
         merged[key] = words
         total += len(words)
     return merged, total
@@ -353,10 +369,12 @@ def main():
     chars_table = load_chars(find_dict(data_dir, "8105"))
     buckets = {}
     word_keys = {}
+    abbr_buckets = {}
+    word_abbr = {}
     stats = {"entries": 0, "skipped": 0}
-    add_entries(find_dict(data_dir, "base"), 100, buckets, word_keys, stats)
-    add_entries(find_dict(data_dir, "ext"), 100, buckets, word_keys, stats)
-    add_entries(find_dict(data_dir, "others"), 50, buckets, word_keys, stats)
+    add_entries(find_dict(data_dir, "base"), 100, buckets, word_keys, stats, abbr_buckets, word_abbr)
+    add_entries(find_dict(data_dir, "ext"), 100, buckets, word_keys, stats, abbr_buckets, word_abbr)
+    add_entries(find_dict(data_dir, "others"), 50, buckets, word_keys, stats, abbr_buckets, word_abbr)
 
     # Curated everyday words: give them a strong boost so they stay first in their key.
     seen_curated = set()
@@ -368,13 +386,19 @@ def main():
         py = MANUAL_PINYIN.get(word)
         if py is not None:
             key = pinyin_key(py)
+            tokens = [norm_pinyin(raw) for raw in py.strip().lower().replace("'", " ").split()]
+            abbr = "".join(t[0] for t in tokens) if tokens and all(t and len(t) <= 6 for t in tokens) else None
         else:
             entry = word_keys.get(word)
             key = entry[1] if entry else None
+            entry_abbr = word_abbr.get(word)
+            abbr = entry_abbr[1] if entry_abbr else None
         if key is None:
             sys.stderr.write("warning: no pinyin for curated word %s\n" % word)
             continue
         buckets.setdefault(key, []).append((word, CURATED_WEIGHT))
+        if abbr and 2 <= len(abbr) <= MAX_ABBR_LETTERS:
+            abbr_buckets.setdefault(abbr, []).append((word, CURATED_WEIGHT))
         curated_added += 1
 
     merged, total_candidates = merge_buckets(buckets)
@@ -385,6 +409,11 @@ def main():
     prefix_blob = build_prefix_binary(prefix_map)
     with open(os.path.join(out_dir, "prefix.bin"), "wb") as f:
         f.write(prefix_blob)
+    abbr_merged, total_abbr = merge_buckets(abbr_buckets, cap=MAX_ABBRS_PER_KEY)
+    abbr_map = {key: [word for word, _ in words] for key, words in abbr_merged.items()}
+    abbr_blob = build_prefix_binary(abbr_map)
+    with open(os.path.join(out_dir, "abbr.bin"), "wb") as f:
+        f.write(abbr_blob)
 
     with open(os.path.join(out_dir, "chars.tsv"), "w", encoding="utf-8", newline="\n") as f:
         for syllable in sorted(chars_table):
@@ -395,8 +424,9 @@ def main():
     print("curated words: %d" % curated_added)
     print("phrases: %d keys, %d candidates" % (len(merged), total_candidates))
     print("prefix table: %d prefixes" % len(prefix_map))
+    print("abbr table: %d initials, %d candidates" % (len(abbr_map), total_abbr))
     print("chars: %d syllables" % len(chars_table))
-    for name in ("phrases.bin", "prefix.bin", "chars.tsv"):
+    for name in ("phrases.bin", "prefix.bin", "abbr.bin", "chars.tsv"):
         print(name, os.path.getsize(os.path.join(out_dir, name)), "bytes")
 
 

@@ -1406,4 +1406,8 @@
     <string name="sao_boot_skip">轻触跳过</string>
     <string name="pad_sao_boot_animation">SAO 开机动画</string>
     <string name="pad_sao_boot_animation_subtitle">打开 App 时播放「LINK START」开场动画。</string>
+    <string name="pad_spatial_keyboard_abbrev">拼音简拼</string>
+    <string name="pad_spatial_keyboard_abbrev_subtitle">只打声母：nh 出「你好」，zg 出「中国」。</string>
+    <string name="pad_spatial_keyboard_fuzzy">模糊音</string>
+    <string name="pad_spatial_keyboard_fuzzy_subtitle">自动容错 zh/z、ch/c、sh/s、in/ing、en/eng、an/ang、n/l。</string>
 </resources>
