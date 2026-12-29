@@ -2,6 +2,21 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **XREAL Aura and One windows should no longer stick to your head after plugging in.** Pocket XR started talking to the
+  glasses while they were still starting up, and they then sent no head movement until they were plugged in again. It now
+  waits 5 seconds first, so the windows follow your head for that long. On an Aura with a Galaxy Z Flip 7 all 5 plug-ins
+  with a picture worked in test builds. Not tried on a One yet.
+- **3D on the XREAL Aura is asked for a little later after plugging in,** because the glasses could drop it or lose their
+  picture when it came too soon. Expect it about 8 seconds after the picture. Tried in the same test builds.
+- **The phone says what to do when XREAL glasses get no picture.** Unplug them, wait 5 seconds, then plug them in again.
+  Why it happens isn't known. The message has not been seen in use yet.
+- **Windows close properly when Pocket XR is force stopped.** The helper kept them open on displays nobody could see. Not
+  tried on a phone yet.
+- **A protected video on a phone that only mirrors says to turn on Samsung DeX** where the phone has it. It used to say the
+  phone can't show protected video. Not tried on a phone yet.
+
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
 - **Head tracking should work on an XREAL One that starts with its USB network off.** The windows turned with your head,

@@ -79,6 +79,16 @@ object GlassesDisplayControl {
     @Volatile private var stereoFallbacks = 0
     private const val FELL_BACK_MS = 3_000L
     private const val FALLBACK_ASKS = 2
+
+    /**
+     * Mike's Aura on the Flip 7, 28 and 29 December 2026: 3D sent 2.7 to 3.1 s after the glasses' display came up was
+     * dropped by the glasses each time (3 of 3); sent after 3.8 to 11.8 s it was kept 5 times of 6. The sixth, 5.5 s after
+     * such a drop, took the picture away for good. So 3D waits until the display has been up this long, and again after a drop.
+     */
+    private const val STEREO_SETTLE_MS = 8_000L
+    /** When the glasses display the Space is on last came up. */
+    @Volatile private var displayUpMs = Long.MIN_VALUE / 2
+    @Volatile private var stereoNotBeforeMs = 0L
     @Volatile private var stereoTries = 0
 
     /** 0.5.65: the state was read again for the current request. */
@@ -118,7 +128,7 @@ object GlassesDisplayControl {
         val fellBack = sbs && now - stereoFellBackMs < FELL_BACK_MS && stereoFallbacks < FALLBACK_ASKS
         if (fellBack) {
             stereoFallbacks++
-            Log.i(TAG, "the glasses dropped 3D by themselves: asking again ($stereoFallbacks of $FALLBACK_ASKS)")
+            Log.i(TAG, "the glasses dropped 3D by themselves: asking again once they have settled ($stereoFallbacks of $FALLBACK_ASKS)")
         } else if (sbs && stereoAsked && now - spaceSeenMs < NEW_PLUG_MS) {
             Log.i(TAG, "3D was asked for on this plug-in: the glasses' mode is left as the user set it")
             return
@@ -128,6 +138,8 @@ object GlassesDisplayControl {
             commands.followReset()
         }
         if (sbs) stereoAsked = true
+        stereoNotBeforeMs = if (sbs && (fellBack || auraOn())) displayUpMs + STEREO_SETTLE_MS else 0L
+        if (stereoNotBeforeMs > now) Log.i(TAG, "3D waits %.1f s for the glasses' display to settle".format(java.util.Locale.ROOT, (stereoNotBeforeMs - now) / 1000f))
         stereoWant = sbs
         stereoAskedMs = SystemClock.elapsedRealtime()
         stereoLinkSeen = link != null
@@ -181,6 +193,7 @@ object GlassesDisplayControl {
 
     /** 1.6.64: the glasses display the Space is on came up, 3D side by side ([sbs]) or 2D. UI thread, before the view's plan. */
     fun displayShown(sbs: Boolean) {
+        displayUpMs = SystemClock.elapsedRealtime()
         val verdict = synchronized(lock) { notShown.displayUp(SystemClock.elapsedRealtime(), sbs) }
         stereoVerdict(verdict, sendFlat = false)
     }
@@ -214,6 +227,12 @@ object GlassesDisplayControl {
                 app?.let { SpaceStore(it).view = com.hayeco.flipspaces.core.spatial.GlassesView.FLAT_2D }
                 GlassesNotice.post(com.hayeco.flipspaces.core.spatial.StereoNotShown.notShownText(samsung), noticeMs)
                 if (sendFlat) {
+                    // The glasses are black, so the phone says it.
+                    app?.let { c ->
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            android.widget.Toast.makeText(c, com.hayeco.flipspaces.R.string.glasses_no_picture_toast, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
                     // The glasses sit in 3D with nothing on them: 2D back over the link that is still open.
                     stereoWant = false
                     stereoAskedMs = SystemClock.elapsedRealtime()
@@ -908,6 +927,7 @@ object GlassesDisplayControl {
                                     stereoRefused = sbs
                                     Log.i(TAG, "the glasses stayed in state $now3d after $STEREO_TRIES asks; not asking again until the view changes")
                                 }
+                                sbs && now < stereoNotBeforeMs -> Unit
                                 else -> if (commands.setStereo(sbs, now)) {
                                     stereoTries++
                                     stereoSentMs = now
