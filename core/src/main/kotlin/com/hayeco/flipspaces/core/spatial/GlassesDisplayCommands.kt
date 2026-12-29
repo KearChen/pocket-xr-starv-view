@@ -134,6 +134,11 @@ class GlassesDisplayCommands(private val io: Io) {
         rpc({ ControlWire.spaceMode(it, GlassesControl.SPACE_FOLLOW) }, "space mode follow (10284 = 1), hover left over from before")
     }
 
+    /** Cinema mode ([CinemaHold]): the glasses' own anchor, for an app full screen on their display. */
+    fun cinemaAnchor() {
+        rpc({ ControlWire.spaceMode(it, GlassesControl.SPACE_HOVER) }, "space mode hover (10284 = 0), the glasses' own anchor for a full screen app")
+    }
+
     /** The glasses' menu settings as answered on this link, null before. Ultrawide and Spatial Anchor are 0 off, 1 on. */
     @Volatile var ultrawide: Int? = null
         private set

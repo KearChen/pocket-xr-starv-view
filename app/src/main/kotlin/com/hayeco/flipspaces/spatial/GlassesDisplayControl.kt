@@ -516,6 +516,30 @@ object GlassesDisplayControl {
         synchronized(lock) { commands.recenter() }
     }
 
+    /** Cinema mode: the Aura's own anchor for an app full screen over the Space ([com.hayeco.flipspaces.core.spatial.CinemaHold]). */
+    private val cinema = com.hayeco.flipspaces.core.spatial.CinemaHold()
+
+    /** Called with [lock] held, from [holdBeat]. The Aura only: what the One series' anchor reads as has not been seen. */
+    private fun cinemaBeat(now: Long, mode: Int?, steadyBusy: Boolean) {
+        val film = SpaceSession.protectedOver != null && !holdUserOnly && auraLink
+        val was = cinema.settled
+        val ready = !steadyBusy && stereoWant == null && !commands.spaceSettling && !commands.followSettling(now) &&
+            commands.ultrawide == 0 && commands.stereo == 0 && now - linkOpenedMs > SPACE_WAIT_MS
+        when (cinema.step(com.hayeco.flipspaces.core.spatial.CinemaHold.Now(film, ready, mode, userHover, now))) {
+            com.hayeco.flipspaces.core.spatial.CinemaHold.Send.HOVER -> commands.cinemaAnchor()
+            com.hayeco.flipspaces.core.spatial.CinemaHold.Send.RESET_FOLLOW -> {
+                // Hover from here on is Pocket XR's own, not the user's button: follow goes out, then the view's 3D.
+                userHover = false
+                lastSpaceMode = mode
+                commands.followReset()
+                if (mode != com.hayeco.flipspaces.core.spatial.GlassesControl.SPACE_HOVER) commands.resetSpace(now)
+                Log.i(TAG, "cinema mode: the full screen app is gone; the glasses go back to follow (space mode ${mode ?: "unread"})")
+            }
+            com.hayeco.flipspaces.core.spatial.CinemaHold.Send.NOTHING -> Unit
+        }
+        if (cinema.settled && !was) Log.i(TAG, "cinema mode: " + if (mode == com.hayeco.flipspaces.core.spatial.GlassesControl.SPACE_HOVER) "the glasses' own anchor holds ${SpaceSession.protectedOver} (${if (cinema.ours) "turned on by Pocket XR" else "the user's own"})" else "the glasses did not take their anchor; ${SpaceSession.protectedOver} moves with the head")
+    }
+
     /**
      * Unreleased ([com.hayeco.flipspaces.core.spatial.GlassesHold]): each beat on an Aura link with a Space up, Spatial
      * Anchor and the space mode are read every second, Spatial Anchor is turned on with the setting on, and the Space is
@@ -534,7 +558,8 @@ object GlassesDisplayControl {
             commands.readHold()
         }
         val mode = commands.spaceMode
-        if (mode != lastSpaceMode) {
+        cinemaBeat(now, mode, steadyBusy)
+        if (mode != lastSpaceMode && !(cinema.active && cinema.ours)) {
             val stereoChanging = stereoWant != null || commands.spaceSettling || commands.followSettling(now) || now - stereoTookMs < HOLD_AFTER_3D_MS
             val settled = now - linkOpenedMs > SPACE_WAIT_MS
             userHover = when (mode) {
@@ -774,7 +799,12 @@ object GlassesDisplayControl {
                 }
                 !want && l != null -> {
                     // The glasses' own duty back before the link goes (the warp taking it, the Space ending, the switch off).
-                    synchronized(lock) { commands.restoreAll() }
+                    synchronized(lock) {
+                        // The Space ended with a film still held: the glasses are not left in their anchor.
+                        if (cinema.ours) commands.resetSpace(now)
+                        cinema.step(com.hayeco.flipspaces.core.spatial.CinemaHold.Now(false, false, null, false, now))
+                        commands.restoreAll()
+                    }
                     dimApplied = false
                     flush(l)
                     close(l, "no longer wanted")
@@ -796,7 +826,7 @@ object GlassesDisplayControl {
                         // 1.4.2: no follow while Steady mode is held: a follow takes the Aura out of Ultrawide.
                         // Unreleased (GlassesHold): hover from the user's own button is left alone, except to let a 2D / 3D
                         // change through (hover refuses one).
-                        if (spaceUp && auraLink && !hoverTestWanted && steadyWant == null && !steadyHeld && (!userHover || stereoWant != null)) commands.keepFollow(now)
+                        if (spaceUp && auraLink && !hoverTestWanted && steadyWant == null && !steadyHeld && ((!userHover && !cinema.active) || stereoWant != null)) commands.keepFollow(now)
                         // Spatial Anchor hurts head tracking, so it goes off once per link. Only the Aura reads it.
                         // 1.4.0: not while Steady mode holds in 6DoF: there the glasses' Spatial Anchor is what holds the
                         // canvas, and a re-plug (Ultrawide, the screen size) opens a new link. So it waits for the Ultrawide
@@ -1041,7 +1071,10 @@ object GlassesDisplayControl {
             Log.i(TAG, "display control link closed ($why)")
             // 1.1.0: a hover duty test ends with its link (the glasses drop the link's modes; a replug resets them), and
             // starts again on the next link while its switch is on.
-            synchronized(lock) { commands.hover.stop() }
+            synchronized(lock) {
+                commands.hover.stop()
+                cinema.linkClosed()
+            }
             hoverTestApplied = false
             anchorChecked = false
             glassesHolding = false

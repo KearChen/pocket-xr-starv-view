@@ -311,8 +311,8 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     companion object {
         private const val TAG = "FlipSpaces/Panel"
-        /** This test build draws protected apps' windows this way; nothing of it is on main. */
-        const val ON = true
+        /** Off in the Cinema mode test build: protected apps open full screen on the glasses' own display instead. Not on main. */
+        const val ON = false
         private const val CURSOR_PX = 32
         private const val BLACK_PX = 16
 

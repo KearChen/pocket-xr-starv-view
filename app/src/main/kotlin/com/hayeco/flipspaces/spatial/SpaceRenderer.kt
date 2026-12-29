@@ -491,7 +491,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private val appsText by lazy { str(R.string.space_home_apps) }
     private val closeText by lazy { str(R.string.space_home_close) }
     private val store = SpaceStore(context)
-    private var layout = store.layout()
+    /** Test build (cinema mode): a film app's window saved by an earlier build does not start there: Netflix then changes its protection and signs out. */
+    private var layout = store.layout().let { saved ->
+        val films = com.hayeco.flipspaces.core.spatial.ProtectedApps(store.protectedApps)
+        saved.copy(panels = saved.panels.filterNot { films.isProtected(it.packageName) })
+    }
 
     /** 0.5.19: the wraparound setting was applied to the loaded layout (the curve settings are read from the trackpad's prefs first). */
     private var wrapSynced = false.also { com.hayeco.flipspaces.TrackpadPrefs(context).applyCurve() }
