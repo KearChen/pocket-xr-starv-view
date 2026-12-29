@@ -556,6 +556,21 @@ class PanelHostService : IPanelHost.Stub() {
         "failed: ${describe(e)}"
     }
 
+    /**
+     * Test build (protected video in a window): the window manager's live layer of one of Pocket XR's own window displays,
+     * for the Space to put over its surface. Only a layer: whether protected video shows is decided by Android for the
+     * display it ends up on.
+     */
+    override fun mirrorDisplay(displayId: Int): SurfaceControl? = guard(null) {
+        if (!tokens.containsKey(displayId)) error("Display $displayId is not one of Pocket XR's panels")
+        val out = SurfaceControl::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        val ok = method(windowManager, "mirrorDisplay") { it.parameterTypes.size == 2 && it.parameterTypes[1] == SurfaceControl::class.java }
+            .invoke(windowManager, displayId, out)
+        if (ok == false || !out.isValid) error("Android gave no layer for display $displayId")
+        logI("display $displayId mirrored to a layer")
+        out
+    }
+
     override fun resizeDisplay(displayId: Int, width: Int, height: Int, dpi: Int): String? = guardText {
         val token = tokens[displayId] ?: return@guardText "Display $displayId is not one of Pocket XR's panels"
         method(displayManager, "resizeVirtualDisplay") { it.parameterTypes.size == 4 }

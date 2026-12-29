@@ -1,6 +1,7 @@
 package com.hayeco.flipspaces.spatial;
 
 import android.view.Surface;
+import android.view.SurfaceControl;
 import com.hayeco.flipspaces.spatial.IPanelEvents;
 
 /**
@@ -237,4 +238,7 @@ interface IPanelHost {
      * hint leaves the service.
      */
     String textField(int displayId, long sinceMs) = 49;
+
+    /** Test build: a live layer of everything on the window's display (IWindowManager.mirrorDisplay), or null ([lastError]). */
+    SurfaceControl mirrorDisplay(int displayId) = 50;
 }

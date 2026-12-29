@@ -88,6 +88,9 @@ import com.hayeco.flipspaces.platform.InstalledApps
 class SpaceActivity : Activity() {
     /** The GL view: in the window, or (0.5.1) in [presentation]. */
     private lateinit var view: GLSurfaceView
+
+    /** Test build: the Space's surface as a parent for layers Android draws over it ([MirrorWindow]). Any thread. */
+    fun spaceLayer(): android.view.SurfaceControl? = if (::view.isInitialized) view.surfaceControl?.takeIf { it.isValid } else null
     private lateinit var renderer: SpaceRenderer
 
     /** The display the Space opened on; when it is not the phone's and the Space lands there, the glasses went away. */

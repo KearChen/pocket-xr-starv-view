@@ -1,0 +1,55 @@
+package com.hayeco.flipspaces.core.spatial
+
+import kotlin.math.abs
+import kotlin.math.hypot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MirrorFitTest {
+    private val projection = Mat4.perspective(28f, 16f / 9f, 0.05f, 100f)
+    private val whole = MirrorFit.Viewport(0, 0, 1920, 1080, 1080)
+    private val ahead = SpacePanel(1, "Film", "p", "a", 0f, 0f, distanceM = 2f, widthDeg = 30f, heightDeg = 17f)
+
+    private fun corners(f: MirrorFit.Affine, w: Float, h: Float) =
+        listOf(f.x(0f, 0f) to f.y(0f, 0f), f.x(w, 0f) to f.y(w, 0f), f.x(0f, h) to f.y(0f, h), f.x(w, h) to f.y(w, h))
+
+    @Test
+    fun `a window straight ahead is upright, centred and on its corners`() {
+        val f = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1280, 720))
+        assertEquals(960f, f.x(640f, 360f), 0.5f)
+        assertEquals(540f, f.y(640f, 360f), 0.5f)
+        assertTrue("not mirrored or upside down", f.a > 0f && f.d > 0f)
+        assertEquals(0f, f.b, 1e-4f)
+        assertEquals(0f, f.c, 1e-4f)
+        val topLeft = requireNotNull(MirrorFit.project(projection, whole, PanelCurve.point(ahead, -0.5f, 0.5f)))
+        assertEquals(topLeft.first, f.x(0f, 0f), 0.5f)
+        assertEquals(topLeft.second, f.y(0f, 0f), 0.5f)
+    }
+
+    @Test
+    fun `turned and tilted, the picture stays within a few pixels of the window`() {
+        val head = Quat.axisAngle(Vec3(0f, 0f, 1f), 0.3f) * Quat.axisAngle(Vec3(0f, 1f, 0f), 0.12f)
+        val viewProj = projection * Mat4.rotation(head.conjugate())
+        val f = requireNotNull(MirrorFit.fit(ahead, viewProj, whole, 1280, 720))
+        assertTrue("the tilt is kept", abs(f.b) > 0.01f)
+        val want = listOf(-0.5f to 0.5f, 0.5f to 0.5f, -0.5f to -0.5f, 0.5f to -0.5f)
+            .map { (x, y) -> requireNotNull(MirrorFit.project(viewProj, whole, PanelCurve.point(ahead, x, y))) }
+        corners(f, 1280f, 720f).zip(want).forEach { (got, w) ->
+            assertTrue("$got is far from $w", hypot(got.first - w.first, got.second - w.second) < 40f)
+        }
+    }
+
+    @Test
+    fun `the right eye's half is offset by the left's width`() {
+        val left = requireNotNull(MirrorFit.fit(ahead, projection, MirrorFit.Viewport(0, 0, 1920, 1080, 1080), 1280, 720))
+        val right = requireNotNull(MirrorFit.fit(ahead, projection, MirrorFit.Viewport(1920, 0, 1920, 1080, 1080), 1280, 720))
+        assertEquals(1920f, right.tx - left.tx, 0.5f)
+    }
+
+    @Test
+    fun `behind the head there is nothing to draw`() {
+        assertNull(MirrorFit.fit(ahead.copy(yawDeg = 180f), projection, whole, 1280, 720))
+    }
+}
