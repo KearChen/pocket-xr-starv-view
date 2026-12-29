@@ -31,11 +31,14 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         var drawn = part
         var fit: MirrorFit.Affine? = null
         var on = false
+        var alpha = 1f
     }
 
     /** One black bar over the picture's edge ([MirrorFit.bars]): a small black picture, [black], stretched to its size. */
     private class Bar(val placed: SurfaceControl, val tilted: SurfaceControl, val black: SurfaceControl) {
         var on = false
+        var alpha = 1f
+        var size = Pair(0f, 0f)
     }
 
     /** One eye: [root] is cropped to the eye's part of the surface. The first tiles, as many as [grid] has parts, are in use. */
@@ -178,7 +181,10 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
             any = true
             transaction.setScale(t.placed, up.a, up.d)
             transaction.setPosition(t.placed, up.tx, up.ty)
-            transaction.setAlpha(t.placed, alpha.coerceIn(0f, 1f))
+            if (t.alpha != alpha) {
+                t.alpha = alpha
+                transaction.setAlpha(t.placed, alpha.coerceIn(0f, 1f))
+            }
             tilt(MirrorFit.BARS + n, i, tilt ?: UPRIGHT)
         }
         val bars = if (tilts && any) MirrorFit.bars(w, h, split) else emptyList()
@@ -196,8 +202,14 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
             val up = full.upright(wide / 2f, tall / 2f)
             transaction.setScale(bar.placed, up.a, up.d)
             transaction.setPosition(bar.placed, up.tx, up.ty)
-            transaction.setAlpha(bar.placed, alpha.coerceIn(0f, 1f))
-            transaction.setScale(bar.black, wide / BLACK_PX, tall / BLACK_PX)
+            if (bar.alpha != alpha) {
+                bar.alpha = alpha
+                transaction.setAlpha(bar.placed, alpha.coerceIn(0f, 1f))
+            }
+            if (bar.size != Pair(wide, tall)) {
+                bar.size = Pair(wide, tall)
+                transaction.setScale(bar.black, wide / BLACK_PX, tall / BLACK_PX)
+            }
             tilt(n, i, full.within(up))
         }
         transaction.setVisibility(e.root, any)

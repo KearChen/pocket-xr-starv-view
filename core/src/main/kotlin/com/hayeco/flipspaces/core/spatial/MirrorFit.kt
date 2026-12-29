@@ -80,7 +80,7 @@ object MirrorFit {
     /** How many parts a window is cut into. Each one is another live copy for the phone to draw. */
     data class Grid(val columns: Int, val rows: Int) { val size: Int get() = columns * rows }
 
-    val GRIDS = listOf(Grid(1, 1), Grid(2, 1), Grid(2, 2), Grid(3, 2), Grid(4, 2), Grid(4, 3), Grid(6, 3), Grid(8, 3), Grid(9, 4))
+    val GRIDS = listOf(Grid(1, 1), Grid(2, 1), Grid(2, 2), Grid(3, 2), Grid(4, 2), Grid(4, 3), Grid(6, 3), Grid(8, 3))
 
     /**
      * The fewest parts of a [w] by [h] picture that line up, [fit] saying where one goes. Two neighbours disagree by up to
@@ -93,23 +93,36 @@ object MirrorFit {
         fun right(g: Grid, ease: Float): Boolean = parts(w, h, g.columns, g.rows).all { part ->
             val f = fit(part) ?: return@all true
             seen = true
-            f.skew <= SKEW_PX * ease && f.bend <= BEND_PX * ease
+            if (g.size < FEW) f.skew <= SKEW_PX * ease && f.bend <= BEND_PX * ease else f.bend <= FAR_BEND_PX * ease
         }
         val fewer = GRIDS.firstOrNull { it.size < now.size && right(it, 0.7f) }
         if (fewer != null) return if (seen) fewer else now
         return GRIDS.firstOrNull { it.size >= now.size && right(it, 1f) } ?: GRIDS.last()
     }
 
-    private const val SKEW_PX = 0.5f
+    private const val SKEW_PX = 1f
+
+    /**
+     * More parts than this only for a window that bends a lot, never against skew. Every part is another copy of all the app shows: the Space ran
+     * at 57 fps with up to 6 an eye, 54 with 7 to 12, 48 with 13 to 20 and 41 with more (Mike's Flip 7, 29 December 2026).
+     */
+    private const val FEW = 12
     private const val BEND_PX = 1.5f
+    private const val FAR_BEND_PX = 5f
 
     /**
      * How much of the picture's perspective is left out, 0 to 1, given the [whole] window's fit: as much as moves no corner
-     * by more than [SOFT_PX]. Left out evenly it can't be seen, and what is left breaks less between the parts.
+     * by more than [SOFT_PX], or by [SOFT_OWN_PX] of the window's own, which the [bars] still cover. Left out evenly it
+     * is hard to see, and what is left breaks less between the parts.
      */
-    fun soft(whole: Fit?): Float = if (whole == null) 0f else minOf(1f, SOFT_PX / maxOf(whole.skew, whole.bend, 1e-3f))
+    fun soft(whole: Fit?): Float {
+        if (whole == null) return 0f
+        val px = minOf(SOFT_PX, SOFT_OWN_PX * hypot(whole.affine.a, whole.affine.c))
+        return minOf(1f, px / maxOf(whole.skew, whole.bend, 1e-3f))
+    }
 
-    private const val SOFT_PX = 3f
+    private const val SOFT_PX = 6f
+    private const val SOFT_OWN_PX = 5f
 
     /** The parts of a [w] by [h] picture cut into [columns] by [rows], row by row; whole pixels, so they meet exactly. */
     fun parts(w: Int, h: Int, columns: Int, rows: Int): List<Part> = (0 until rows).flatMap { r ->
