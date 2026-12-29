@@ -84,7 +84,7 @@ object PanelHost {
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
     // Test build: 21, mirrorDisplay (protected video in a window).
     // Test build 3: 22, holdLayers and tiltLayers (that window tilts with the head).
-    private const val SERVICE_VERSION = 22
+    private const val SERVICE_VERSION = 23
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),

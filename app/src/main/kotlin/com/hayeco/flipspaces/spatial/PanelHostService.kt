@@ -116,10 +116,29 @@ class PanelHostService : IPanelHost.Stub() {
     override fun destroy() {
         gamepadClose()
         tokens.keys.toList().forEach { releaseDisplay(it) }
+        dropLayers()
         if (exitOnDestroy) System.exit(0)
         // The helper makes a new panel host on the next ask; this one only stops its Joy-Cons.
         runCatching { joyCons.stop() }
     }
+
+    /** Pocket XR's process ended without letting go: its displays, layers, gamepad and Joy-Cons go with it. */
+    private fun appGone(of: IPanelEvents) {
+        // A newer Pocket XR is connected already: what is here may be its own.
+        if (events?.asBinder() != of.asBinder()) return
+        events = null
+        val left = tokens.keys.toList()
+        logI("Pocket XR's process ended: releasing displays $left")
+        left.forEach { releaseDisplay(it) }
+        dropLayers()
+        // The full screen task the Space was held in, or it stays on the glasses' display with nothing in it.
+        for (id in holders.keys.toList()) logI("full screen task on display $id: ${holdSpace(id, false, heldClass)}")
+        gamepadClose()
+        runCatching { joyCons.stop() }
+    }
+
+    /** The Space's class, from the last [holdSpace] that held it. */
+    @Volatile private var heldClass = ""
 
     override fun lastError(): String? = error
 
@@ -179,7 +198,12 @@ class PanelHostService : IPanelHost.Stub() {
 
     override fun setEvents(events: IPanelEvents?) {
         this.events = events
-        if (events != null) startRelay()
+        if (events == null) return
+        startRelay()
+        // The built-in helper lives on when Pocket XR is force stopped or crashes, and its next start doesn't know the old
+        // displays, so the windows stayed open on displays nobody showed (29 December 2026).
+        runCatching { events.asBinder().linkToDeath({ appGone(events) }, 0) }
+            .onFailure { if (it is android.os.DeadObjectException) appGone(events) else logW("no notice when Pocket XR ends: ${describe(it)}") }
     }
 
     /**
@@ -563,6 +587,8 @@ class PanelHostService : IPanelHost.Stub() {
         synchronized(tilt) { old?.forEach { it.release() } }
     }
 
+    private fun dropLayers() = heldLayers.keys.toList().forEach { holdLayers(it, null) }
+
     private val tilt = SurfaceControl.Transaction()
     private val setMatrix by lazy {
         val f = Float::class.javaPrimitiveType
@@ -921,7 +947,7 @@ class PanelHostService : IPanelHost.Stub() {
     }
 
     override fun holdSpace(displayId: Int, hold: Boolean, spaceClass: String): String = try {
-        if (hold) hold(displayId, spaceClass) else release(displayId, spaceClass)
+        if (hold) { heldClass = spaceClass; hold(displayId, spaceClass) } else release(displayId, spaceClass)
     } catch (e: Throwable) {
         "failed: ${describe(e)}".also { error = it; logW(it) }
     }
