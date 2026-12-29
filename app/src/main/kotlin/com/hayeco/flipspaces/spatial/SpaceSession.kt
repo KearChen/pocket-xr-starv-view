@@ -373,6 +373,10 @@ object SpaceSession {
     @Volatile var protectedLabel: String? = null
         internal set
 
+    /** Cinema mode: the app that was over a Space which ended (the glasses dropped), for the next Space to close ([SpaceActivity]). */
+    @Volatile var filmLeft: String? = null
+        internal set
+
     @Volatile var protectedOver: String? = null
         internal set(value) {
             val changed = field != value

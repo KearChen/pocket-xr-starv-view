@@ -177,6 +177,7 @@ class SpaceActivity : Activity() {
      */
     private fun spaceOverProtected(why: String) {
         val pkg = protectedOver ?: SpaceSession.protectedOver ?: return
+        closeFilmBehind(pkg, why)
         main.removeCallbacks(protectedCheck)
         protectedOver = null
         SpaceSession.protectedOver = null
@@ -186,6 +187,27 @@ class SpaceActivity : Activity() {
         if (::view.isInitialized) com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
         dexPointerBack("the Space is in front of $pkg")
         Log.i(MODE_TAG, "$why while $pkg was noted over the Space: the Space is in front of it, so $pkg is left open behind the Space and Back, Home and the pointer are the Space's again")
+    }
+
+    /**
+     * Cinema mode (Mike's Flip 7 + Aura, 29 December 2026): a film app the Space comes in front of goes on in Android's
+     * small picture-in-picture window, stuck to the head and in one eye. So it is closed on the glasses, its film left
+     * where it was. Only apps known to protect their video, on the glasses' display alone.
+     */
+    private fun closeFilmBehind(pkg: String, why: String) {
+        if (presented || !com.hayeco.flipspaces.core.spatial.ProtectedApps(SpaceStore(this).protectedApps).isProtected(pkg)) return
+        PanelHost.closeApp(openedOn, pkg, "$why, so no small window of it is left over the Space") {}
+    }
+
+    /** The glasses went and came back during a film: the new Space opens in front of the app, once the panel service is there. */
+    private val closeFilmLeft: () -> Unit = {
+        main.post {
+            val pkg = SpaceSession.filmLeft
+            if (pkg != null && !isFinishing && protectedOver == null) {
+                SpaceSession.filmLeft = null
+                closeFilmBehind(pkg, "the Space opened again after $pkg was over the last one")
+            }
+        }
     }
 
     /** The DeX maximize is asked for once per window, so a window the user resized stays put. */
@@ -659,6 +681,7 @@ class SpaceActivity : Activity() {
     private var protectedStartMs = 0L
 
     fun protectedFullScreen(packageName: String, label: String) {
+        SpaceSession.filmLeft = null
         protectedOver = packageName
         protectedSeen = false
         protectedShown = false
@@ -829,6 +852,7 @@ class SpaceActivity : Activity() {
      */
     private fun protectedLeft(pkg: String, behind: Boolean) {
         val what = if (behind) "$pkg went behind the Space" else "$pkg closed"
+        if (behind && pkg !in SpaceSession.fullScreenFromWindow) closeFilmBehind(pkg, what)
         // Bridge test 11: closed some other way (its own Back, Recent apps), it is not put back in a window.
         SpaceSession.fullScreenFromWindow.remove(pkg)?.let { app ->
             if (behind) {
@@ -1164,6 +1188,8 @@ class SpaceActivity : Activity() {
         PanelHost.connect(this)
         if (PanelHost.ready) holdOnGlasses()
         PanelHost.onReady += holdOnGlasses
+        if (PanelHost.ready) closeFilmLeft()
+        PanelHost.onReady += closeFilmLeft
         main.postDelayed(settleWithoutHold, HOLD_SETTLE_MS)
         if (forcePresentation) main.post { checkSurface("asked for by a debug command") }
         logDisplay()
@@ -1288,6 +1314,7 @@ class SpaceActivity : Activity() {
         // 0.5.18: stopped by something coming over it (vc38: wm_stop_activity 0.5 s after the start).
         covered("was stopped")
         PanelHost.onReady -= holdOnGlasses
+        PanelHost.onReady -= closeFilmLeft
         main.removeCallbacks(settleWithoutHold)
         main.removeCallbacks(askOnScreen)
         checkingStage = null
@@ -1935,6 +1962,7 @@ class SpaceActivity : Activity() {
         watchScreen(false)
         if (spaceRuns) stopSpace()
         main.removeCallbacks(protectedCheck)
+        protectedOver?.let { SpaceSession.filmLeft = it }
         protectedOver = null
         SpaceSession.protectedOver = null
         filmHoldsLink(false)
