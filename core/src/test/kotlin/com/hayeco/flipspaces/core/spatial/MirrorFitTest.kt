@@ -49,6 +49,27 @@ class MirrorFitTest {
     }
 
     @Test
+    fun `upright keeps the size and the middle and drops the tilt`() {
+        val head = Quat.axisAngle(Vec3(0f, 0f, 1f), 0.3f)
+        val f = requireNotNull(MirrorFit.fit(ahead, projection * Mat4.rotation(head.conjugate()), whole, 1786, 976))
+        val level = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1786, 976))
+        val up = f.upright(1786, 976)
+        assertEquals(0f, up.b, 0f)
+        assertEquals(0f, up.c, 0f)
+        assertEquals(level.a, up.a, 0.01f)
+        assertEquals(level.d, up.d, 0.01f)
+        assertEquals(f.x(893f, 488f), up.x(893f, 488f), 0.5f)
+        assertEquals(f.y(893f, 488f), up.y(893f, 488f), 0.5f)
+    }
+
+    @Test
+    fun `an eye holds only its own half`() {
+        val right = MirrorFit.Viewport(1920, 0, 1920, 1080, 1080)
+        assertTrue(right.holds(1920f, 0f) && right.holds(3839f, 1079f))
+        assertTrue(!right.holds(1919f, 500f) && !right.holds(2000f, 1080f))
+    }
+
+    @Test
     fun `behind the head there is nothing to draw`() {
         assertNull(MirrorFit.fit(ahead.copy(yawDeg = 180f), projection, whole, 1280, 720))
     }

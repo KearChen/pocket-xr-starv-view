@@ -96,6 +96,10 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
     /** Test build: this window drawn by Android itself ([MirrorWindow]), while its app protects its video. */
     var mirror: MirrorWindow? = null
     var mirrorAsked = false
+
+    /** Test build: the touch under way goes to the glasses' display, where Android shows this window ([MirrorWindow.shownAt]). */
+    var touchOnGlasses = false
+    var touchLast: Pair<Float, Float>? = null
     var mirrorTries = 0
     var mirrorRetryMs = 0L
 
@@ -3405,8 +3409,42 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val down = if (m.source == PanelMotion.SOURCE_MOUSE) 0L else p.downTime
             // Every scroll and its result (0.4.2: a dropped scroll used to leave no trace).
             val result = if (m.action == PanelMotion.ACTION_SCROLL) scrollLog(p, id, m) else null
+            if (p.mirror != null || p.touchOnGlasses) {
+                val there = onGlasses(p, m)
+                if (there != null) {
+                    PanelHost.motion(spaceDisplayId, there, down, result) { problem = str(R.string.space_problem_input, p.panel.label, it) }
+                    continue
+                }
+            }
             PanelHost.motion(id, m, down, result) { problem = str(R.string.space_problem_input, p.panel.label, it) }
         }
+    }
+
+    /**
+     * Test build (Mike: nothing in the Netflix window could be selected): [m] as a touch or scroll on the glasses' display,
+     * at the spot where Android shows [p] there, or null for the window's own display. A gesture stays where it began.
+     */
+    private fun onGlasses(p: PanelGl, m: PanelMotion): PanelMotion? {
+        val scroll = m.action == PanelMotion.ACTION_SCROLL
+        if (m.source == PanelMotion.SOURCE_MOUSE && !scroll) return null
+        val sx = viewport.inputWidth.toFloat() / viewport.surfaceWidth.coerceAtLeast(1)
+        val sy = viewport.inputHeight.toFloat() / viewport.surfaceHeight.coerceAtLeast(1)
+        val at = m.xs.indices.map { i -> p.mirror?.shownAt(m.xs[i], m.ys[i])?.let { Pair(it.first * sx, it.second * sy) } }
+        if (m.startsGesture || scroll) {
+            val seen = spaceDisplayId >= 0 && at.all { it != null }
+            if (!scroll) {
+                p.touchOnGlasses = seen
+                Log.i(INPUT_TAG, "mirrored window: touch on ${p.panel.label} at %.0f,%.0f goes to ".format(m.xs[0], m.ys[0]) + if (seen) "the glasses' display $spaceDisplayId at %.0f,%.0f".format(at[0]!!.first, at[0]!!.second) else "its own display ${p.displayId}: not in view")
+            }
+            if (!seen) return null
+        } else if (!p.touchOnGlasses) {
+            return null
+        }
+        // Moved out of view mid gesture: it stays at its last spot until it lifts.
+        val spots = at.map { it ?: p.touchLast ?: Pair(0f, 0f) }
+        spots.firstOrNull()?.let { p.touchLast = it }
+        if (m.action == ACTION_UP || m.action == ACTION_CANCEL) p.touchOnGlasses = false
+        return m.copy(xs = spots.map { it.first }, ys = spots.map { it.second })
     }
 
     /** Logs a scroll injection and, once the shell has it, its result (FlipSpaces/Input). */
@@ -6098,7 +6136,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 else com.hayeco.flipspaces.core.spatial.MirrorFit.Viewport(eye.x, eye.y, eye.width, eye.height, viewport.surfaceHeight)
                 val projection = at?.let { it.crop() * baseProjection } ?: baseProjection
                 val viewProj = if (eye.offset == Vec3.ZERO) projection * view else projection * Mat4.translation(-(eye.offset * k)) * view
-                val fit = com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height)
+                val fit = com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height)?.upright(p.width, p.height)
                 m.place(i, fit, v, alpha, hit?.pixel(p.width, p.height))
             }
             m.apply(stampNs)
@@ -7454,6 +7492,8 @@ private const val SHAPE_GAP_MS = 2_000L
 private const val PROTECTED_CHECK_MS = 1000L
 
 /** Test build: how often, and how long between, a window's layer is asked for again after a refusal ([MirrorWindow]). */
+private const val ACTION_UP = 1
+private const val ACTION_CANCEL = 3
 private const val MIRROR_TRIES = 5
 private const val MIRROR_RETRY_MS = 3_000L
 

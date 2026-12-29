@@ -10,7 +10,6 @@ import android.util.Log
 import android.view.Surface
 import android.view.SurfaceControl
 import com.hayeco.flipspaces.core.spatial.MirrorFit
-import java.lang.reflect.Method
 
 /**
  * Test build (Mike: protected video should play in the Space): one app window drawn by Android's compositor instead of
@@ -25,6 +24,9 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     private val transaction = SurfaceControl.Transaction()
     private var shown = false
+
+    /** Each eye's last [place]. */
+    private val last = Array<Pair<MirrorFit.Affine?, MirrorFit.Viewport>>(layers.size) { Pair(null, MirrorFit.Viewport(0, 0, 0, 0, 0)) }
     private val eyes: List<Eye> = layers.mapIndexed { i, mirror ->
         val root = layer("eye $i", parent)
         val placed = layer("window $i", root)
@@ -46,15 +48,28 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     private fun layer(name: String, parent: SurfaceControl) = SurfaceControl.Builder().setName("Pocket XR mirrored $name").setParent(parent).build()
 
-    /** What eye [i] shows, for the next [apply]; [fit] null hides it. [cursorAt] is in the window's display pixels. */
+    /**
+     * Where window pixel ([x], [y]) was last shown on the surface, in the first eye that has it in view, or null. Android
+     * drops every touch on a protected window's own display, where it is blacked out, and takes them where it is shown.
+     */
+    fun shownAt(x: Float, y: Float): Pair<Float, Float>? {
+        if (!shown) return null
+        for ((fit, v) in last) {
+            val at = Pair((fit ?: continue).x(x, y), fit.y(x, y))
+            if (v.holds(at.first, at.second)) return at
+        }
+        return null
+    }
+
+    /** What eye [i] shows, for the next [apply]; [fit] (upright) null hides it. [cursorAt] is in the window's display pixels. */
     fun place(i: Int, fit: MirrorFit.Affine?, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?) {
         val e = eyes.getOrNull(i) ?: return
+        last[i] = Pair(fit, v)
         transaction.setVisibility(e.root, fit != null)
         if (fit == null) return
         val top = v.surfaceHeight - v.y - v.height
         if (Build.VERSION.SDK_INT >= 33) transaction.setCrop(e.root, Rect(v.x, top, v.x + v.width, top + v.height))
-        // setMatrix takes (dsdx, dtdx, dtdy, dsdy), which is x's share of x, x's share of y, y's of x, y's of y.
-        MATRIX?.invoke(transaction, e.placed, fit.a, fit.c, fit.b, fit.d) ?: transaction.setScale(e.placed, fit.a, fit.d)
+        transaction.setScale(e.placed, fit.a, fit.d)
         transaction.setPosition(e.placed, fit.tx, fit.ty)
         transaction.setAlpha(e.placed, alpha.coerceIn(0f, 1f))
         transaction.setVisibility(e.cursor, cursorAt != null)
@@ -104,11 +119,5 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         /** This test build draws protected apps' windows this way; nothing of it is on main. */
         const val ON = true
         private const val CURSOR_PX = 24
-
-        /** Transaction.setMatrix, which apps may call but the SDK leaves out; without it a tilted head gets an upright window. */
-        private val MATRIX: Method? = runCatching {
-            val f = Float::class.javaPrimitiveType
-            SurfaceControl.Transaction::class.java.getMethod("setMatrix", SurfaceControl::class.java, f, f, f, f)
-        }.onFailure { Log.w(TAG, "mirrored window: no setMatrix here, so it can't tilt: ${it.message}") }.getOrNull()
     }
 }

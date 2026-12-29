@@ -1,5 +1,7 @@
 package com.hayeco.flipspaces.core.spatial
 
+import kotlin.math.hypot
+
 /**
  * Test build (protected video in a window): where a window's picture goes when Android's compositor draws it instead of
  * the Space's own renderer. A compositor layer can be moved, scaled, turned and sheared but not given perspective, so the
@@ -10,10 +12,28 @@ object MirrorFit {
     data class Affine(val a: Float, val b: Float, val c: Float, val d: Float, val tx: Float, val ty: Float) {
         fun x(px: Float, py: Float): Float = a * px + b * py + tx
         fun y(px: Float, py: Float): Float = c * px + d * py + ty
+
+        /**
+         * The same size about the same middle with no tilt or shear, for a picture of [widthPx] by [heightPx]. Android
+         * throws away an app's transform that isn't upright (it stayed at full size on Mike's Flip 7, 29 December 2026).
+         */
+        fun upright(widthPx: Int, heightPx: Int): Affine {
+            val sx = hypot(a, c)
+            val sy = hypot(b, d)
+            val midX = x(widthPx / 2f, heightPx / 2f)
+            val midY = y(widthPx / 2f, heightPx / 2f)
+            return Affine(sx, 0f, 0f, sy, midX - sx * widthPx / 2f, midY - sy * heightPx / 2f)
+        }
     }
 
     /** The part of the surface one eye draws in, as GL counts it: [y] is up from the surface's bottom edge. */
-    data class Viewport(val x: Int, val y: Int, val width: Int, val height: Int, val surfaceHeight: Int)
+    data class Viewport(val x: Int, val y: Int, val width: Int, val height: Int, val surfaceHeight: Int) {
+        /** Whether a point in the surface's pixels, y down, is in this eye's part. */
+        fun holds(px: Float, py: Float): Boolean {
+            val top = surfaceHeight - y - height
+            return px >= x && px < x + width && py >= top && py < top + height
+        }
+    }
 
     /** [point] on the surface in pixels, y down, or null when it is behind the eye. */
     fun project(viewProj: Mat4, v: Viewport, point: Vec3): Pair<Float, Float>? {
