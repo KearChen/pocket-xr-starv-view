@@ -1,6 +1,7 @@
 package com.hayeco.flipspaces.core.spatial
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.hypot
 
 /**
@@ -94,6 +95,24 @@ object MirrorFit {
             Part((w * c / columns).toFloat(), (h * r / rows).toFloat(), (w * (c + 1) / columns).toFloat(), (h * (r + 1) / rows).toFloat())
         }
     }
+
+    /**
+     * What is drawn of [part]: a little more on each side that another part joins. Neighbours are bent a little
+     * differently, and a part's tilt can reach the screen a frame or two apart from its place, so parts that only just meet
+     * open while the head moves (Mike, 29 December 2026: "black lines like a grid pattern when i move my head").
+     */
+    fun drawn(part: Part, w: Int, h: Int): Part {
+        val over = ceil(OVERLAP_PX + OVERLAP_SHARE * maxOf(part.right - part.left, part.bottom - part.top))
+        return Part(
+            maxOf(0f, part.left - over), maxOf(0f, part.top - over),
+            minOf(w.toFloat(), part.right + over), minOf(h.toFloat(), part.bottom + over),
+        )
+    }
+
+    private const val OVERLAP_PX = 6f
+
+    /** A late tilt moves a part's edges by its angle times the part's size. */
+    private const val OVERLAP_SHARE = 0.035f
 
     /** The transform that puts a [widthPx] by [heightPx] picture on [panel], or null when a corner is behind the eye. */
     fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int): Affine? =

@@ -18,15 +18,25 @@ internal object GlassesStart {
     private const val TAG = "FlipSpaces/Head"
     private const val SETTLE_MS = 5_000L
 
+    /**
+     * After an unplug, how long a connection waits for the glasses to show on USB. Their network comes up first: at 08:59:45
+     * on 29 December the head reader left from the last Space connected 0.04 s before Android had the USB device (refused).
+     */
+    private const val USB_WAIT_MS = 2_000L
+
     /** The glasses' USB device as Android names it, a new name at each plug-in, and when it was first seen. */
     private var device: String? = null
     private var sinceMs = 0L
+
+    /** They were unplugged, and have not been seen on USB since. */
+    private var unplugged = false
 
     /** Glasses came up on USB, or are there: starts the wait when they were not known. */
     @Synchronized
     fun seen(name: String) {
         if (name == device) return
         device = name
+        unplugged = false
         sinceMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "XREAL glasses on USB ($name): nothing is sent to them for ${SETTLE_MS / 1000} s while they start")
     }
@@ -34,7 +44,11 @@ internal object GlassesStart {
     @Synchronized
     fun gone() {
         device = null
+        unplugged = true
     }
+
+    @Synchronized
+    private fun missing(): Boolean = unplugged
 
     @Synchronized
     private fun leftMs(): Long = if (device == null) 0L else sinceMs + SETTLE_MS - SystemClock.elapsedRealtime()
@@ -42,7 +56,12 @@ internal object GlassesStart {
     /** Before any connection to the glasses, on the thread that opens it: waits out what is left. */
     fun await(context: Context) {
         val usb = context.getSystemService(Context.USB_SERVICE) as? UsbManager
-        runCatching { usb?.deviceList?.values?.firstOrNull { GlassesUsb.isXreal(it.vendorId) } }.getOrNull()?.let { seen(it.deviceName) }
+        val usbByMs = SystemClock.elapsedRealtime() + USB_WAIT_MS
+        while (true) {
+            runCatching { usb?.deviceList?.values?.firstOrNull { GlassesUsb.isXreal(it.vendorId) } }.getOrNull()?.let { seen(it.deviceName) }
+            if (!missing() || SystemClock.elapsedRealtime() >= usbByMs) break
+            Thread.sleep(50L)
+        }
         while (true) {
             val left = leftMs()
             if (left <= 0L) return

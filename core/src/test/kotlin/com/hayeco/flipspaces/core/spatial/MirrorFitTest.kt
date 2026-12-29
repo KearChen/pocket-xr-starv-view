@@ -131,6 +131,54 @@ class MirrorFitTest {
         assertEquals(1, parts.count { it.holds(1000f, 500f) })
     }
 
+    /** How far, in window pixels, the worst spot on the parts' joints is from any part's picture, tilts from [older]. */
+    private fun gap(p: SpacePanel, view: Mat4, older: Mat4, g: MirrorFit.Grid, cut: (MirrorFit.Part) -> MirrorFit.Part): Float {
+        val w = 1786
+        val h = 976
+        val tiles = MirrorFit.parts(w, h, g.columns, g.rows).map { part ->
+            val x = (part.left + part.right) / 2f
+            val y = (part.top + part.bottom) / 2f
+            val old = requireNotNull(MirrorFit.fit(p, older, whole, w, h, part)).affine
+            val up = requireNotNull(MirrorFit.fit(p, view, whole, w, h, part)).affine.upright(x, y)
+            val tilt = old.within(old.upright(x, y))
+            Triple(cut(part), up, tilt)
+        }
+        fun outside(at: Pair<Float, Float>) = tiles.minOf { (d, up, tilt) ->
+            val ux = (at.first - up.tx) / up.a - tilt.tx
+            val uy = (at.second - up.ty) / up.d - tilt.ty
+            val det = tilt.a * tilt.d - tilt.b * tilt.c
+            val px = (tilt.d * ux - tilt.b * uy) / det
+            val py = (tilt.a * uy - tilt.c * ux) / det
+            maxOf(d.left - px, px - d.right, d.top - py, py - d.bottom)
+        }
+        val columns = (1 until g.columns).flatMap { c -> (1..99).map { w * c / g.columns.toFloat() to h * it / 100f } }
+        val rows = (1 until g.rows).flatMap { r -> (1..199).map { w * it / 200f to h * r / g.rows.toFloat() } }
+        // A little to either side too: where two parts have moved apart, the hole is not always on the joint itself.
+        return (columns + rows).flatMap { (x, y) -> listOf(-3f, 0f, 3f).flatMap { o -> listOf(x + o to y, x to y + o) } }
+            .maxOf { (x, y) -> outside(requireNotNull(MirrorFit.project(view, whole, PanelCurve.point(p, x / w - 0.5f, 0.5f - y / h)))) }
+    }
+
+    @Test
+    fun `no holes between the parts while the head turns`() {
+        var before = 0f
+        val worst = mutableMapOf<MirrorFit.Grid, Float>()
+        for (curve in listOf(0f, 1f)) for (size in listOf(30f, 40f, 55f)) for (yaw in listOf(-20f, -8f, 0f, 14f)) for (pitch in listOf(-10f, 0f, 8f)) for (roll in listOf(-0.2f, 0f, 0.1f)) {
+            val p = ahead.copy(widthDeg = size, heightDeg = size * 976f / 1786f, curve = curve)
+            fun view(more: Float) = projection *
+                Mat4.rotation((Quat.fromYawPitch(yaw + more, pitch + more) * Quat.axisAngle(Vec3(0f, 0f, 1f), roll + Math.toRadians(more.toDouble()).toFloat())).conjugate())
+            // Two degrees: two frames of a quick turn, 60 degrees a second.
+            val g = MirrorFit.grid(MirrorFit.fit(p, view(0f), whole, 1786, 976, MirrorFit.Part(0f, 0f, 1786f, 976f)), MirrorFit.GRIDS.first())
+            if (g.size == 1) continue
+            before = maxOf(before, gap(p, view(0f), view(2f), g) { it })
+            val now = gap(p, view(0f), view(2f), g) { MirrorFit.drawn(it, 1786, 976) }
+            worst[g] = maxOf(worst[g] ?: -99f, now)
+        }
+        println("widest hole without the overlap: $before px")
+        println("closest to a hole with it, below 0 is covered: $worst")
+        assertTrue("$worst", worst.values.all { it < 0f })
+        assertTrue("the test finds the holes Mike saw: $before", before > 1f)
+    }
+
     @Test
     fun `straight ahead there is nothing to cut up for`() {
         val f = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1786, 976, MirrorFit.Part(0f, 0f, 1786f, 976f)))

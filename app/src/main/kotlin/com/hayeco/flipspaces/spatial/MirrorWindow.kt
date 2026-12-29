@@ -22,11 +22,13 @@ import com.hayeco.flipspaces.core.spatial.MirrorFit
 internal class MirrorWindow(val displayId: Int, private val parent: SurfaceControl, layers: List<SurfaceControl>) {
     /**
      * One live copy of the window. [placed] holds its size and place, [tilted] inside it the tilt (Android strips a tilt an
-     * app sets, so the panel service sets that one) and the crop to the tile's part of the window, and [part0] the part's
-     * top left corner at 0, 0. So a tile that gets another part needs nearly the same tilt, which arrives a little later.
+     * app sets, so the panel service sets that one) and the crop to the tile's part of the window, and [part0] the top
+     * left corner of what is drawn at 0, 0. So a tile that gets another part needs nearly the same tilt, which arrives a little later.
      */
     private class Tile(val placed: SurfaceControl, val tilted: SurfaceControl, val part0: SurfaceControl, val mirror: SurfaceControl) {
         var part = MirrorFit.Part(0f, 0f, 0f, 0f)
+        /** [part] and its overlap with the parts next to it ([MirrorFit.drawn]). */
+        var drawn = part
         var fit: MirrorFit.Affine? = null
         var on = false
     }
@@ -93,7 +95,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         return null
     }
 
-    /** The part and crop of each tile, again after the window or the grid changed. A pixel over on the inner edges hides the seams. */
+    /** The part and crop of each tile, again after the window or the grid changed. They overlap, which hides the seams. */
     private fun cut(e: Eye, w: Int, h: Int) {
         val cut = Triple(w, h, e.grid)
         if (e.cutFor == cut) return
@@ -101,11 +103,11 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         MirrorFit.parts(w, h, e.grid.columns, e.grid.rows).forEachIndexed { n, p ->
             val t = e.tiles[n]
             t.part = p
-            transaction.setPosition(t.part0, -p.left, -p.top)
+            val d = MirrorFit.drawn(p, w, h)
+            t.drawn = d
+            transaction.setPosition(t.part0, -d.left, -d.top)
             if (Build.VERSION.SDK_INT >= 33) {
-                val right = minOf(w, p.right.toInt() + 1) - p.left.toInt()
-                val bottom = minOf(h, p.bottom.toInt() + 1) - p.top.toInt()
-                transaction.setCrop(t.tilted, Rect(0, 0, right, bottom))
+                transaction.setCrop(t.tilted, Rect(0, 0, (d.right - d.left).toInt(), (d.bottom - d.top).toInt()))
             }
         }
     }
@@ -139,11 +141,12 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         var any = false
         e.tiles.forEachIndexed { n, t ->
             val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part)
-            // From here in the part's own pixels, its top left corner at 0, 0.
-            val full = fit?.affine?.let { it.copy(tx = it.x(t.part.left, t.part.top), ty = it.y(t.part.left, t.part.top)) }
-            val up = full?.upright((t.part.right - t.part.left) / 2f, (t.part.bottom - t.part.top) / 2f)
+            // From here in the pixels of what the tile draws, its top left corner at 0, 0.
+            val (left, top0) = t.drawn
+            val full = fit?.affine?.let { it.copy(tx = it.x(left, top0), ty = it.y(left, top0)) }
+            val up = full?.upright((t.part.left + t.part.right) / 2f - left, (t.part.top + t.part.bottom) / 2f - top0)
             val tilt = up?.let { full.within(it) }?.takeIf { tilts && (e.grid.size > 1 || it.lean > MIN_LEAN) }
-            t.fit = if (tilt != null) fit.affine else up?.let { it.copy(tx = it.x(-t.part.left, -t.part.top), ty = it.y(-t.part.left, -t.part.top)) }
+            t.fit = if (tilt != null) fit.affine else up?.let { it.copy(tx = it.x(-left, -top0), ty = it.y(-left, -top0)) }
             if (t.on != (up != null)) {
                 t.on = up != null
                 transaction.setVisibility(t.placed, t.on)
