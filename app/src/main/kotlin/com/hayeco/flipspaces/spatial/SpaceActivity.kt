@@ -376,18 +376,21 @@ class SpaceActivity : Activity() {
     @Volatile private var glassesPeriodNs = 16_666_667L
     @Volatile private var presentationDeadlineNs = 0L
 
-    /** 0.5.10: [surface] at the glasses' current refresh rate, every frame shown ([FrameRateVote]). */
+    /** 0.5.12: [surface] at the glasses' refresh rate, every frame shown ([FrameRateVote]). */
     private fun voteFrameRate(surface: android.view.Surface, why: String) {
         val d = spaceDisplay() ?: return
         val hz = com.hayeco.flipspaces.core.spatial.FrameRateVote.rateFor(d.mode.refreshRate)
+        // The mode we asked for may be faster than the one Android still reports (Sony keeps the
+        // HDMI display at 60 Hz until the Space's own surface asks for the higher rate too).
+        val voteHz = wantedRefreshHz.takeIf { it >= 10f } ?: hz
         renderer.setRefreshRate(d.mode.refreshRate)
         glassesPeriodNs = (1e9 / hz).toLong()
         presentationDeadlineNs = d.presentationDeadlineNanos
         // 0.5.13: the glasses display's own vsync numbers, for vsyncs at its rate.
         renderer.setDisplayTiming((1e9 / d.mode.refreshRate).toLong(), d.appVsyncOffsetNanos, d.presentationDeadlineNanos, d.mode.physicalHeight, d.mode.physicalWidth)
         val result = if (Build.VERSION.SDK_INT >= 31) {
-            runCatching { surface.setFrameRate(hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS) }
-                .fold({ "asked for %.0f Hz".format(hz) }, { "setFrameRate refused (${it.javaClass.simpleName}: ${it.message})" })
+            runCatching { surface.setFrameRate(voteHz, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS) }
+                .fold({ "asked for %.0f Hz".format(voteHz) }, { "setFrameRate refused (${it.javaClass.simpleName}: ${it.message})" })
         } else {
             "setFrameRate needs Android 12"
         }
@@ -398,6 +401,9 @@ class SpaceActivity : Activity() {
         }
         clearSizeOverride(d)
     }
+
+    /** Refresh rate of the display mode the view wants, even before Android switches to it. */
+    @Volatile private var wantedRefreshHz = 0f
 
     /** 1.6.53: the display a size override was cleared on, so it is tried once a plug-in. */
     private var sizeClearedOn = -1
@@ -1736,11 +1742,20 @@ class SpaceActivity : Activity() {
             Log.i(MODE_TAG, com.hayeco.flipspaces.core.spatial.GlassesModeDecision.line(triples, currentIndex))
         }
         val wanted = plan.modeIndex?.let { modes[it].modeId } ?: 0
+        val wantedHz = plan.modeIndex?.let { modes[it].refreshRate } ?: d.mode.refreshRate
+        val wantedChanged = wantedHz != wantedRefreshHz
+        wantedRefreshHz = wantedHz
         if (plan.line != loggedView) {
             loggedView = plan.line
             Log.i(MODE_TAG, plan.line + if (wanted != 0) "; asking for mode id $wanted" else "; no display mode asked for")
         }
         if (attrs.preferredDisplayModeId != wanted) modeWindow.attributes = attrs.apply { preferredDisplayModeId = wanted }
+        // Sony (Android 13) keeps the HDMI display on its current 60 Hz mode while the Space's
+        // surface asks for 60 Hz, even with preferredDisplayModeId set to the 120 Hz mode; voting
+        // the wanted rate on the surface makes SurfaceFlinger pick that mode too.
+        if (wantedChanged && ::view.isInitialized) {
+            view.holder.surface?.takeIf { it.isValid }?.let { voteFrameRate(it, "mode request") }
+        }
     }
 
     private var loggedView: String? = null

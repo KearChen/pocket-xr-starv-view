@@ -2,7 +2,7 @@
 
 本仓库是 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr) 的 fork，在 **Pocket XR 1.9.8** 的基础上移植了
 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view) 对 **星纪魅族 StarV View** AR 眼镜
-（型号 XGG010C，USB `2A45:2050`）的 3DoF 头部追踪支持，并补充了实机验证与小米 / MIUI 下的 120 Hz 解法。
+（型号 XGG010C，USB `2A45:2050`）的 3DoF 头部追踪支持，并补充了实机验证与小米 MIUI / 索尼 Xperia 下的 120 Hz 解法。
 
 Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形式悬停在你周围，可移动、缩放、弯曲、推远；
 头部追踪让窗口在空间中保持不动，手机可当作触控板或飞鼠使用。
@@ -19,7 +19,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 - **零偏自学习**：首次连接时自动学习静态陀螺仪零偏并永久保存，之后每次连接无需重新标定。
 - **空间交互**：手机触控板 / 飞鼠操控、多窗口悬浮、控制中心（头部追踪模式、窗口吸附、窗口排列：左右并排 /
   主窗口+侧边 / 上下堆叠 / 扇形 / 整体调整）。
-- **240 → 120 Hz**：2D 模式下自动请求 1920×1080 @ 120 Hz（小米系统锁 60 Hz 的解法见下文）。
+- **240 → 120 Hz**：2D 模式下自动请求 1920×1080 @ 120 Hz（小米 MIUI / 索尼 Xperia 系统锁 60 Hz 的解法见下文）。
 - **眼镜显示设置**：连接 StarV View 后，**眼镜里的控制中心**和**手机触控板菜单**保留「眼镜显示」一栏，直接调亮度（− / 进度条 / ＋）
   与色彩模式（循环切换）；2D / 3D 合并到**启动器的 3D 按钮**：按一下同时切换 Pocket XR 的 Space 视图（2D / 左右分屏 3D）
   与 StarV View 固件的 2D / 3D 状态。全部通过 USB HID 控制接口 3 直接读写眼镜固件（自动读取当前状态，写入后回读确认），
@@ -275,10 +275,47 @@ StarV View 的 3DoF / 120 Hz / 固件显示设置功能。
   </tr>
 </table>
 
-## 外接屏 120 Hz（小米 / MIUI 被锁 60 Hz 的解法）
+## 外接屏 120 Hz（小米 MIUI / 索尼 Xperia 被锁 60 Hz 的解法）
 
-StarV View 支持 1920×1080 @ 60 / 90 / 120 Hz，但在小米 MIUI / HyperOS 上 Pocket XR 请求 120 Hz 会被系统拒绝，
-眼镜屏固定跑 60 Hz：
+StarV View 支持 1920×1080 @ 60 / 90 / 120 Hz。不同手机厂商会用自己的外接输出策略把外接 HDMI / DP 屏
+压在 60 Hz；下面分别列出已验证的小米与索尼处理方式。
+
+### 索尼 Xperia（SO-53B，Android 13，已在真机验证）
+
+索尼通过 **游戏增强器 → USB 外部输出 → 视频** 控制 USB-C 外接视频输出，参数保存在 `Settings.Secure` 的
+`somc.displayport_mode`：
+
+- `0`：自动匹配输出设备（Sony 默认，外接 StarV View 时仍会停在 60 Hz）
+- `1`：优先分辨率（最高 4K，刷新率限制 60 Hz）
+- `2`：**优先刷新率**（Full HD 及以下输出 120 fps，适合高刷新率外接屏 / 眼镜）
+- `3`：省电优先（Full HD / 60 Hz 上限）
+
+开启步骤：
+
+1. 通过系统 UI 设置：**游戏增强器 → USB 外部输出 → 视频 → 优先刷新率**；或者用 adb 写入：
+
+   ```bash
+   adb shell settings put secure somc.displayport_mode 2
+   ```
+
+2. **拔掉并重新插上 USB-C / 眼镜线**。索尼在修改这个设置后会提示 “Changes are applied after you reconnect
+   the cable after changing these settings”，不重插不会应用新的 DP 输出模式。
+3. 如果外接输出仍不是 120 Hz，在游戏增强器里把游戏模式设为 **性能优先（Performance preferred）** 或自定义刷新率
+   120 Hz 以上。该设置与小米的 `vendor.display.support_builtin_high_fps_when_pluggable_connected` 无关，
+   也不要给索尼手机安装小米的 `starv_high_refresh` 模块。
+
+客户端侧本 fork 同步修复了 `SpaceActivity.voteFrameRate()`：请求切换显示模式时记录目标模式的
+`wantedRefreshHz`，并让 `Surface.setFrameRate()` 直接按目标刷新率（120 Hz）投票，而不是等系统先把眼镜切成
+120 Hz 后才投 120 Hz。Sony Android 13 上仅设置 `preferredDisplayModeId` 时 SurfaceFlinger 可能仍按旧 surface
+投票把外接屏留在 60 Hz；补丁后 `SpaceActivity` 会在 `askForStereoMode()` 里立即按目标模式投票。
+
+**验证**：重新插上眼镜后，`FlipSpaces/Mode` 日志应显示眼镜只有 `1920x1080@120 (current)` 模式，
+`FlipSpaces/Space` 应看到 `head timing: 120 Hz`、`glasses frame clock: locked period 8.33–8.41 ms`、
+`perf: 116–120 fps`。在本 fork 的 SO-53B 实测中，重插眼镜后 Space 自动进入 `1920x1080@120`。
+
+### 小米 MIUI / HyperOS
+
+在小米 MIUI / HyperOS 上 Pocket XR 请求 120 Hz 会被系统拒绝，眼镜屏固定跑 60 Hz：
 
 - `dumpsys display` 中 Display 2 的投票是 `PRIORITY_MIUI_REFRESH_RATE -> mMinRefreshRate=0.0, mMaxRefreshRate=60.0`，App 的 `preferredDisplayModeId=120` 请求进不去（`DisplayModeDirectorImpl: Invalid displayId: 2, only 0 and 1 are supported`）；
 - 原因在 `miui-services.jar` 的 `com.android.server.display.mode.DisplayModeDirectorImpl#getMiuiRefreshRateRange()`：
@@ -362,14 +399,15 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
 - SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
+- 索尼 Xperia 120 Hz：`SpaceActivity.kt` 新增 `wantedRefreshHz`，`voteFrameRate()` 在目标模式尚未生效时按目标模式的刷新率给 surface 投票，并在 `askForStereoMode()` 检测到目标模式变化时立即重新投票；配合索尼游戏增强器的 `somc.displayport_mode=2`（优先刷新率）与重新插拔线缆，SO-53B 上实测 Space 进入 `1920x1080@120`（详见上文「外接屏 120 Hz」）
 - 其余见 `git log`（本 fork 基于上游 `43a536e3`，v1.9.8；上一基线 `20bfbeb1`，v1.9.6）
 
 ## 已知限制
 
 - 仅 **3DoF** 头部追踪（无 6DoF、无手势 / 手部追踪），画面按 2D / 左右分屏 3D 处理。
 - 3D 左右分屏固件为 3840×1080 @ 60 Hz，2D 固件为 1920×1080 @ 120 Hz；60 Hz 模式下头部追踪的 pose-to-photons 延迟会高于 120 Hz。
-- 小米 / MIUI 默认把外接屏刷新率锁在 60 Hz，需按上文开启 120 Hz。
-- 仅在小米 25098PN5AC（Android 17）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
+- 小米 MIUI / HyperOS 默认把外接屏刷新率锁在 60 Hz，需按上文小米章节开启 120 Hz；索尼 Xperia 默认外接输出策略也会停在 60 Hz，需按索尼章节设置「优先刷新率」并重新插拔线缆。
+- 已在小米 25098PN5AC（Android 17）与索尼 SO-53B（Android 13）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
 - 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，离线词库也已在 APK 内通过单测与加载验证；但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
 
 ## 致谢与许可
