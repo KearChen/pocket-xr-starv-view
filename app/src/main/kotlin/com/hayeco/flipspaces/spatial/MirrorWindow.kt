@@ -146,23 +146,24 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     /**
      * What eye [i] shows, for the next [apply], in as few parts as its perspective needs ([MirrorFit.grid]).
-     * [fitOf] says where a part goes, the picture that many pixels smaller on each side, null hides it. [split]: see
+     * [fitOf] says where a part goes, the picture that many pixels smaller on each side, null hides it; the third is the
+     * whole window's fit, whose perspective the parts leave out a little of ([MirrorFit.soft]). [split]: see
      * [MirrorFit.bars]. [cursorAt] is in the window's [w] by [h] pixels.
      */
-    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, split: Boolean, fitOf: (MirrorFit.Part, Float) -> MirrorFit.Fit?) {
+    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, split: Boolean, fitOf: (MirrorFit.Part, Float, MirrorFit.Fit?) -> MirrorFit.Fit?) {
         val e = eyes.getOrNull(i) ?: return
         e.viewport = v
         val top = v.surfaceHeight - v.y - v.height
         if (Build.VERSION.SDK_INT >= 33) transaction.setCrop(e.root, Rect(v.x, top, v.x + v.width, top + v.height))
         // A lone upright picture (no tilt to be had) has no steps to cover.
         val inset = if (tilts) MirrorFit.INSET_PX else 0f
-        val whole = fitOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), inset)
+        val whole = fitOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), inset, null)
         // Without the tilt or a crop (Android 12 and older) parts would not meet.
-        e.grid = if (tilts && Build.VERSION.SDK_INT >= 33) MirrorFit.grid(whole, e.grid) else MirrorFit.GRIDS.first()
+        e.grid = if (tilts && Build.VERSION.SDK_INT >= 33) MirrorFit.grid(e.grid, w, h) { fitOf(it, inset, whole) } else MirrorFit.GRIDS.first()
         cut(e, w, h)
         var any = false
         e.tiles.forEachIndexed { n, t ->
-            val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part, inset)
+            val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part, inset, whole)
             // From here in the pixels of what the tile draws, its top left corner at 0, 0.
             val (left, top0) = t.drawn
             val full = fit?.affine?.let { it.copy(tx = it.x(left, top0), ty = it.y(left, top0)) }
@@ -183,7 +184,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         val bars = if (tilts && any) MirrorFit.bars(w, h, split) else emptyList()
         e.bars.forEachIndexed { n, bar ->
             val part = bars.getOrNull(n)
-            val fit = part?.let { fitOf(it, 0f) }?.affine
+            val fit = part?.let { fitOf(it, 0f, null) }?.affine
             if (bar.on != (fit != null)) {
                 bar.on = fit != null
                 transaction.setVisibility(bar.placed, bar.on)

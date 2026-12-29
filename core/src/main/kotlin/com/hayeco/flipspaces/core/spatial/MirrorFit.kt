@@ -80,25 +80,36 @@ object MirrorFit {
     /** How many parts a window is cut into. Each one is another live copy for the phone to draw. */
     data class Grid(val columns: Int, val rows: Int) { val size: Int get() = columns * rows }
 
-    val GRIDS = listOf(Grid(1, 1), Grid(2, 1), Grid(2, 2), Grid(3, 2), Grid(4, 2), Grid(4, 3), Grid(6, 3), Grid(8, 3))
+    val GRIDS = listOf(Grid(1, 1), Grid(2, 1), Grid(2, 2), Grid(3, 2), Grid(4, 2), Grid(4, 3), Grid(6, 3), Grid(8, 3), Grid(9, 4))
 
     /**
-     * The fewest parts that keep a window with this [whole] fit right: the skew goes down with the number of parts, the
-     * bend with the columns squared. With 48 copies always on, the Space fell to 44-53 fps (Mike's Flip 7, 29 December
-     * 2026). [now] is kept until clearly fewer will do, so the window doesn't switch to and fro.
+     * The fewest parts of a [w] by [h] picture that line up, [fit] saying where one goes. Two neighbours disagree by up to
+     * twice their skew where they meet, which cuts through what is shown there (Mike, 29 December 2026: "Straight lines or
+     * faces slightly broken, as if cut and shifted, more so when you look from an angle"; they were 2 to 5 pixels apart).
+     * [now] is kept until clearly fewer will do, so the window doesn't switch to and fro, and while none is in view.
      */
-    fun grid(whole: Fit?, now: Grid): Grid {
-        if (whole == null) return GRIDS.last()
-        fun right(g: Grid, ease: Float) =
-            whole.skew <= SKEW_PX * ease * g.size && whole.bend <= BEND_PX * ease * g.columns * g.columns
-        val need = GRIDS.firstOrNull { right(it, 1f) } ?: GRIDS.last()
-        if (need.size >= now.size) return need
-        val fewer = GRIDS.firstOrNull { right(it, 0.7f) } ?: GRIDS.last()
-        return if (fewer.size < now.size) fewer else now
+    fun grid(now: Grid, w: Int, h: Int, fit: (Part) -> Fit?): Grid {
+        var seen = false
+        fun right(g: Grid, ease: Float): Boolean = parts(w, h, g.columns, g.rows).all { part ->
+            val f = fit(part) ?: return@all true
+            seen = true
+            f.skew <= SKEW_PX * ease && f.bend <= BEND_PX * ease
+        }
+        val fewer = GRIDS.firstOrNull { it.size < now.size && right(it, 0.7f) }
+        if (fewer != null) return if (seen) fewer else now
+        return GRIDS.firstOrNull { it.size >= now.size && right(it, 1f) } ?: GRIDS.last()
     }
 
-    private const val SKEW_PX = 2.5f
-    private const val BEND_PX = 3f
+    private const val SKEW_PX = 0.5f
+    private const val BEND_PX = 1.5f
+
+    /**
+     * How much of the picture's perspective is left out, 0 to 1, given the [whole] window's fit: as much as moves no corner
+     * by more than [SOFT_PX]. Left out evenly it can't be seen, and what is left breaks less between the parts.
+     */
+    fun soft(whole: Fit?): Float = if (whole == null) 0f else minOf(1f, SOFT_PX / maxOf(whole.skew, whole.bend, 1e-3f))
+
+    private const val SOFT_PX = 3f
 
     /** The parts of a [w] by [h] picture cut into [columns] by [rows], row by row; whole pixels, so they meet exactly. */
     fun parts(w: Int, h: Int, columns: Int, rows: Int): List<Part> = (0 until rows).flatMap { r ->
@@ -170,15 +181,20 @@ object MirrorFit {
 
     /**
      * Null when the part is out of view. The same for one [part] of the picture, still in the whole picture's pixels. With [insetPx] the picture is drawn that
-     * much smaller on every side, the window keeping its size.
+     * much smaller on every side, the window keeping its size. With [whole], the whole picture's own transform, every point is
+     * [soft] of the way to where that puts it ([soft]).
      */
-    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part, insetPx: Float = 0f): Fit? {
+    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part, insetPx: Float = 0f, whole: Affine? = null, soft: Float = 0f): Fit? {
         val w = part.right - part.left
         val h = part.bottom - part.top
         if (widthPx <= 0 || heightPx <= 0 || w <= 0f || h <= 0f) return null
         val across = 1f - 2f * insetPx / widthPx
         val down = 1f - 2f * insetPx / heightPx
-        fun corner(x: Float, y: Float) = project(viewProj, v, PanelCurve.point(panel, (x / widthPx - 0.5f) * across, (0.5f - y / heightPx) * down))
+        fun corner(x: Float, y: Float): Pair<Float, Float>? {
+            val at = project(viewProj, v, PanelCurve.point(panel, (x / widthPx - 0.5f) * across, (0.5f - y / heightPx) * down)) ?: return null
+            if (whole == null || soft <= 0f) return at
+            return Pair(at.first + soft * (whole.x(x, y) - at.first), at.second + soft * (whole.y(x, y) - at.second))
+        }
         val tl = corner(part.left, part.top) ?: return null
         val tr = corner(part.right, part.top) ?: return null
         val bl = corner(part.left, part.bottom) ?: return null

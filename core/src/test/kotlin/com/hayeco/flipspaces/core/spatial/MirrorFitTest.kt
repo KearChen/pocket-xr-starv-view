@@ -12,6 +12,13 @@ class MirrorFitTest {
     private val whole = MirrorFit.Viewport(0, 0, 1920, 1080, 1080)
     private val ahead = SpacePanel(1, "Film", "p", "a", 0f, 0f, distanceM = 2f, widthDeg = 30f, heightDeg = 17f)
 
+    /** The grid for this view and where each part goes, as [MirrorWindow] places them. */
+    private fun placed(p: SpacePanel, view: Mat4, w: Int, h: Int, inset: Float, v: MirrorFit.Viewport = whole, from: MirrorFit.Grid = MirrorFit.GRIDS.first()): Pair<MirrorFit.Grid, (MirrorFit.Part) -> MirrorFit.Fit?> {
+        val all = MirrorFit.fit(p, view, v, w, h, MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), inset)
+        val fit = { part: MirrorFit.Part -> MirrorFit.fit(p, view, v, w, h, part, inset, all?.affine, MirrorFit.soft(all)) }
+        return MirrorFit.grid(from, w, h, fit) to fit
+    }
+
     private fun corners(f: MirrorFit.Affine, w: Float, h: Float) =
         listOf(f.x(0f, 0f) to f.y(0f, 0f), f.x(w, 0f) to f.y(w, 0f), f.x(0f, h) to f.y(0f, h), f.x(w, h) to f.y(w, h))
 
@@ -99,31 +106,56 @@ class MirrorFitTest {
 
     @Test
     fun `a window is cut into only as many parts as its view needs`() {
-        val big = ahead.copy(widthDeg = 40f, heightDeg = 22.5f, curve = 0f)
-        val part = MirrorFit.Part(0f, 0f, 1786f, 976f)
-        val now = MirrorFit.GRIDS.last()
-        val sizes = listOf(0f, -4f, -8f, -15f).map { yaw ->
-            val viewProj = projection * Mat4.rotation(Quat.fromYawPitch(yaw, 0f).conjugate())
-            val g = MirrorFit.grid(MirrorFit.fit(big, viewProj, whole, 1786, 976, part), MirrorFit.GRIDS.first())
-            val fits = MirrorFit.parts(1786, 976, g.columns, g.rows).mapNotNull { MirrorFit.fit(big, viewProj, whole, 1786, 976, it) }
-            if (g != MirrorFit.GRIDS.last()) assertTrue("$yaw: ${fits.maxOf { it.skew }}", fits.maxOf { it.skew } < 3.5f)
-            g.size
-        }
+        val p = ahead.copy(curve = 0f)
+        val sizes = listOf(0f, -4f, -8f, -15f).map { yaw -> placed(p, projection * Mat4.rotation(Quat.fromYawPitch(yaw, 0f).conjugate()), 1786, 976, 0f).first.size }
         println("parts at 0, 4, 8, 15 degrees: $sizes")
         assertEquals(1, sizes[0])
         assertEquals(sizes.sorted(), sizes)
-        assertTrue("$sizes", sizes[1] <= 6)
-        assertEquals(now, MirrorFit.grid(null, now))
+        assertTrue("$sizes", sizes[1] <= 12)
     }
 
     @Test
     fun `the parts don't switch to and fro on the limit`() {
         val a = MirrorFit.Affine(1f, 0f, 0f, 1f, 0f, 0f)
         val one = MirrorFit.GRIDS[0]
-        val two = MirrorFit.grid(MirrorFit.Fit(a, 2.6f), one)
+        // A skew that goes down with the size of the part.
+        fun of(skew: Float) = { p: MirrorFit.Part -> MirrorFit.Fit(a, skew * (p.right - p.left) * (p.bottom - p.top) / (1800f * 900f)) }
+        val two = MirrorFit.grid(one, 1800, 900, of(0.55f))
         assertEquals(2, two.size)
-        assertEquals(two, MirrorFit.grid(MirrorFit.Fit(a, 2.4f), two))
-        assertEquals(one, MirrorFit.grid(MirrorFit.Fit(a, 1.6f), two))
+        assertEquals(two, MirrorFit.grid(two, 1800, 900, of(0.45f)))
+        assertEquals(one, MirrorFit.grid(two, 1800, 900, of(0.3f)))
+        assertEquals("nothing in view", two, MirrorFit.grid(two, 1800, 900) { null })
+        assertEquals(MirrorFit.GRIDS.last(), MirrorFit.grid(one, 1800, 900, of(1000f)))
+    }
+
+    @Test
+    fun `what is shown across two parts isn't broken where they meet`() {
+        // As on 29 December 2026: the Netflix window 32 degrees wide, 962 by 526.
+        val w = 962
+        val h = 526
+        var worst = 0f
+        var off = 0f
+        for (curve in listOf(0f, 0.4f)) for (yaw in listOf(0f, -4f, -8f, 12f)) for (pitch in listOf(0f, 6f)) for (roll in listOf(0f, 0.05f)) {
+            val p = ahead.copy(widthDeg = 32f, heightDeg = 17.7f, curve = curve)
+            val view = projection * Mat4.rotation((Quat.fromYawPitch(yaw, pitch) * Quat.axisAngle(Vec3(0f, 0f, 1f), roll)).conjugate())
+            val (g, fit) = placed(p, view, w, h, MirrorFit.INSET_PX)
+            val parts = MirrorFit.parts(w, h, g.columns, g.rows).mapNotNull { part -> fit(part)?.let { part to it.affine } }
+            for ((a, fa) in parts) for ((b, fb) in parts) {
+                val joint = when {
+                    a.right == b.left && a.top == b.top -> (0..10).map { a.right to a.top + (a.bottom - a.top) * it / 10f }
+                    a.bottom == b.top && a.left == b.left -> (0..10).map { a.left + (a.right - a.left) * it / 10f to a.bottom }
+                    else -> continue
+                }
+                for ((x, y) in joint) if (whole.holds(fa.x(x, y), fa.y(x, y))) {
+                    worst = maxOf(worst, hypot(fa.x(x, y) - fb.x(x, y), fa.y(x, y) - fb.y(x, y)))
+                    val at = MirrorFit.project(view, whole, PanelCurve.point(p, (x / w - 0.5f) * (1f - 2f * MirrorFit.INSET_PX / w), (0.5f - y / h) * (1f - 2f * MirrorFit.INSET_PX / h)))!!
+                    off = maxOf(off, hypot(fa.x(x, y) - at.first, fa.y(x, y) - at.second))
+                }
+            }
+        }
+        println("worst break between two parts $worst px, furthest from its true place $off px")
+        assertTrue("broken by $worst px", worst < 1.8f)
+        assertTrue("$off px out of place", off < 5f)
     }
 
     @Test
@@ -171,7 +203,7 @@ class MirrorFitTest {
             fun view(more: Float) = projection *
                 Mat4.rotation((Quat.fromYawPitch(yaw + more, pitch + more) * Quat.axisAngle(Vec3(0f, 0f, 1f), roll + Math.toRadians(more.toDouble()).toFloat())).conjugate())
             // Two degrees: two frames of a quick turn, 60 degrees a second.
-            val g = MirrorFit.grid(MirrorFit.fit(p, view(0f), whole, 1786, 976, MirrorFit.Part(0f, 0f, 1786f, 976f)), MirrorFit.GRIDS.first())
+            val g = placed(p, view(0f), 1786, 976, 0f).first
             if (g.size == 1) continue
             before = maxOf(before, gap(p, view(0f), view(2f), g) { it })
             val now = gap(p, view(0f), view(2f), g) { MirrorFit.drawn(it, 1786, 976) }
@@ -201,8 +233,8 @@ class MirrorFitTest {
                 val py = (f.a * (y - f.ty) - f.c * (x - f.tx)) / det
                 px >= part.left - 0.5f && px <= part.right + 0.5f && py >= part.top - 0.5f && py <= part.bottom + 0.5f
             }
-            val g = MirrorFit.grid(fit(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), MirrorFit.INSET_PX), MirrorFit.GRIDS.first())
-            val fits = MirrorFit.parts(w, h, g.columns, g.rows).mapNotNull { part -> fit(part, MirrorFit.INSET_PX)?.let { MirrorFit.drawn(part, w, h) to it.affine } }
+            val (g, place) = placed(p, view, w, h, MirrorFit.INSET_PX)
+            val fits = MirrorFit.parts(w, h, g.columns, g.rows).mapNotNull { part -> place(part)?.let { MirrorFit.drawn(part, w, h) to it.affine } }
             for ((d, f) in fits) for (i in 0..20) {
                 val x = d.left + (d.right - d.left) * i / 20f
                 val y = d.top + (d.bottom - d.top) * i / 20f
@@ -211,7 +243,7 @@ class MirrorFitTest {
             }
             for ((a, b) in fits.zip(fits.drop(1)).take(g.columns - 1)) steps = maxOf(steps, abs(a.second.y(b.first.left, 0f) - b.second.y(b.first.left, 0f)))
         }
-        assertTrue("there were steps to cover: $steps", steps > 2f)
+        assertTrue("there were steps to cover: $steps", steps > 0.5f)
     }
 
     @Test
