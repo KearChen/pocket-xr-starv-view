@@ -592,7 +592,7 @@
     </plurals>
     <string name="hands_could_not_save">Не удалось сохранить модель</string>
     <string name="hands_download_failed">Ошибка скачивания: %1$s</string>
-    <string name="hands_no_camera">У этих очков нет камеры для отслеживания рук (она есть у XREAL Aura, у XREAL One с XREAL Eye и у VITURE Luma Pro, Luma Ultra и Beast). Трекпад и Пространственная мышь работают как обычно.</string>
+    <string name="hands_no_camera">У этих очков нет камеры для отслеживания рук (она есть у XREAL Aura, у XREAL One с XREAL Eye и у VITURE Luma Pro, Luma Ultra и Beast, но не у Phantom Beast). Трекпад и Пространственная мышь работают как обычно.</string>
     <string name="hands_needs_camera_permission">Разрешение на камеру (Android требует его перед доступом к USB-камере)</string>
     <string name="hands_needs_usb_access">Доступ по USB к %1$s</string>
     <string name="hands_needs_model">Скачать модель рук MediaPipe (около 7,5 МБ, один раз)</string>
@@ -1127,6 +1127,11 @@
     <string name="spatial_head_searching">Ищем USB-сеть очков.</string>
     <string name="spatial_head_no_network">Нет USB-сети к очкам. Android показывает: %1$s. Возможно, %2$s не поднял интерфейс NCM или ECM очков.</string>
     <string name="spatial_head_no_networks">нет сетей</string>
+    <string name="spatial_head_one_no_network">USB-сеть очков выключена. Отслеживание головы идёт через неё, поэтому пока окна поворачиваются вместе с головой.</string>
+    <string name="spatial_head_one_net_access">Разрешите доступ к USB, когда Android спросит, чтобы Pocket XR мог её включить. Если Android не спрашивает, отключите очки и подключите их снова.</string>
+    <string name="spatial_head_one_net_already_on">Очки сообщают, что сеть включена, но телефон её не видит. Отключите их и подключите снова.</string>
+    <string name="spatial_head_one_net_not_back">Pocket XR попросил очки включить сеть, но она не появилась. Отключите их и подключите снова.</string>
+    <string name="spatial_head_one_net_failed">Pocket XR не смог попросить очки включить сеть. Отключите их и подключите снова.</string>
     <string name="spatial_head_hid_glasses">Эти очки (USB %1$04X:%2$04X) передают отслеживание головы по USB HID, как семейство XREAL Air, а не по USB-сети. Pocket XR читает его по HID только на Air, Air 2, Air 2 Pro и Air 2 Ultra, поэтому на этих очках отслеживание головы пока недоступно; Пространство остаётся привязанным к голове. Интерфейсы USB: %3$s.</string>
     <string name="spatial_head_none_listed">нет в списке</string>
     <string name="spatial_head_viture_beast_off">Отслеживание головы VITURE выключено для VITURE Beast (USB %1$04X:%2$04X), поэтому Пространство остаётся перед вами и поворачивается вместе с головой. Включите отслеживание головы VITURE на экране отслеживания головы, чтобы осматривать Пространство.</string>
