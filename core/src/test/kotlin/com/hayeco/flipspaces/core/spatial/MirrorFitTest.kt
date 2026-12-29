@@ -78,6 +78,9 @@ class MirrorFitTest {
     @Test
     fun `in parts, a window off to one side has its far edge taller, as in the Space`() {
         val big = ahead.copy(widthDeg = 40f, heightDeg = 22.5f)
+        // Parts out of view aren't placed, so the view here holds all of it.
+        val whole = MirrorFit.Viewport(-1920, -1080, 5760, 3240, 1080)
+        val projection = Mat4.perspective(73.6f, 16f / 9f, 0.05f, 100f)
         val viewProj = projection * Mat4.rotation(Quat.fromYawPitch(-15f, 0f).conjugate())
         val part = MirrorFit.Part(0f, 0f, 1786f, 976f)
         val one = requireNotNull(MirrorFit.fit(big, viewProj, whole, 1786, 976, part))
@@ -102,7 +105,7 @@ class MirrorFitTest {
         val sizes = listOf(0f, -4f, -8f, -15f).map { yaw ->
             val viewProj = projection * Mat4.rotation(Quat.fromYawPitch(yaw, 0f).conjugate())
             val g = MirrorFit.grid(MirrorFit.fit(big, viewProj, whole, 1786, 976, part), MirrorFit.GRIDS.first())
-            val fits = MirrorFit.parts(1786, 976, g.columns, g.rows).map { requireNotNull(MirrorFit.fit(big, viewProj, whole, 1786, 976, it)) }
+            val fits = MirrorFit.parts(1786, 976, g.columns, g.rows).mapNotNull { MirrorFit.fit(big, viewProj, whole, 1786, 976, it) }
             if (g != MirrorFit.GRIDS.last()) assertTrue("$yaw: ${fits.maxOf { it.skew }}", fits.maxOf { it.skew } < 3.5f)
             g.size
         }
@@ -135,11 +138,11 @@ class MirrorFitTest {
     private fun gap(p: SpacePanel, view: Mat4, older: Mat4, g: MirrorFit.Grid, cut: (MirrorFit.Part) -> MirrorFit.Part): Float {
         val w = 1786
         val h = 976
-        val tiles = MirrorFit.parts(w, h, g.columns, g.rows).map { part ->
+        val tiles = MirrorFit.parts(w, h, g.columns, g.rows).mapNotNull { part ->
             val x = (part.left + part.right) / 2f
             val y = (part.top + part.bottom) / 2f
-            val old = requireNotNull(MirrorFit.fit(p, older, whole, w, h, part)).affine
-            val up = requireNotNull(MirrorFit.fit(p, view, whole, w, h, part)).affine.upright(x, y)
+            val old = (MirrorFit.fit(p, older, whole, w, h, part) ?: return@mapNotNull null).affine
+            val up = (MirrorFit.fit(p, view, whole, w, h, part) ?: return@mapNotNull null).affine.upright(x, y)
             val tilt = old.within(old.upright(x, y))
             Triple(cut(part), up, tilt)
         }
@@ -155,7 +158,8 @@ class MirrorFitTest {
         val rows = (1 until g.rows).flatMap { r -> (1..199).map { w * it / 200f to h * r / g.rows.toFloat() } }
         // A little to either side too: where two parts have moved apart, the hole is not always on the joint itself.
         return (columns + rows).flatMap { (x, y) -> listOf(-3f, 0f, 3f).flatMap { o -> listOf(x + o to y, x to y + o) } }
-            .maxOf { (x, y) -> outside(requireNotNull(MirrorFit.project(view, whole, PanelCurve.point(p, x / w - 0.5f, 0.5f - y / h)))) }
+            .mapNotNull { (x, y) -> MirrorFit.project(view, whole, PanelCurve.point(p, x / w - 0.5f, 0.5f - y / h))?.takeIf { whole.holds(it.first, it.second) } }
+            .maxOfOrNull { outside(it) } ?: -99f
     }
 
     @Test
@@ -187,10 +191,10 @@ class MirrorFitTest {
         for (curve in listOf(0f, 0.4f)) for (size in listOf(30f, 40f)) for (yaw in listOf(-15f, -5f, 0f, 10f, 20f)) for (roll in listOf(0f, 0.15f)) {
             val p = ahead.copy(widthDeg = size, heightDeg = size * h / w, curve = curve)
             val view = projection * Mat4.rotation((Quat.fromYawPitch(yaw, 4f) * Quat.axisAngle(Vec3(0f, 0f, 1f), roll)).conjugate())
-            fun fit(part: MirrorFit.Part, inset: Float) = requireNotNull(MirrorFit.fit(p, view, whole, w, h, part, inset))
-            val bars = MirrorFit.bars(w, h, PanelCurve.isCurved(p))
+            fun fit(part: MirrorFit.Part, inset: Float) = MirrorFit.fit(p, view, whole, w, h, part, inset)
+            val bars = MirrorFit.bars(w, h, PanelCurve.isCurved(p) || MirrorFit.wide(p))
             assertTrue(bars.size <= MirrorFit.BARS)
-            val black = bars.map { it to fit(it, 0f).affine }
+            val black = bars.mapNotNull { b -> fit(b, 0f)?.let { b to it.affine } }
             fun inBar(x: Float, y: Float) = black.any { (part, f) ->
                 val det = f.a * f.d - f.b * f.c
                 val px = (f.d * (x - f.tx) - f.b * (y - f.ty)) / det
@@ -198,16 +202,52 @@ class MirrorFitTest {
                 px >= part.left - 0.5f && px <= part.right + 0.5f && py >= part.top - 0.5f && py <= part.bottom + 0.5f
             }
             val g = MirrorFit.grid(fit(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), MirrorFit.INSET_PX), MirrorFit.GRIDS.first())
-            val fits = MirrorFit.parts(w, h, g.columns, g.rows).map { MirrorFit.drawn(it, w, h) to fit(it, MirrorFit.INSET_PX).affine }
+            val fits = MirrorFit.parts(w, h, g.columns, g.rows).mapNotNull { part -> fit(part, MirrorFit.INSET_PX)?.let { MirrorFit.drawn(part, w, h) to it.affine } }
             for ((d, f) in fits) for (i in 0..20) {
                 val x = d.left + (d.right - d.left) * i / 20f
                 val y = d.top + (d.bottom - d.top) * i / 20f
                 val edge = listOfNotNull((x to 0f).takeIf { d.top == 0f }, (x to h.toFloat()).takeIf { d.bottom == h.toFloat() }, (0f to y).takeIf { d.left == 0f }, (w.toFloat() to y).takeIf { d.right == w.toFloat() })
-                for ((ex, ey) in edge) assertTrue("edge at $ex, $ey shows: curve $curve, $size wide, yaw $yaw, roll $roll, $g", inBar(f.x(ex, ey), f.y(ex, ey)))
+                for ((ex, ey) in edge) if (whole.holds(f.x(ex, ey), f.y(ex, ey))) assertTrue("edge at $ex, $ey shows: curve $curve, $size wide, yaw $yaw, roll $roll, $g", inBar(f.x(ex, ey), f.y(ex, ey)))
             }
             for ((a, b) in fits.zip(fits.drop(1)).take(g.columns - 1)) steps = maxOf(steps, abs(a.second.y(b.first.left, 0f) - b.second.y(b.first.left, 0f)))
         }
         assertTrue("there were steps to cover: $steps", steps > 2f)
+    }
+
+    @Test
+    fun `looking away, no part is drawn across the view`() {
+        val w = 1786
+        val h = 976
+        var worst = 0f
+        var seen = 0
+        for (curve in listOf(0f, 0.4f)) for (size in listOf(30f, 55f, 90f)) for (away in -95..95 step 5) for (up in listOf(true, false)) {
+            val p = ahead.copy(widthDeg = size, heightDeg = size * h / w, curve = curve)
+            val head = if (up) Quat.fromYawPitch(0f, away.toFloat()) else Quat.fromYawPitch(away.toFloat(), 0f)
+            val view = projection * Mat4.rotation(head.conjugate())
+            val parts = MirrorFit.parts(w, h, 8, 3).map { it to MirrorFit.INSET_PX } + MirrorFit.bars(w, h, PanelCurve.isCurved(p) || MirrorFit.wide(p)).map { it to 0f }
+            for ((part, inset) in parts) {
+                val fit = MirrorFit.fit(p, view, whole, w, h, part, inset)
+                if (fit == null) {
+                    // Nothing that is in view may go missing.
+                    val mid = MirrorFit.project(view, whole, PanelCurve.point(p, (part.left + part.right) / 2f / w - 0.5f, 0.5f - (part.top + part.bottom) / 2f / h))
+                    assertTrue("a part in view is hidden: $size wide, $away away, up $up, $part", mid == null || !whole.holds(mid.first, mid.second))
+                    continue
+                }
+                val f = fit.affine
+                for (i in 0..10) for (j in 0..10) {
+                    val x = part.left + (part.right - part.left) * i / 10f
+                    val y = part.top + (part.bottom - part.top) * j / 10f
+                    val at = f.x(x, y) to f.y(x, y)
+                    if (!whole.holds(at.first, at.second)) continue
+                    seen++
+                    val u = (x / w - 0.5f) * (1f - 2f * inset / w)
+                    val v = (0.5f - y / h) * (1f - 2f * inset / h)
+                    val true_ = MirrorFit.project(view, whole, PanelCurve.point(p, u, v))
+                    worst = maxOf(worst, if (true_ == null) 9999f else hypot(true_.first - at.first, true_.second - at.second))
+                }
+            }
+        }
+        assertTrue("$seen spots, one is drawn $worst px from where it is", seen > 1000 && worst < 120f)
     }
 
     @Test

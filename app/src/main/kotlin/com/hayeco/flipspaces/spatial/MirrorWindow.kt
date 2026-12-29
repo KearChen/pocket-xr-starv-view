@@ -146,10 +146,10 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     /**
      * What eye [i] shows, for the next [apply], in as few parts as its perspective needs ([MirrorFit.grid]).
-     * [fitOf] says where a part goes, the picture that many pixels smaller on each side, null hides it. [curved] is the
-     * window's shape. [cursorAt] is in the window's [w] by [h] pixels.
+     * [fitOf] says where a part goes, the picture that many pixels smaller on each side, null hides it. [split]: see
+     * [MirrorFit.bars]. [cursorAt] is in the window's [w] by [h] pixels.
      */
-    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, curved: Boolean, fitOf: (MirrorFit.Part, Float) -> MirrorFit.Fit?) {
+    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, split: Boolean, fitOf: (MirrorFit.Part, Float) -> MirrorFit.Fit?) {
         val e = eyes.getOrNull(i) ?: return
         e.viewport = v
         val top = v.surfaceHeight - v.y - v.height
@@ -180,7 +180,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
             transaction.setAlpha(t.placed, alpha.coerceIn(0f, 1f))
             tilt(MirrorFit.BARS + n, i, tilt ?: UPRIGHT)
         }
-        val bars = if (tilts && any) MirrorFit.bars(w, h, curved) else emptyList()
+        val bars = if (tilts && any) MirrorFit.bars(w, h, split) else emptyList()
         e.bars.forEachIndexed { n, bar ->
             val part = bars.getOrNull(n)
             val fit = part?.let { fitOf(it, 0f) }?.affine

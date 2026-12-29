@@ -41,6 +41,17 @@ object MirrorFit {
             val top = surfaceHeight - y - height
             return px >= x && px < x + width && py >= top && py < top + height
         }
+
+        /** Whether a point is within [views] of this eye's widths of its middle. */
+        fun near(px: Float, py: Float, views: Float): Boolean =
+            abs(px - x - width / 2f) <= views * width && abs(py - (surfaceHeight - y - height / 2f)) <= views * width
+
+        /** Whether a rectangle reaches this eye's part, or comes close to it. */
+        fun meets(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+            val by = width * 0.1f
+            val upper = surfaceHeight - y - height
+            return right >= x - by && left <= x + width + by && bottom >= upper - by && top <= upper + height + by
+        }
     }
 
     /** [point] on the surface in pixels, y down, or null when it is behind the eye. */
@@ -118,10 +129,11 @@ object MirrorFit {
      * Black bars over the picture's outer edge, in the window's pixels. Each part ends on a slightly different line, 3 to 6
      * pixels apart where two meet off to one side, so the edge had steps (Mike, 29 December 2026: "the border around the
      * netflix window seems a little jagged"). The picture is drawn [INSET_PX] smaller and a bar from [BAR_FROM_PX] to
-     * [BAR_TO_PX] cuts it straight, inside the Space's own smooth rim. A curved window's top and bottom take several bars.
+     * [BAR_TO_PX] cuts it straight, inside the Space's own smooth rim. With [split], for a window that is curved or
+     * [wide], its top and bottom take several bars.
      */
-    fun bars(w: Int, h: Int, curved: Boolean): List<Part> {
-        val n = if (curved) BARS_ACROSS else 1
+    fun bars(w: Int, h: Int, split: Boolean): List<Part> {
+        val n = if (split) BARS_ACROSS else 1
         val l = BAR_FROM_PX
         val r = w - BAR_FROM_PX
         val t = BAR_FROM_PX
@@ -135,6 +147,9 @@ object MirrorFit {
         return listOf(Part(l, t, l + thick, b), Part(r - thick, t, r, b)) + across
     }
 
+    /** So wide that one end of a long bar can be too far round to draw while the other is in view. */
+    fun wide(panel: SpacePanel): Boolean = panel.widthDeg > 40f
+
     const val INSET_PX = 12f
     private const val BAR_FROM_PX = 3f
     private const val BAR_TO_PX = 19f
@@ -147,7 +162,14 @@ object MirrorFit {
         fit(panel, viewProj, v, widthPx, heightPx, Part(0f, 0f, widthPx.toFloat(), heightPx.toFloat()))?.affine
 
     /**
-     * The same for one [part] of the picture, still in the whole picture's pixels. With [insetPx] the picture is drawn that
+     * A corner further out than this many times the view's width is some 70 degrees or more to the side. Near 90 it is
+     * projected thousands of pixels away, and the parallelogram through it was drawn right across the view (Mike, 29
+     * December 2026: "when i look up, the netflix window has streaks beaming right near my eyes across me").
+     */
+    private const val FAR_VIEWS = 3f
+
+    /**
+     * Null when the part is out of view. The same for one [part] of the picture, still in the whole picture's pixels. With [insetPx] the picture is drawn that
      * much smaller on every side, the window keeping its size.
      */
     fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part, insetPx: Float = 0f): Fit? {
@@ -161,6 +183,13 @@ object MirrorFit {
         val tr = corner(part.right, part.top) ?: return null
         val bl = corner(part.left, part.bottom) ?: return null
         val br = corner(part.right, part.bottom) ?: return null
+        val far = listOf(tl, tr, bl, br)
+        if (far.any { !v.near(it.first, it.second, FAR_VIEWS) }) return null
+        val left = far.minOf { it.first }
+        val right = far.maxOf { it.first }
+        val top = far.minOf { it.second }
+        val bottom = far.maxOf { it.second }
+        if (!v.meets(left, top, right, bottom)) return null
         // The part's two edges as the mean of its opposite sides, about the mean of its corners.
         val a = (tr.first - tl.first + br.first - bl.first) / 2f / w
         val c = (tr.second - tl.second + br.second - bl.second) / 2f / w

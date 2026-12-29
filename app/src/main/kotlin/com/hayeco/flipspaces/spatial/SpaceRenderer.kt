@@ -6161,7 +6161,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 else com.hayeco.flipspaces.core.spatial.MirrorFit.Viewport(eye.x, eye.y, eye.width, eye.height, viewport.surfaceHeight)
                 val projection = at?.let { it.crop() * baseProjection } ?: baseProjection
                 val viewProj = if (eye.offset == Vec3.ZERO) projection * view else projection * Mat4.translation(-(eye.offset * k)) * view
-                m.place(i, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height), PanelCurve.isCurved(panel)) { part, inset ->
+                m.place(i, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height), PanelCurve.isCurved(panel) || com.hayeco.flipspaces.core.spatial.MirrorFit.wide(panel)) { part, inset ->
                     com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height, part, inset)
                 }
             }
