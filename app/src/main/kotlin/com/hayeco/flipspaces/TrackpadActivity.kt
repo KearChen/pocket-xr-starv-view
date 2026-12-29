@@ -496,6 +496,8 @@ open class TrackpadActivity : Activity(), PadHost {
         super.onResume()
         resumed = true
         com.hayeco.flipspaces.pointer.PointerSetupNeed.trackpadInFront = true
+        // Unreleased: back from Android's "Install unknown apps" page, the add-on's install goes on here too.
+        com.hayeco.flipspaces.platform.AddonInstaller.resumed(this)
         // 0.5.67: the cover and the open phone share one pad choice; a change made on the other screen is taken up here.
         val saved = prefs.settings.mode.let { if (it == PadMode.SPATIAL_MOUSE && rotation == null) PadMode.VERTICAL else it }
         if (saved != settings.mode) {

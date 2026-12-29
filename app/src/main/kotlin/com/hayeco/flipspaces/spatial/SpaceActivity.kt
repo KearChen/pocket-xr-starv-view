@@ -180,6 +180,7 @@ class SpaceActivity : Activity() {
         main.removeCallbacks(protectedCheck)
         protectedOver = null
         SpaceSession.protectedOver = null
+        filmHoldsLink(false)
         SpaceSession.closeProtected = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone("the Space is in front of $pkg")
         if (::view.isInitialized) com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
@@ -634,6 +635,21 @@ class SpaceActivity : Activity() {
      * Space is held in front again. Watched apart from the pointer hand-over, which a stop of the Space ends.
      */
     private var protectedOver: String? = null
+
+    /**
+     * Cinema mode (Mike's Flip 7 + Aura, 29 December 2026: no route to the glasses while Netflix was full screen): the
+     * Space stops behind the app, head tracking stops with it, and that switches off the phone's USB network to the
+     * glasses, which their own anchor and the way back to 3D are asked over. So the app keeps head tracking's hold until
+     * it is gone. The Aura only, as the anchor is ([GlassesDisplayControl]).
+     */
+    private fun filmHoldsLink(on: Boolean) {
+        val want = on && SpaceStore(this).model == com.hayeco.flipspaces.core.spatial.GlassesModel.AURA
+        if (want == filmHold) return
+        filmHold = want
+        Log.i(MODE_TAG, "cinema mode: the link to the glasses is ${if (want) "kept for the full screen app" else "let go of"}")
+        if (want) HeadTracker.acquire(this) else HeadTracker.release()
+    }
+    private var filmHold = false
     private var protectedSeen = false
 
     /** Unreleased: the protected app's own task was seen shown on the glasses, and how many checks in a row found it hidden since. */
@@ -650,6 +666,7 @@ class SpaceActivity : Activity() {
         protectedMisses = 0
         // 1.6.22: the mouse is let go of, so DeX's own arrow moves and clicks in the app (no add-on needed).
         SpaceSession.protectedOver = packageName
+        filmHoldsLink(true)
         SpaceSession.closeProtected = ::closeProtectedApp
         com.hayeco.flipspaces.pointer.MouseRoute.release(view)
         Log.i(MODE_TAG, "$label full screen: the mouse is not captured by the Space meanwhile, so DeX's own arrow can click in it")
@@ -822,6 +839,7 @@ class SpaceActivity : Activity() {
         protectedShown = false
         protectedHiddenChecks = 0
         SpaceSession.protectedOver = null
+        filmHoldsLink(false)
         SpaceSession.closeProtected = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone(what)
         flatDone(pkg, what)
@@ -1904,6 +1922,7 @@ class SpaceActivity : Activity() {
         main.removeCallbacks(protectedCheck)
         protectedOver = null
         SpaceSession.protectedOver = null
+        filmHoldsLink(false)
         SpaceSession.closeProtected = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone("the Space closed")
         if (com.hayeco.flipspaces.pcvr.AlvrBridge.available) pcVrStatus.stop()

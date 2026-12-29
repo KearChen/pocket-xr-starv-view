@@ -1011,7 +1011,8 @@ object GlassesDisplayControl {
         }
         opening = false
         if (opened == null) {
-            openBackoffMs = (openBackoffMs * 2).coerceIn(1000L, 30_000L)
+            // Cinema mode: an app full screen waits for the anchor, so the link is looked for more often.
+            openBackoffMs = (openBackoffMs * 2).coerceIn(1000L, if (SpaceSession.protectedOver != null) 4_000L else 30_000L)
             nextOpenMs = SystemClock.elapsedRealtime() + openBackoffMs
             Log.i(TAG, "display control link not opened: $how; tried again in ${openBackoffMs / 1000} s")
             return
