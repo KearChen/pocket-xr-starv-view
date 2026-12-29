@@ -33,8 +33,13 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         var on = false
     }
 
+    /** One black bar over the picture's edge ([MirrorFit.bars]): a small black picture, [black], stretched to its size. */
+    private class Bar(val placed: SurfaceControl, val tilted: SurfaceControl, val black: SurfaceControl) {
+        var on = false
+    }
+
     /** One eye: [root] is cropped to the eye's part of the surface. The first tiles, as many as [grid] has parts, are in use. */
-    private class Eye(val root: SurfaceControl, val tiles: List<Tile>, val cursor: SurfaceControl) {
+    private class Eye(val root: SurfaceControl, val tiles: List<Tile>, val bars: List<Bar>, val cursor: SurfaceControl) {
         var viewport = MirrorFit.Viewport(0, 0, 0, 0, 0)
         var grid = MirrorFit.GRIDS.last()
         var cutFor: Triple<Int, Int, MirrorFit.Grid>? = null
@@ -55,20 +60,34 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         val cursor = SurfaceControl.Builder().setName("Pocket XR cursor $i").setParent(root)
             .setBufferSize(CURSOR_PX, CURSOR_PX).setFormat(PixelFormat.TRANSLUCENT).build()
         drawCursor(cursor)
-        transaction.setLayer(root, 1).setLayer(cursor, 1)
-        Eye(root, tiles, cursor)
+        val bars = (0 until MirrorFit.BARS).map { n ->
+            val placed = layer("edge $i.$n", root)
+            val tilted = layer("edge tilt $i.$n", placed)
+            val black = SurfaceControl.Builder().setName("Pocket XR edge black $i.$n").setParent(tilted)
+                .setBufferSize(BLACK_PX, BLACK_PX).setFormat(PixelFormat.OPAQUE).build()
+            fillBlack(black)
+            transaction.setLayer(placed, 1).setVisibility(black, true).setVisibility(tilted, true).setVisibility(placed, false)
+            Bar(placed, tilted, black)
+        }
+        transaction.setLayer(root, 1).setLayer(cursor, 2)
+        Eye(root, tiles, bars, cursor)
     }
 
     val eyeCount: Int get() = eyes.size
 
     /** The panel service has the tilt layers; until then, and when it won't, the window stays upright. */
     @Volatile private var tilts = false
-    private val sent = FloatArray(eyes.size * TILES * 6)
-    private val next = FloatArray(eyes.size * TILES * 6)
+    private val sent = FloatArray(eyes.size * (MirrorFit.BARS + TILES) * 6)
+    private val next = FloatArray(eyes.size * (MirrorFit.BARS + TILES) * 6)
+
+    /** The window is up here, so the Space's own copy of it, larger than this one, is drawn black. */
+    val showing: Boolean get() = shown
 
     init {
         transaction.apply()
-        PanelHost.holdLayers(displayId, (0 until TILES).flatMap { n -> eyes.map { it.tiles[n].tilted } }) { why ->
+        // The bars first: the tiles after them are sent only as far as they are in use.
+        val held = (0 until MirrorFit.BARS).flatMap { n -> eyes.map { it.bars[n].tilted } } + (0 until TILES).flatMap { n -> eyes.map { it.tiles[n].tilted } }
+        PanelHost.holdLayers(displayId, held) { why ->
             tilts = why == null
             Log.i(TAG, "mirrored window: display $displayId tilts with the head: ${why ?: "yes"}")
         }
@@ -127,20 +146,23 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     /**
      * What eye [i] shows, for the next [apply], in as few parts as its perspective needs ([MirrorFit.grid]).
-     * [fitOf] says where a part goes, null hides it. [cursorAt] is in the window's [w] by [h] pixels.
+     * [fitOf] says where a part goes, the picture that many pixels smaller on each side, null hides it. [curved] is the
+     * window's shape. [cursorAt] is in the window's [w] by [h] pixels.
      */
-    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, fitOf: (MirrorFit.Part) -> MirrorFit.Fit?) {
+    fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, curved: Boolean, fitOf: (MirrorFit.Part, Float) -> MirrorFit.Fit?) {
         val e = eyes.getOrNull(i) ?: return
         e.viewport = v
         val top = v.surfaceHeight - v.y - v.height
         if (Build.VERSION.SDK_INT >= 33) transaction.setCrop(e.root, Rect(v.x, top, v.x + v.width, top + v.height))
-        val whole = fitOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()))
+        // A lone upright picture (no tilt to be had) has no steps to cover.
+        val inset = if (tilts) MirrorFit.INSET_PX else 0f
+        val whole = fitOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), inset)
         // Without the tilt or a crop (Android 12 and older) parts would not meet.
         e.grid = if (tilts && Build.VERSION.SDK_INT >= 33) MirrorFit.grid(whole, e.grid) else MirrorFit.GRIDS.first()
         cut(e, w, h)
         var any = false
         e.tiles.forEachIndexed { n, t ->
-            val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part)
+            val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part, inset)
             // From here in the pixels of what the tile draws, its top left corner at 0, 0.
             val (left, top0) = t.drawn
             val full = fit?.affine?.let { it.copy(tx = it.x(left, top0), ty = it.y(left, top0)) }
@@ -156,16 +178,38 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
             transaction.setScale(t.placed, up.a, up.d)
             transaction.setPosition(t.placed, up.tx, up.ty)
             transaction.setAlpha(t.placed, alpha.coerceIn(0f, 1f))
-            (tilt ?: UPRIGHT).let {
-                val at = (n * eyes.size + i) * 6
-                next[at] = it.a; next[at + 1] = it.b; next[at + 2] = it.c; next[at + 3] = it.d; next[at + 4] = it.tx; next[at + 5] = it.ty
+            tilt(MirrorFit.BARS + n, i, tilt ?: UPRIGHT)
+        }
+        val bars = if (tilts && any) MirrorFit.bars(w, h, curved) else emptyList()
+        e.bars.forEachIndexed { n, bar ->
+            val part = bars.getOrNull(n)
+            val fit = part?.let { fitOf(it, 0f) }?.affine
+            if (bar.on != (fit != null)) {
+                bar.on = fit != null
+                transaction.setVisibility(bar.placed, bar.on)
             }
+            if (part == null || fit == null) return@forEachIndexed
+            val wide = part.right - part.left
+            val tall = part.bottom - part.top
+            val full = fit.copy(tx = fit.x(part.left, part.top), ty = fit.y(part.left, part.top))
+            val up = full.upright(wide / 2f, tall / 2f)
+            transaction.setScale(bar.placed, up.a, up.d)
+            transaction.setPosition(bar.placed, up.tx, up.ty)
+            transaction.setAlpha(bar.placed, alpha.coerceIn(0f, 1f))
+            transaction.setScale(bar.black, wide / BLACK_PX, tall / BLACK_PX)
+            tilt(n, i, full.within(up))
         }
         transaction.setVisibility(e.root, any)
         val spot = cursorAt?.let { (x, y) -> tileAt(e, x, y)?.fit?.let { Pair(it.x(x, y), it.y(x, y)) } }
         transaction.setVisibility(e.cursor, spot != null)
         spot?.let { transaction.setPosition(e.cursor, it.first + CURSOR_GAP_PX, it.second + CURSOR_GAP_PX) }
         if (any) shown = true
+    }
+
+    /** The tilt of held layer [n] of eye [i], sent with [apply]. */
+    private fun tilt(n: Int, i: Int, t: MirrorFit.Affine) {
+        val at = (n * eyes.size + i) * 6
+        next[at] = t.a; next[at + 1] = t.b; next[at + 2] = t.c; next[at + 3] = t.d; next[at + 4] = t.tx; next[at + 5] = t.ty
     }
 
     /**
@@ -175,7 +219,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
     fun apply(presentNs: Long, withFrame: (SurfaceControl.Transaction) -> Boolean) {
         logParts()
         // Only the tiles in use: the service sets as many layers as it is sent.
-        val used = eyes.maxOf { it.grid.size } * eyes.size * 6
+        val used = (MirrorFit.BARS + eyes.maxOf { it.grid.size }) * eyes.size * 6
         if (tilts && (0 until used).any { kotlin.math.abs(next[it] - sent[it]) > if (it % 6 >= 4) 0.1f else 1e-4f }) {
             next.copyInto(sent)
             PanelHost.tiltLayers(displayId, sent.copyOf(used))
@@ -202,11 +246,19 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
     fun release() {
         runCatching {
             PanelHost.holdLayers(displayId, emptyList()) {}
-            val all = eyes.flatMap { e -> e.tiles.flatMap { listOf(it.mirror, it.part0, it.tilted, it.placed) } + e.cursor + e.root }
+            val all = eyes.flatMap { e -> e.tiles.flatMap { listOf(it.mirror, it.part0, it.tilted, it.placed) } + e.bars.flatMap { listOf(it.black, it.tilted, it.placed) } + e.cursor + e.root }
             all.forEach { if (it.isValid) transaction.reparent(it, null) }
             transaction.apply()
             all.forEach { it.release() }
         }.onFailure { Log.w(TAG, "mirrored window of display $displayId: not all released: ${it.message}") }
+    }
+
+    private fun fillBlack(sc: SurfaceControl) {
+        runCatching {
+            val surface = Surface(sc)
+            surface.lockCanvas(null).also { it.drawColor(Color.BLACK); surface.unlockCanvasAndPost(it) }
+            surface.release()
+        }.onFailure { Log.w(TAG, "mirrored window: no edge over it: ${it.message}") }
     }
 
     private fun drawCursor(sc: SurfaceControl) {
@@ -240,6 +292,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         /** This test build draws protected apps' windows this way; nothing of it is on main. */
         const val ON = true
         private const val CURSOR_PX = 32
+        private const val BLACK_PX = 16
 
         /** The live copies kept for an eye: the most parts its window is ever cut into. The ones not in use are hidden. */
         val TILES = MirrorFit.GRIDS.last().size

@@ -230,7 +230,7 @@ object GlassesDisplayControl {
                     // The glasses are black, so the phone says it. Test build only: English, and not in the string files.
                     app?.let { c ->
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(c, "No picture on the glasses. Unplug them for 15 seconds, then plug them in again.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(c, "No picture on the glasses. Unplug them, wait 5 seconds, then plug them in again.", android.widget.Toast.LENGTH_LONG).show()
                         }
                     }
                     // The glasses sit in 3D with nothing on them: 2D back over the link that is still open.

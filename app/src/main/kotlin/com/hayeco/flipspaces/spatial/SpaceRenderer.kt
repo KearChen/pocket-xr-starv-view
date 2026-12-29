@@ -5754,6 +5754,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     p.statsTex.set(listOf(line), 0xB0101418.toInt(), Look.INK, 40f)
                     drawOn(PanelCurve.rect(panel, box[0] + 0.01f, box[1] + 0.01f, box[0] + 0.45f, box[1] + 0.07f), viewProj, p.statsTex.id, windowAlpha)
                 }
+            } else if (p.mirror?.showing == true) {
+                // Test build: Android draws the picture over this, a little smaller ([MirrorWindow]).
+                colorOn(body, viewProj, floatArrayOf(0f, 0f, 0f, windowAlpha), round = bodyRounding(panel, p, windowAlpha))
             } else {
                 drawOn(body, viewProj, d.texture.id, a, matrixFor(d), footprint = !mips && store.footprintFilter, round = bodyRounding(panel, p, windowAlpha), depthOf = panel.id.takeUnless { sbs })
             }
@@ -6158,8 +6161,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 else com.hayeco.flipspaces.core.spatial.MirrorFit.Viewport(eye.x, eye.y, eye.width, eye.height, viewport.surfaceHeight)
                 val projection = at?.let { it.crop() * baseProjection } ?: baseProjection
                 val viewProj = if (eye.offset == Vec3.ZERO) projection * view else projection * Mat4.translation(-(eye.offset * k)) * view
-                m.place(i, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height)) { part ->
-                    com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height, part)
+                m.place(i, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height), PanelCurve.isCurved(panel)) { part, inset ->
+                    com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height, part, inset)
                 }
             }
             m.apply(stampNs, withFrame)

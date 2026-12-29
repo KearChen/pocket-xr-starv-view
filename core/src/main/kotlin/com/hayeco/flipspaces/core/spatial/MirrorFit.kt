@@ -114,16 +114,49 @@ object MirrorFit {
     /** A late tilt moves a part's edges by its angle times the part's size. */
     private const val OVERLAP_SHARE = 0.035f
 
+    /**
+     * Black bars over the picture's outer edge, in the window's pixels. Each part ends on a slightly different line, 3 to 6
+     * pixels apart where two meet off to one side, so the edge had steps (Mike, 29 December 2026: "the border around the
+     * netflix window seems a little jagged"). The picture is drawn [INSET_PX] smaller and a bar from [BAR_FROM_PX] to
+     * [BAR_TO_PX] cuts it straight, inside the Space's own smooth rim. A curved window's top and bottom take several bars.
+     */
+    fun bars(w: Int, h: Int, curved: Boolean): List<Part> {
+        val n = if (curved) BARS_ACROSS else 1
+        val l = BAR_FROM_PX
+        val r = w - BAR_FROM_PX
+        val t = BAR_FROM_PX
+        val b = h - BAR_FROM_PX
+        val thick = BAR_TO_PX - BAR_FROM_PX
+        val across = (0 until n).flatMap { i ->
+            val from = l + (r - l) * i / n
+            val to = minOf(r, l + (r - l) * (i + 1) / n + if (n > 1) thick / 2f else 0f)
+            listOf(Part(from, t, to, t + thick), Part(from, b - thick, to, b))
+        }
+        return listOf(Part(l, t, l + thick, b), Part(r - thick, t, r, b)) + across
+    }
+
+    const val INSET_PX = 12f
+    private const val BAR_FROM_PX = 3f
+    private const val BAR_TO_PX = 19f
+    private const val BARS_ACROSS = 6
+    /** The most [bars] a window has. */
+    const val BARS = 2 + 2 * BARS_ACROSS
+
     /** The transform that puts a [widthPx] by [heightPx] picture on [panel], or null when a corner is behind the eye. */
     fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int): Affine? =
         fit(panel, viewProj, v, widthPx, heightPx, Part(0f, 0f, widthPx.toFloat(), heightPx.toFloat()))?.affine
 
-    /** The same for one [part] of the picture, still in the whole picture's pixels. */
-    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part): Fit? {
+    /**
+     * The same for one [part] of the picture, still in the whole picture's pixels. With [insetPx] the picture is drawn that
+     * much smaller on every side, the window keeping its size.
+     */
+    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part, insetPx: Float = 0f): Fit? {
         val w = part.right - part.left
         val h = part.bottom - part.top
         if (widthPx <= 0 || heightPx <= 0 || w <= 0f || h <= 0f) return null
-        fun corner(x: Float, y: Float) = project(viewProj, v, PanelCurve.point(panel, x / widthPx - 0.5f, 0.5f - y / heightPx))
+        val across = 1f - 2f * insetPx / widthPx
+        val down = 1f - 2f * insetPx / heightPx
+        fun corner(x: Float, y: Float) = project(viewProj, v, PanelCurve.point(panel, (x / widthPx - 0.5f) * across, (0.5f - y / heightPx) * down))
         val tl = corner(part.left, part.top) ?: return null
         val tr = corner(part.right, part.top) ?: return null
         val bl = corner(part.left, part.bottom) ?: return null

@@ -180,6 +180,37 @@ class MirrorFitTest {
     }
 
     @Test
+    fun `the bars cover the steps along the picture's edge`() {
+        val w = 1786
+        val h = 976
+        var steps = 0f
+        for (curve in listOf(0f, 0.4f)) for (size in listOf(30f, 40f)) for (yaw in listOf(-15f, -5f, 0f, 10f, 20f)) for (roll in listOf(0f, 0.15f)) {
+            val p = ahead.copy(widthDeg = size, heightDeg = size * h / w, curve = curve)
+            val view = projection * Mat4.rotation((Quat.fromYawPitch(yaw, 4f) * Quat.axisAngle(Vec3(0f, 0f, 1f), roll)).conjugate())
+            fun fit(part: MirrorFit.Part, inset: Float) = requireNotNull(MirrorFit.fit(p, view, whole, w, h, part, inset))
+            val bars = MirrorFit.bars(w, h, PanelCurve.isCurved(p))
+            assertTrue(bars.size <= MirrorFit.BARS)
+            val black = bars.map { it to fit(it, 0f).affine }
+            fun inBar(x: Float, y: Float) = black.any { (part, f) ->
+                val det = f.a * f.d - f.b * f.c
+                val px = (f.d * (x - f.tx) - f.b * (y - f.ty)) / det
+                val py = (f.a * (y - f.ty) - f.c * (x - f.tx)) / det
+                px >= part.left - 0.5f && px <= part.right + 0.5f && py >= part.top - 0.5f && py <= part.bottom + 0.5f
+            }
+            val g = MirrorFit.grid(fit(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()), MirrorFit.INSET_PX), MirrorFit.GRIDS.first())
+            val fits = MirrorFit.parts(w, h, g.columns, g.rows).map { MirrorFit.drawn(it, w, h) to fit(it, MirrorFit.INSET_PX).affine }
+            for ((d, f) in fits) for (i in 0..20) {
+                val x = d.left + (d.right - d.left) * i / 20f
+                val y = d.top + (d.bottom - d.top) * i / 20f
+                val edge = listOfNotNull((x to 0f).takeIf { d.top == 0f }, (x to h.toFloat()).takeIf { d.bottom == h.toFloat() }, (0f to y).takeIf { d.left == 0f }, (w.toFloat() to y).takeIf { d.right == w.toFloat() })
+                for ((ex, ey) in edge) assertTrue("edge at $ex, $ey shows: curve $curve, $size wide, yaw $yaw, roll $roll, $g", inBar(f.x(ex, ey), f.y(ex, ey)))
+            }
+            for ((a, b) in fits.zip(fits.drop(1)).take(g.columns - 1)) steps = maxOf(steps, abs(a.second.y(b.first.left, 0f) - b.second.y(b.first.left, 0f)))
+        }
+        assertTrue("there were steps to cover: $steps", steps > 2f)
+    }
+
+    @Test
     fun `straight ahead there is nothing to cut up for`() {
         val f = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1786, 976, MirrorFit.Part(0f, 0f, 1786f, 976f)))
         assertTrue(f.skew < 0.1f)

@@ -1136,11 +1136,12 @@ object HeadTracker {
                 synchronized(usbAsk) { usbAsk.unplugged() }
                 _usbAsksSpent.value = false
                 GlassesStart.gone()
+                GlassesNoPicture.over(context)
                 GlassesDisplayControl.usbUnplugged(device.productName ?: "XREAL glasses")
                 XbxStereo.usbUnplugged()
                 return
             }
-            if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED && com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(device.vendorId)) GlassesStart.seen(device.deviceName)
+            if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED && com.hayeco.flipspaces.core.hands.GlassesUsb.isXreal(device.vendorId)) GlassesStart.seen(context, device.deviceName)
             if (!com.hayeco.flipspaces.core.spatial.VitureImuProtocol.isViture(device.vendorId)) return
             if (!com.hayeco.flipspaces.core.spatial.VitureDevices.carriesImu(device.productId, device.productName)) return
             val name = VitureImuLink.glassesName(device)

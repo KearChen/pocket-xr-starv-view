@@ -33,12 +33,13 @@ internal object GlassesStart {
 
     /** Glasses came up on USB, or are there: starts the wait when they were not known. */
     @Synchronized
-    fun seen(name: String) {
+    fun seen(context: Context, name: String) {
         if (name == device) return
         device = name
         unplugged = false
         sinceMs = SystemClock.elapsedRealtime()
         Log.i(TAG, "XREAL glasses on USB ($name): nothing is sent to them for ${SETTLE_MS / 1000} s while they start")
+        GlassesNoPicture.attached(context)
     }
 
     @Synchronized
@@ -58,7 +59,7 @@ internal object GlassesStart {
         val usb = context.getSystemService(Context.USB_SERVICE) as? UsbManager
         val usbByMs = SystemClock.elapsedRealtime() + USB_WAIT_MS
         while (true) {
-            runCatching { usb?.deviceList?.values?.firstOrNull { GlassesUsb.isXreal(it.vendorId) } }.getOrNull()?.let { seen(it.deviceName) }
+            runCatching { usb?.deviceList?.values?.firstOrNull { GlassesUsb.isXreal(it.vendorId) } }.getOrNull()?.let { seen(context, it.deviceName) }
             if (!missing() || SystemClock.elapsedRealtime() >= usbByMs) break
             Thread.sleep(50L)
         }
