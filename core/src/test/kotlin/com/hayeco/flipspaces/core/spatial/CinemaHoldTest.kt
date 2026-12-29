@@ -77,4 +77,29 @@ class CinemaHoldTest {
         c.linkClosed()
         assertEquals(Send.HOVER, c.at(500, follow))
     }
+
+    @Test
+    fun theScreenSizeGoesInStepsAndStopsAtTheGlassesRange() {
+        assertEquals(0.9f, CinemaHold.nextSize(0.8f, 1.3f, bigger = true)!!, 0.001f)
+        assertEquals(0.8f, CinemaHold.nextSize(0.85f, 1.3f, bigger = false)!!, 0.001f)
+        assertEquals(null, CinemaHold.nextSize(0.8f, 1.3f, bigger = false))
+        assertEquals(1.3f, CinemaHold.nextSize(1.25f, 1.3f, bigger = true)!!, 0.001f)
+        assertEquals(null, CinemaHold.nextSize(1.3f, 1.3f, bigger = true))
+        // Not read yet: nothing is guessed.
+        assertEquals(null, CinemaHold.nextSize(null, null, bigger = true))
+    }
+
+    @Test
+    fun aRefusedRecenterIsKnownSoTheAnchorIsTakenAfresh() {
+        val wire = mutableListOf<ByteArray>()
+        val c = GlassesDisplayCommands(object : GlassesDisplayCommands.Io {
+            override fun send(bytes: ByteArray): Boolean = wire.add(bytes)
+            override fun log(line: String) = Unit
+        })
+        c.recenter()
+        assertFalse(c.takeRecenterRefused())
+        c.received(ControlMessage.Rpc(GlassesControl.RECENTER, GlassesWarpTest.idOf(wire.last()) and 0x7FFFFFFF, 5004L, 6))
+        assertTrue(c.takeRecenterRefused())
+        assertFalse(c.takeRecenterRefused())
+    }
 }

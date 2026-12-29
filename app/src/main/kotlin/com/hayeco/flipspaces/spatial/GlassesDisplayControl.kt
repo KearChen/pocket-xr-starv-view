@@ -519,6 +519,33 @@ object GlassesDisplayControl {
     /** Cinema mode: the Aura's own anchor for an app full screen over the Space ([com.hayeco.flipspaces.core.spatial.CinemaHold]). */
     private val cinema = com.hayeco.flipspaces.core.spatial.CinemaHold()
 
+    /** Cinema mode: an app is full screen and the glasses' link is there, so the trackpad shows its size and place buttons. */
+    val cinemaReady: Boolean get() = link != null && cinema.active && cinema.settled
+
+    /** The trackpad's Bigger and Smaller for a full screen app: the Aura's own screen size. Any thread. */
+    fun cinemaResize(bigger: Boolean) {
+        if (!cinemaReady) return
+        synchronized(lock) {
+            val to = com.hayeco.flipspaces.core.spatial.CinemaHold.nextSize(commands.screenSize, commands.screenSizeMax, bigger)
+            Log.i(TAG, "cinema mode: ${if (bigger) "Bigger" else "Smaller"} pressed, screen size ${commands.screenSize ?: "unread"} (largest ${commands.screenSizeMax ?: "unread"}) -> ${to ?: "no change"}")
+            if (to != null) commands.cinemaSize(to)
+        }
+    }
+
+    /** When the anchor is taken again after the follow of [cinemaHere], or 0. */
+    private var cinemaAgainMs = 0L
+    private const val CINEMA_FOLLOW_MS = 700L
+
+    /** The trackpad's Bring here: the screen comes to where the user looks. Refused, follow and the anchor again do it. Any thread. */
+    fun cinemaHere() {
+        if (!cinemaReady) return
+        synchronized(lock) {
+            Log.i(TAG, "cinema mode: Bring here pressed")
+            commands.takeRecenterRefused()
+            commands.recenter()
+        }
+    }
+
     /** Called with [lock] held, from [holdBeat]. The Aura only: what the One series' anchor reads as has not been seen. */
     private fun cinemaBeat(now: Long, mode: Int?, steadyBusy: Boolean) {
         val film = SpaceSession.protectedOver != null && !holdUserOnly && auraLink
@@ -536,6 +563,15 @@ object GlassesDisplayControl {
                 Log.i(TAG, "cinema mode: the full screen app is gone; the glasses go back to follow (space mode ${mode ?: "unread"})")
             }
             com.hayeco.flipspaces.core.spatial.CinemaHold.Send.NOTHING -> Unit
+        }
+        if (cinema.active && commands.takeRecenterRefused()) {
+            Log.i(TAG, "cinema mode: the glasses refused the recenter; follow, then their anchor again")
+            commands.resetSpace(now)
+            cinemaAgainMs = now + CINEMA_FOLLOW_MS
+        }
+        if (cinemaAgainMs != 0L && now >= cinemaAgainMs) {
+            cinemaAgainMs = 0L
+            if (cinema.active) commands.cinemaAnchor()
         }
         if (cinema.settled && !was) Log.i(TAG, "cinema mode: " + if (mode == com.hayeco.flipspaces.core.spatial.GlassesControl.SPACE_HOVER) "the glasses' own anchor holds ${SpaceSession.protectedOver} (${if (cinema.ours) "turned on by Pocket XR" else "the user's own"})" else "the glasses did not take their anchor; ${SpaceSession.protectedOver} moves with the head")
     }

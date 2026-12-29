@@ -369,6 +369,10 @@ object SpaceSession {
      */
     val protectedTasks: MutableMap<String, Set<Int>> = java.util.concurrent.ConcurrentHashMap()
 
+    /** Cinema mode: the name of the app [protectedOver] stands for, for the trackpad's bar. */
+    @Volatile var protectedLabel: String? = null
+        internal set
+
     @Volatile var protectedOver: String? = null
         internal set(value) {
             val changed = field != value

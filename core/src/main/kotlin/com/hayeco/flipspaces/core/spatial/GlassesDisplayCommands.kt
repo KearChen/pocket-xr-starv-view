@@ -139,6 +139,17 @@ class GlassesDisplayCommands(private val io: Io) {
         rpc({ ControlWire.spaceMode(it, GlassesControl.SPACE_HOVER) }, "space mode hover (10284 = 0), the glasses' own anchor for a full screen app")
     }
 
+    /** Cinema mode: the glasses' screen size for the mode they are in, read back after. */
+    fun cinemaSize(size: Float) {
+        rpc({ ControlWire.screenSizeSet(it, size) }, "screen size %.2f (10398), for a full screen app".format(java.util.Locale.ROOT, size))
+        rpc({ ControlWire.settingGet(it, GlassesControl.SCREEN_SIZE_GET) }, "screen size read (10397)")
+    }
+
+    private var recenterRefused = false
+
+    /** Whether the glasses refused the last recenter (10279); once. */
+    fun takeRecenterRefused(): Boolean = recenterRefused.also { recenterRefused = false }
+
     /** The glasses' menu settings as answered on this link, null before. Ultrawide and Spatial Anchor are 0 off, 1 on. */
     @Volatile var ultrawide: Int? = null
         private set
@@ -442,6 +453,7 @@ class GlassesDisplayCommands(private val io: Io) {
                 spaceMode = (m.value ?: 0L).toInt()
                 if (spaceMode == GlassesControl.SPACE_FOLLOW) followTries = 0
             }
+            GlassesControl.RECENTER -> recenterRefused = m.result != null && m.result != 0L
             GlassesControl.ULTRAWIDE_SET, GlassesControl.SPATIAL_ANCHOR_SET, GlassesControl.SCREEN_SIZE_SET ->
                 if (m.result != 0L) io.log("display control: the glasses did not take $what (result ${m.result})")
             GlassesControl.EDID_GET -> if (m.result == 0L) edid = m.value?.toInt()

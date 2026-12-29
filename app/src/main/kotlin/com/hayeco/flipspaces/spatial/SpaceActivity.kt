@@ -665,6 +665,7 @@ class SpaceActivity : Activity() {
         protectedHiddenChecks = 0
         protectedMisses = 0
         // 1.6.22: the mouse is let go of, so DeX's own arrow moves and clicks in the app (no add-on needed).
+        SpaceSession.protectedLabel = label
         SpaceSession.protectedOver = packageName
         filmHoldsLink(true)
         SpaceSession.closeProtected = ::closeProtectedApp

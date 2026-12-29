@@ -70,6 +70,19 @@ class CinemaHold {
     companion object {
         const val TRIES = 3
 
+        /** The Aura's screen sizes in 2D, as it answered 10396 (0.80 to 1.30), and one press's step. */
+        const val SIZE_MIN = 0.8f
+        const val SIZE_MAX = 1.3f
+        const val SIZE_STEP = 0.1f
+
+        /** The screen size one press [bigger] or smaller goes to from [now] (as read), up to [max] as read, or null at the end. */
+        fun nextSize(now: Float?, max: Float?, bigger: Boolean): Float? {
+            val from = now ?: return null
+            val top = (max ?: SIZE_MAX).coerceIn(SIZE_MIN, SIZE_MAX)
+            val to = (Math.round((from + if (bigger) SIZE_STEP else -SIZE_STEP) * 100f) / 100f).coerceIn(SIZE_MIN, top)
+            return to.takeIf { kotlin.math.abs(it - from) > 0.005f }
+        }
+
         /** Longer than [GlassesHold.POLL_MS], so an ask is read back before the next one. */
         const val RETRY_MS = 3_000L
     }

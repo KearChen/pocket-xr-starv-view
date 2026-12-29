@@ -220,6 +220,7 @@ open class TrackpadActivity : Activity(), PadHost {
         com.hayeco.flipspaces.pcvr.PcVrSession.changed += pcVrChanged
         // Unreleased (Crr66: Netflix full screen on the glasses, the phone showed only the trackpad): the pointer's Set up
         // card at the top, under PC VR's card.
+        addContentView(filmBar, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
         addContentView(pointerCard, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
         pcVrCard.bringToFront()
         com.hayeco.flipspaces.pointer.PointerSetupNeed.listeners += pointerNeedChanged
@@ -704,6 +705,9 @@ open class TrackpadActivity : Activity(), PadHost {
     private val pointerNeedChanged: () -> Unit = { main.post { if (!isDestroyed) pointerCard.refresh() } }
     private var pointerCardCheckedMs = 0L
 
+    /** Cinema mode: the full screen app's size and place ([FilmBar]). */
+    private val filmBar by lazy { FilmBar(this) }
+
     // While PC VR is on the glasses its card takes every touch, so nothing moves the Space's pointer underneath.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
         if (com.hayeco.flipspaces.pcvr.PcVrSession.isOpen) super.dispatchTouchEvent(ev)
@@ -995,6 +999,7 @@ open class TrackpadActivity : Activity(), PadHost {
             if (now - pointerCardCheckedMs >= 1_000L) {
                 pointerCardCheckedMs = now
                 pointerCard.refresh()
+                filmBar.refresh(covered = pointerCard.shown != null)
             }
             checkGlassesSetup(now)
             // Unreleased (a tester's logs): the helper stopped with the trackpad open and could not be started again: offered here too.
@@ -1609,7 +1614,7 @@ open class TrackpadActivity : Activity(), PadHost {
     override fun glassesConnected(): Boolean = glassesSeen != null && !androidXr
 
     override fun spacePrompt(): com.hayeco.flipspaces.core.pointer.SpacePrompt =
-        com.hayeco.flipspaces.core.pointer.SpacePrompt.of(cover, SpaceSession.active, glassesSeen != null, androidXr, phoneLocked())
+        com.hayeco.flipspaces.core.pointer.SpacePrompt.of(cover, SpaceSession.active || SpaceSession.protectedOver != null, glassesSeen != null, androidXr, phoneLocked())
 
     /** The line for something that needs the Space: to plug the glasses in first when they are not, else to open it. */
     private fun spaceFirstLine(): String =
