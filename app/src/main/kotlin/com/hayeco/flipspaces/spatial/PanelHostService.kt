@@ -616,7 +616,8 @@ class PanelHostService : IPanelHost.Stub() {
      * display it ends up on.
      */
     override fun mirrorDisplay(displayId: Int): SurfaceControl? = guard(null) {
-        if (!tokens.containsKey(displayId)) error("Display $displayId is not one of Pocket XR's panels")
+        // Test build 13: and the phone's own screen, for the "This phone" window.
+        if (displayId != com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY && !tokens.containsKey(displayId)) error("Display $displayId is not one of Pocket XR's panels")
         val out = SurfaceControl::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         val ok = method(windowManager, "mirrorDisplay") { it.parameterTypes.size == 2 && it.parameterTypes[1] == SurfaceControl::class.java }
             .invoke(windowManager, displayId, out)

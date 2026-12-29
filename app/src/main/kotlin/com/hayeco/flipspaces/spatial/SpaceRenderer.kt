@@ -6081,8 +6081,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             p.offer = null
             return
         }
-        // Test build: Android draws this window, so its own copy is black by design.
-        if (p.mirror != null) {
+        // Test build: Android draws this window, so its own copy is black by design; "This phone" becomes that by itself.
+        if (p.mirror != null || isPhoneWindow(p)) {
             p.offer = null
             return
         }
@@ -6126,15 +6126,19 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         for ((id, p) in panels) {
             val placed = shown[id]
             val display = p.displayId
-            val wanted = p.panel.isApp && p.stream == null && (protectedApps.isProtected(p.panel.packageName) || p.black.protected || p.offer != null)
+            val phone = isPhoneWindow(p)
+            if (phone) askPhoneSecure(p, nowMs)
+            // What the window's layers are of: its own display, or for "This phone" the phone's screen.
+            val source = if (phone) com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY else display
+            val wanted = if (phone) p.mirrorSecure else p.panel.isApp && p.stream == null && (protectedApps.isProtected(p.panel.packageName) || p.black.protected || p.offer != null)
             p.mirror?.let { m ->
-                if (surface == null || !m.on(surface) || m.displayId != display || m.eyeCount != eyes.size) {
+                if (surface == null || !m.on(surface) || m.displayId != source || m.eyeCount != eyes.size || (phone && !wanted)) {
                     m.release()
                     p.mirror = null
                 }
             }
             if (p.mirror == null) {
-                if (wanted && placed != null && surface != null && display != null) askMirror(p, surface, display, nowMs)
+                if (wanted && placed != null && surface != null && display != null && source != null) askMirror(p, surface, display, source, nowMs)
                 continue
             }
             val m = p.mirror ?: continue
@@ -6144,7 +6148,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 continue
             }
             val (panel, alpha) = windowLook(placed, nowMs)
-            if (nowMs >= p.secureAskMs) {
+            if (phone && !phoneContent(p, m)) {
+                m.hide(withFrame)
+                continue
+            }
+            if (!phone && nowMs >= p.secureAskMs) {
                 p.secureAskMs = nowMs + MIRROR_SECURE_MS
                 PanelHost.secure(m.displayId) { packages ->
                     val secure = p.panel.packageName in packages
@@ -6169,11 +6177,45 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
-    private fun askMirror(p: PanelGl, surface: android.view.SurfaceControl, display: Int, nowMs: Long) {
+    private fun isPhoneWindow(p: PanelGl) = com.hayeco.flipspaces.phonescreen.PhoneScreenWindow.isWindow(p.panel.activityName)
+
+    /**
+     * Test build 13 (Mike: Netflix is 960x540 in the Space and 1920x1080 on the phone): the "This phone" window is drawn by
+     * Android while something on the phone's screen protects its content, which the window's own picture leaves black.
+     */
+    private fun askPhoneSecure(p: PanelGl, nowMs: Long) {
+        if (nowMs < p.secureAskMs) return
+        p.secureAskMs = nowMs + MIRROR_SECURE_MS
+        PanelHost.secure(com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY) { packages ->
+            // An app can protect only its video's own surface, which the window list doesn't say: known apps count too.
+            PanelHost.rootTasks(com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY) { tasks ->
+                onGl {
+                    val known = tasks.orEmpty().any { it.visible != false && protectedApps.isProtected(it.packageName) }
+                    val secure = packages.isNotEmpty() || known
+                    if (secure != p.mirrorSecure) Log.i(PANEL_TAG, "mirrored window: the phone's screen has something protected up: $secure (secure window ${packages.isNotEmpty()}, known app $known)")
+                    p.mirrorSecure = secure
+                }
+            }
+        }
+    }
+
+    /** Fits the phone's screen in its window, as [com.hayeco.flipspaces.phonescreen.PhoneScreenActivity] does; false when it can't be read. */
+    private fun phoneContent(p: PanelGl, m: MirrorWindow): Boolean {
+        val phone = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.getDisplay(com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY) ?: return false
+        @Suppress("DEPRECATION") phone.getRealSize(phoneSize)
+        val (w, h) = com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.size(p.width, p.height, phoneSize.x, phoneSize.y) ?: return false
+        m.content(w.toFloat() / phoneSize.x, (p.width - w) / 2f, (p.height - h) / 2f)
+        return true
+    }
+
+    private val phoneSize = android.graphics.Point()
+
+    private fun askMirror(p: PanelGl, surface: android.view.SurfaceControl, display: Int, source: Int, nowMs: Long) {
         if (p.mirrorAsked || p.mirrorTries >= MIRROR_TRIES || nowMs < p.mirrorRetryMs) return
         p.mirrorAsked = true
         val count = eyes.size
-        PanelHost.mirrorLayers(display, count * MirrorWindow.TILES) { layers, why ->
+        PanelHost.mirrorLayers(source, count * MirrorWindow.TILES) { layers, why ->
             onGl {
                 p.mirrorAsked = false
                 if (layers == null) {
@@ -6187,7 +6229,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     return@onGl
                 }
                 p.mirror?.release()
-                p.mirror = runCatching { MirrorWindow(display, surface, layers) }
+                p.mirror = runCatching { MirrorWindow(source, surface, layers) }
                     .onFailure { p.mirrorTries++; Log.w(PANEL_TAG, "mirrored window: ${p.panel.label} on display $display failed: $it") }.getOrNull()
                 if (p.mirror == null) return@onGl
                 p.mirrorTries = 0
@@ -6195,7 +6237,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 val flags = on?.flags ?: 0
                 Log.i(
                     PANEL_TAG,
-                    "mirrored window: Android draws ${p.panel.label} (display $display, ${p.width}x${p.height}) over the Space on display $spaceDisplayId, $count eye(s); " +
+                    "mirrored window: Android draws ${p.panel.label} (display $source, ${p.width}x${p.height}) over the Space on display $spaceDisplayId, $count eye(s); " +
                         "that display is secure ${flags and android.view.Display.FLAG_SECURE != 0}, takes protected buffers ${flags and android.view.Display.FLAG_SUPPORTS_PROTECTED_BUFFERS != 0}",
                 )
             }

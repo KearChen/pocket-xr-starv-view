@@ -96,6 +96,15 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         }
     }
 
+    private var content = Triple(1f, 0f, 0f)
+
+    /** Where the layers' own pixels go in the window: the phone's screen is another size than its window. For the next [apply]. */
+    fun content(scale: Float, x: Float, y: Float) {
+        if (content == Triple(scale, x, y)) return
+        content = Triple(scale, x, y)
+        eyes.forEach { e -> e.tiles.forEach { transaction.setScale(it.mirror, scale, scale).setPosition(it.mirror, x, y) } }
+    }
+
     fun on(surface: SurfaceControl): Boolean = parent === surface && parent.isValid
 
     private fun layer(name: String, parent: SurfaceControl) = SurfaceControl.Builder().setName("Pocket XR mirrored $name").setParent(parent).build()
