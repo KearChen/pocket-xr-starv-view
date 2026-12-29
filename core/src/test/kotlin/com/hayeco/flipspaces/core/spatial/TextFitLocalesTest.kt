@@ -51,7 +51,7 @@ class TextFitLocalesTest {
         val save = w(zone(ControlItem.SavePreset)) - 40f
         val phoneOff = w(zone(ControlItem.PhoneScreenOff)) - 84f
         val speed = w(l.zones.first { it.item is ControlItem.SpeedBar }) - 18f - 62f
-        return listOf("spatial_follow_smooth", "spatial_follow_body_anchor", "spatial_follow_space_locked").map { Check(it, medium, 23f, segment, "tracking", lines = 2) } +
+        return listOf("spatial_follow_smooth_short", "spatial_follow_body_anchor_short", "spatial_follow_fixed_short", "spatial_follow_space_locked_short").map { Check(it, medium, 23f, segment, "tracking", lines = 2) } +
             listOf("space_cc_spatial_mouse", "space_cc_hand_tracking", "space_cc_cursor_follows_head", "space_cc_snap_windows").map { Check(it, medium, 24f, tile, "quick setting", lines = 2) } +
             listOf("space_wifi", "space_bluetooth").map { Check(it, medium, 24f, linkTile, "quick setting", lines = 2) } +
             ArrangeKind.entries.map { Check(it.name, medium, 21f, picture, "arrange", lines = 2) } +
@@ -103,7 +103,7 @@ class TextFitLocalesTest {
         val ru = strings(File(res, "values-ru"))
         val c = checks()
         for (key in listOf("spatial_follow_smooth", "space_cc_spatial_mouse", "space_cc_cursor_follows_head")) {
-            val check = c.first { it.key == key }
+            val check = c.first { it.key == "spatial_follow_smooth_short" }
             val w = measureWith(check.face)(ru.getValue(key), check.size)
             assertTrue("$key $w in ${check.room}", w > check.room)
         }

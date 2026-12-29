@@ -2785,7 +2785,7 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
             MenuItem.SPACE_TRACKING -> {
                 val modes = FollowMode.entries.filter { it.available }
                 val now = host.currentFollow()
-                listOf(segmented(R.drawable.ic_follow_mode, c.getString(R.string.pad_tracking), modes.map { it.label to it.dof }, modes.indexOf(now)) { i ->
+                listOf(segmented(R.drawable.ic_follow_mode, c.getString(R.string.pad_tracking), modes.map { it.label to it.sub }, modes.indexOf(now)) { i ->
                     host.followChosen(modes[i])
                     buildDrawer()
                 })
@@ -3434,7 +3434,8 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                 addView(c.icon(iconRes, 20f))
                 addView(c.padText(title, 14f, TEXT_B3), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = c.dp(10f) })
             })
-            val buttons = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
+            val stacked = options.size > 3
+            val buttons = LinearLayout(c).apply { orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
             options.forEachIndexed { i, (label, small) ->
                 val chosen = i == selected
                 buttons.addView(LinearLayout(c).apply {
@@ -3461,7 +3462,9 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                         tick(this)
                         if (!chosen) onPick(i)
                     }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                }, if (stacked) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, c.dp(52f)).apply {
+                    if (i > 0) topMargin = c.dp(8f)
+                } else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (i > 0) marginStart = c.dp(8f)
                     height = c.dp(52f)
                 })

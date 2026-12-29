@@ -1289,6 +1289,13 @@
     <string name="spatial_follow_body_anchor">Body Anchor</string>
     <!-- Tracking mode name -->
     <string name="spatial_follow_space_locked">Space locked</string>
+    <string name="spatial_follow_smooth_short">Follow</string>
+    <string name="spatial_follow_body_anchor_short">Anchor</string>
+    <string name="spatial_follow_space_locked_short">Space</string>
+    <string name="spatial_follow_fixed">Fixed</string>
+    <string name="spatial_follow_fixed_short">Fixed</string>
+    <string name="spatial_follow_fixed_dof">No tracking</string>
+    <string name="spatial_check_fix_pocket_fixed">Pocket XR is set to Fixed (no head tracking). Open the Menu and pick Body Anchor (3DoF), then check again.</string>
     <!-- An unknown display mode number the glasses report -->
     <string name="spatial_air_mode_unknown">mode %1$d (not known)</string>
     <string name="spatial_air_mode_2d_60">2D, 60 Hz</string>

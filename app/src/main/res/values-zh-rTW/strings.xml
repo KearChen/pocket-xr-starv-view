@@ -1010,6 +1010,13 @@
     <string name="spatial_follow_smooth">平滑跟隨</string>
     <string name="spatial_follow_body_anchor">身體錨定</string>
     <string name="spatial_follow_space_locked">空間鎖定</string>
+    <string name="spatial_follow_smooth_short">平滑跟隨</string>
+    <string name="spatial_follow_body_anchor_short">身體錨定</string>
+    <string name="spatial_follow_space_locked_short">空間鎖定</string>
+    <string name="spatial_follow_fixed">固定螢幕</string>
+    <string name="spatial_follow_fixed_short">固定螢幕</string>
+    <string name="spatial_follow_fixed_dof">無追蹤</string>
+    <string name="spatial_check_fix_pocket_fixed">Pocket XR 目前設為「固定螢幕」（不讀取眼鏡追蹤）。請開啟選單並選擇「身體錨定」(3DoF)，然後再檢查一次。</string>
     <string name="spatial_air_mode_unknown">模式 %1$d (不明)</string>
     <string name="spatial_air_mode_2d_60">2D，60 Hz</string>
     <string name="spatial_air_mode_sbs_60">3D 左右並排，60 Hz</string>

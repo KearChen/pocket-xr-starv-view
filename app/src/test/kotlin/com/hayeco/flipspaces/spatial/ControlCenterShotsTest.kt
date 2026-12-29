@@ -62,6 +62,7 @@ class ControlCenterShotsTest {
         shoot("cc-six-windows", state.copy(windows = 6, cursorSpeed = 100, wifi = WifiState(), bt = BtState()))
         shoot("cc-screen-off", state.copy(phoneScreenOffOffered = true, phoneScreenOff = true))
         shoot("cc-screen-off-idle", state.copy(phoneScreenOffOffered = true, phoneScreenOff = false))
+        shoot("cc-fixed", state.copy(follow = FollowMode.FIXED))
         shoot("cc-wifi", state.copy(page = ControlPage.WIFI))
         shoot("cc-bluetooth", state.copy(page = ControlPage.BLUETOOTH))
         val now = System.currentTimeMillis()

@@ -244,6 +244,17 @@ object HeadTracker {
     private var appContext: Context? = null
 
     /**
+     * Unreleased (Fixed screen mode): the Space asked for NO head tracking at all. While set, the reader thread is
+     * stopped now (and its USB link closed, telling StarV View / VITURE to stop streaming), and acquire() / setEnabled()
+     * / restart() do not bring it back until [setFixedMode](false). Unlike Settings' Head tracking switch this is not a
+     * saved preference: switching the tracking mode back to Smooth Follow, Body Anchor or Space locked resumes the reader.
+     */
+    @Volatile private var fixedMode = false
+
+    /** Whether Fixed screen mode holds the tracker stopped, for tests. */
+    internal val fixedModeForTest: Boolean get() = fixedMode
+
+    /**
      * 0.5.10: interfaces where Android refused the app's own socket (EPERM, EACCES), for as long as
      * the app runs. 0.5.5 kept them per tracker thread, so every restart of the tracker tried the
      * app's socket again first (Mike's log: "app socket bound to the network failed: EPERM").
@@ -279,6 +290,11 @@ object HeadTracker {
             _status.value = HeadTrackingStatus.TurnedOff
             return
         }
+        // Fixed screen mode: the user is counted, but nothing is read from the glasses at all.
+        if (fixedMode) {
+            _status.value = HeadTrackingStatus.Off
+            return
+        }
         startThread(app)
     }
 
@@ -300,9 +316,35 @@ object HeadTracker {
         } else {
             // Not TurnedOff any more: the screens said "turned off in Settings" until the new thread wrote a status.
             _status.value = HeadTrackingStatus.Off
-            if (users > 0 && thread?.isAlive != true) {
+            if (users > 0 && !fixedMode && thread?.isAlive != true) {
                 settings = fromStore(store, context)
                 startThread(context.applicationContext)
+            }
+        }
+    }
+
+    /**
+     * Unreleased: Fixed screen mode's switch. On stops the reader at once without touching Settings' Head tracking
+     * preference, closes the glasses link and clears the pose, so the Space draws locked in front and saves the USB
+     * reads / fusion; off starts the reader again when something holds it and Head tracking is on in Settings.
+     */
+    @Synchronized
+    fun setFixedMode(context: Context, on: Boolean) {
+        if (fixedMode == on) return
+        fixedMode = on
+        val app = context.applicationContext
+        appContext = app
+        if (on) {
+            graceHandler.removeCallbacks(stopAfterGrace)
+            stop()
+            Log.i(TAG, "head tracking paused: Fixed screen mode (the glasses' motion sensor is not read)")
+        } else {
+            val store = SpaceStore(app)
+            if (users > 0 && store.headTracking && thread?.isAlive != true) {
+                _status.value = HeadTrackingStatus.Off
+                settings = fromStore(store, app)
+                startThread(app)
+                Log.i(TAG, "head tracking resumed: Fixed screen mode is off")
             }
         }
     }
@@ -317,7 +359,7 @@ object HeadTracker {
         Log.i(TAG, "head tracking: starting the reader again ($why)")
         stop()
         val store = SpaceStore(context)
-        if (users > 0 && store.headTracking) {
+        if (users > 0 && store.headTracking && !fixedMode) {
             settings = fromStore(store, context)
             startThread(context.applicationContext)
         }
@@ -403,6 +445,7 @@ object HeadTracker {
     @Synchronized
     fun stopForExit() {
         users = 0
+        fixedMode = false
         graceHandler.removeCallbacks(stopAfterGrace)
         stop()
         // Unreleased: the XBX A01's heartbeat outlives head tracking ([McuHeartbeat]), but not Pocket XR. On its own thread:

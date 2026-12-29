@@ -1628,6 +1628,8 @@ open class TrackpadActivity : Activity(), PadHost {
         }
         SpaceSession.follow = mode
         prefs.follow = mode
+        // Fixed screen mode stops reading the glasses' IMU at once; the other modes resume it.
+        com.hayeco.flipspaces.spatial.HeadTracker.setFixedMode(this, mode == FollowMode.FIXED)
     }
 
     override fun currentFollow(): FollowMode = SpaceSession.follow.inUse

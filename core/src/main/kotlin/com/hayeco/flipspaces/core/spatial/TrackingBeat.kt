@@ -32,6 +32,7 @@ object TrackingVerdict {
      * windows turn with the head whatever the menu says.
      */
     fun of(follow: FollowMode, status: HeadTrackingStatus, rateHz: Double, pose: Quat?): String = when {
+        follow == FollowMode.FIXED -> "ok: Fixed (no head tracking), windows locked in place, glasses motion sensor not read"
         !status.tracking || HeadView.usable(pose) == null ->
             "NO HEAD POSE: ${follow.label} (${follow.dof}) is chosen but the Space is drawn head locked, windows turn with the head. Why: ${status.summary}"
         rateHz < 1.0 -> "NO IMU SAMPLES in the last second: the last pose holds, then the Space goes head locked"

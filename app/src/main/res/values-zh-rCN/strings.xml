@@ -1015,6 +1015,13 @@
     <string name="spatial_follow_smooth">平滑跟随</string>
     <string name="spatial_follow_body_anchor">身体锚定</string>
     <string name="spatial_follow_space_locked">空间锁定</string>
+    <string name="spatial_follow_smooth_short">平滑跟随</string>
+    <string name="spatial_follow_body_anchor_short">身体锚定</string>
+    <string name="spatial_follow_space_locked_short">空间锁定</string>
+    <string name="spatial_follow_fixed">固定屏幕</string>
+    <string name="spatial_follow_fixed_short">固定屏幕</string>
+    <string name="spatial_follow_fixed_dof">无追踪</string>
+    <string name="spatial_check_fix_pocket_fixed">Pocket XR 当前设为固定屏幕（不读取眼镜追踪）。请打开“菜单”并选择“身体锚定”（3DoF），然后重新检查。</string>
     <string name="spatial_air_mode_unknown">模式 %1$d（未知）</string>
     <string name="spatial_air_mode_2d_60">2D，60 Hz</string>
     <string name="spatial_air_mode_sbs_60">3D 左右并排，60 Hz</string>

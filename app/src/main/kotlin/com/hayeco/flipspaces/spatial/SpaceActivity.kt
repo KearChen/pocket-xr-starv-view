@@ -1110,6 +1110,8 @@ class SpaceActivity : Activity() {
             Log.i(MODE_TAG, "glasses model: " + store.model.line())
             SpaceSession.send(SpaceCommand.SettingsChanged)
         }
+        // Fixed screen mode: stop the glasses' IMU reader before the Space starts (the mode is restored from TrackpadPrefs).
+        HeadTracker.setFixedMode(this, SpaceSession.follow.inUse == com.hayeco.flipspaces.core.spatial.FollowMode.FIXED)
         HeadTracker.acquire(this)
         // Unreleased (S23 Ultra tester: Back in a full screen app did not bring the Space back): started again while an
         // app was noted over it, so something no longer covers it; the app's tasks are looked at now, not in 2 s.
@@ -1271,6 +1273,8 @@ class SpaceActivity : Activity() {
         // 0.5.24: no frame follows a stop, so the records' end line is said here (vc44 said it only at the switch off).
         view.queueEvent { renderer.endRecordsAtExit("the Space stopped (${GlassesWarp.state})") }
         HeadTracker.release()
+        // The Space is over: let other screens use head tracking again; the next Space applies its saved mode itself.
+        HeadTracker.setFixedMode(this, false)
         renderer.vsyncs = null
         vsync?.stop()
         vsync = null

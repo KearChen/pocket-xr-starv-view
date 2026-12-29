@@ -485,13 +485,28 @@ class ReticleAnim {
  * 1.4.0: Space locked is available while a 6DoF source is live ([SixDof]); it draws with the head's position as well
  * as its turn. Otherwise it is Body Anchor.
  */
-enum class FollowMode(private val key: String, private val english: String, val dof: String, private val always: Boolean) {
-    SMOOTH_FOLLOW("spatial_follow_smooth", "Smooth Follow", "0DoF", true),
-    BODY_ANCHOR("spatial_follow_body_anchor", "Body Anchor", "3DoF", true),
-    SPACE_LOCKED("spatial_follow_space_locked", "Space locked", "6DoF", false);
+enum class FollowMode(
+    private val key: String,
+    private val english: String,
+    private val shortKey: String,
+    private val englishShort: String,
+    val dof: String,
+    private val always: Boolean,
+) {
+    SMOOTH_FOLLOW("spatial_follow_smooth", "Smooth Follow", "spatial_follow_smooth_short", "Follow", "0DoF", true),
+    BODY_ANCHOR("spatial_follow_body_anchor", "Body Anchor", "spatial_follow_body_anchor_short", "Anchor", "3DoF", true),
+    /** Unreleased: no tracking at all: Pocket XR stops reading the glasses' motion sensor and locks the windows in front. */
+    FIXED("spatial_follow_fixed", "Fixed", "spatial_follow_fixed_short", "Fixed", "No tracking", true),
+    SPACE_LOCKED("spatial_follow_space_locked", "Space locked", "spatial_follow_space_locked_short", "Space", "6DoF", false);
 
     /** The mode's name as shown, in the phone's language. */
     val label: String get() = UiText.get(key, english)
+
+    /** A short name for the Control Center's four-across tracking selector. */
+    val short: String get() = UiText.get(shortKey, englishShort)
+
+    /** The line under the name; Fixed's is translated too. */
+    val sub: String get() = if (this == FIXED) UiText.get("spatial_follow_fixed_dof", "No tracking") else dof
 
     val available: Boolean get() = always || SixDof.live
 
@@ -528,6 +543,12 @@ class FollowView {
     fun update(tracked: Quat?, nowMs: Long) {
         val dt = if (lastMs == Long.MIN_VALUE) 0f else ((nowMs - lastMs).coerceIn(0L, 200L) / 1000f)
         lastMs = nowMs
+        // Fixed stops following the head altogether: no pose is held or eased, even if a stale one arrives.
+        if (mode == FollowMode.FIXED) {
+            anchor = Quat.IDENTITY
+            start = null
+            return
+        }
         val q = HeadView.usable(tracked)
         if (mode != FollowMode.SMOOTH_FOLLOW || q == null) {
             anchor = Quat.IDENTITY
@@ -549,6 +570,7 @@ class FollowView {
 
     /** The pose to draw and aim with for the tracked pose [tracked]. */
     fun relative(tracked: Quat?): Quat? {
+        if (mode == FollowMode.FIXED) return null
         if (mode != FollowMode.SMOOTH_FOLLOW) return tracked
         val q = HeadView.usable(tracked) ?: return tracked
         return (anchor.conjugate() * q).normalized()
@@ -691,8 +713,10 @@ class SpaceControlPanel {
         val rowMiddle = pitch
         val rowBottom = pitch - (TILE_H + GAP)
         val out = mutableListOf<ControlTile>()
-        FollowMode.entries.forEachIndexed { i, m ->
-            out += ControlTile(ControlKind.Follow(m), yaw + (i - 1) * step, rowTop, TILE_W, TILE_H, enabled = m.available)
+        val follows = FollowMode.entries
+        val half = (follows.size - 1) / 2f
+        follows.forEachIndexed { i, m ->
+            out += ControlTile(ControlKind.Follow(m), yaw + (i - half) * step, rowTop, TILE_W, TILE_H, enabled = m.available)
         }
         val second = listOf(ControlKind.Layout(ArrangeKind.COLLECT), ControlKind.Layout(ArrangeKind.CIRCLE), ControlKind.Recentre, ControlKind.Close)
         second.forEachIndexed { i, k ->
@@ -703,7 +727,10 @@ class SpaceControlPanel {
     }
 
     /** The backdrop behind the buttons, as a panel. */
-    fun backdrop(): SpacePanel? = if (!isOpen) null else SpacePanel(-3, "", "", "", yaw, pitch, DISTANCE_M + 0.02f, 3 * TILE_W + 4 * GAP, 3 * TILE_H + 4 * GAP)
+    fun backdrop(): SpacePanel? {
+        val modes = FollowMode.entries.size
+        return if (!isOpen) null else SpacePanel(-3, "", "", "", yaw, pitch, DISTANCE_M + 0.02f, modes * TILE_W + (modes + 1) * GAP, 3 * TILE_H + 4 * GAP)
+    }
 
     fun covers(ray: Ray): Boolean {
         val b = backdrop() ?: return false

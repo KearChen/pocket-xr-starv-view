@@ -262,6 +262,12 @@ class PadWindowMathTest {
         assertFalse(FollowMode.SPACE_LOCKED.available)
         assertTrue(FollowMode.BODY_ANCHOR.available)
         assertTrue(FollowMode.SMOOTH_FOLLOW.available)
+        assertTrue(FollowMode.FIXED.available)
+        // Fixed ignores even a live pose, so the windows are drawn locked in front.
+        f.mode = FollowMode.FIXED
+        f.update(further, t + 48)
+        assertNull(f.relative(further))
+        assertNull(f.relative(null))
     }
 
     @Test
@@ -291,8 +297,8 @@ class PadWindowMathTest {
         assertTrue(c.tiles(FollowMode.BODY_ANCHOR).isEmpty())
         c.open(0f, 0f)
         val tiles = c.tiles(FollowMode.BODY_ANCHOR)
-        // 0.5.21: seven buttons and the Glasses warp (beta) switch. 0.5.36: the switch is gone.
-        assertEquals(7, tiles.size)
+        // 0.5.21: seven buttons and the Glasses warp (beta) switch. 0.5.36: the switch is gone; Fixed adds an eighth.
+        assertEquals(8, tiles.size)
         fun rayAt(t: ControlTile) = Ray(Vec3.ZERO, Vec3.direction(t.yawDeg, t.pitchDeg))
         val smooth = tiles.first { it.kind == ControlKind.Follow(FollowMode.SMOOTH_FOLLOW) }
         assertEquals(ControlAction.SetFollow(FollowMode.SMOOTH_FOLLOW), c.press(rayAt(smooth), FollowMode.BODY_ANCHOR))
@@ -300,6 +306,9 @@ class PadWindowMathTest {
         val locked = tiles.first { it.kind == ControlKind.Follow(FollowMode.SPACE_LOCKED) }
         assertFalse(locked.enabled)
         assertEquals(ControlAction.Disabled, c.press(rayAt(locked), FollowMode.BODY_ANCHOR))
+        val fixed = tiles.first { it.kind == ControlKind.Follow(FollowMode.FIXED) }
+        assertTrue(fixed.enabled)
+        assertEquals(ControlAction.SetFollow(FollowMode.FIXED), c.press(rayAt(fixed), FollowMode.BODY_ANCHOR))
         val arrange = tiles.first { it.kind == ControlKind.Layout(ArrangeKind.COLLECT) }
         assertEquals(ControlAction.ArrangeAll(ArrangeKind.COLLECT), c.press(rayAt(arrange), FollowMode.BODY_ANCHOR))
         assertFalse(c.isOpen)

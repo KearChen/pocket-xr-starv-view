@@ -282,9 +282,9 @@ internal object ControlCenterPainter {
                 } else if (hot && z.enabled) {
                     SaoLook.glassFill(c, pill, 12f, top = 0xF02A2118.toInt(), bottom = 0xF0191008.toInt(), paint = fill)
                 }
-                val sub = if (item.mode == FollowMode.SPACE_LOCKED && !item.mode.available) t(R.string.space_cc_6dof_unavailable) else item.mode.dof
+                val sub = if (item.mode == FollowMode.SPACE_LOCKED && !item.mode.available) t(R.string.space_cc_6dof_unavailable) else item.mode.sub
                 label(
-                    c, item.mode.label, sub, cx, cy, pill.width() - SEGMENT_TEXT_PAD, 23f,
+                    c, item.mode.short, sub, cx, cy, pill.width() - SEGMENT_TEXT_PAD, 23f,
                     if (selected) Color.rgb(24, 13, 4) else white(0.92f * dim), if (selected) Color.rgb(92, 45, 8) else white(0.56f * dim), centre = true,
                 )
             }

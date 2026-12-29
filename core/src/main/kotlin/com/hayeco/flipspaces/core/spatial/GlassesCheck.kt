@@ -58,6 +58,8 @@ object GlassesCheck {
         AURA_RECONNECT,
         /** Pocket XR's own tracking is set to follow the head (Smooth Follow). */
         POCKET_FOLLOW,
+        /** Pocket XR is set to Fixed: it reads no head tracking at all. */
+        POCKET_FIXED,
         /** Pocket XR saw no turn: head tracking is off or not reading. */
         NO_TURN,
         /** The Space was not open, so there were no windows to look at. */
@@ -88,7 +90,8 @@ object GlassesCheck {
     /** The setting behind what the windows did. */
     fun fixFor(family: SetupFamily, host: SetupHost, turn: Turn, moved: Moved, follow: FollowMode): Fix = when (moved) {
         Moved.STUCK -> when {
-            follow != FollowMode.BODY_ANCHOR -> Fix.POCKET_FOLLOW
+            follow == FollowMode.SMOOTH_FOLLOW -> Fix.POCKET_FOLLOW
+            follow == FollowMode.FIXED -> Fix.POCKET_FIXED
             !turn.any -> Fix.NO_TURN
             else -> Fix.REPORT
         }
@@ -123,6 +126,7 @@ object GlassesCheck {
         Fix.STEADY_ON -> UiText.get("spatial_check_fix_steady_on", "Steady mode is on, so the glasses hold the picture and this check can't measure it. Turn Steady mode off, then check again.")
         Fix.AURA_RECONNECT -> UiText.get("spatial_check_fix_aura_reconnect", "Unplug the glasses and plug them back in. Pocket XR sets Spatial Anchor and the glasses' mode each time it connects. Then check again.")
         Fix.POCKET_FOLLOW -> UiText.get("spatial_check_fix_pocket_follow", "Pocket XR is set to Smooth Follow. Open the Menu and pick Body Anchor (3DoF), then check again.")
+        Fix.POCKET_FIXED -> UiText.get("spatial_check_fix_pocket_fixed", "Pocket XR is set to Fixed (no head tracking). Open the Menu and pick Body Anchor (3DoF), then check again.")
         Fix.NO_TURN -> UiText.format("spatial_check_fix_no_turn", "Pocket XR did not see your head turn %1\$d degrees each way. Turn further, or check that Head tracking is on in Pocket XR Settings.", TURN_DEG.toInt())
         Fix.NO_SPACE -> UiText.get("spatial_check_fix_no_space", "Open the Space on the glasses first, so there are windows to look at, then check again.")
         Fix.REPORT -> UiText.get("spatial_check_fix_report", "That is not a setting Pocket XR knows. Please send a Glasses report (Pocket XR Settings, Advanced) on GitHub and say what the windows did.")

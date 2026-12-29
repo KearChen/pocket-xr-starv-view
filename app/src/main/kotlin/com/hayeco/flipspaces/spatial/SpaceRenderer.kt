@@ -907,6 +907,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     // 0.5.37 (Mike: the Control Panel looked ugly; Arrange without its options): the Control Center, one painted card.
     private val controls = com.hayeco.flipspaces.core.spatial.ControlCenter()
     private val follow = com.hayeco.flipspaces.core.spatial.FollowView()
+
+    /** Fixed screen mode: no head pose is used at all, and HeadTracker's reader is stopped. */
+    private val fixedMode: Boolean
+        get() = SpaceSession.follow.inUse == com.hayeco.flipspaces.core.spatial.FollowMode.FIXED
     private val reticle = com.hayeco.flipspaces.core.spatial.ReticleAnim()
     private var controlTexture: CanvasTexture? = null
 
@@ -1537,7 +1541,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // it is not moved twice (their anchor and the Space's own head tracking).
         // Unreleased (GlassesHold): and whenever the Aura holds it itself (Spatial Anchor or its own hover mode).
         val hoverLocked = GlassesDisplayControl.holdHeadLocked
-        val live = if (hoverLocked) null else HeadTracker.renderPose(presentNs)
+        val fixedNow = fixedMode
+        val live = if (hoverLocked || fixedNow) null else HeadTracker.renderPose(presentNs)
         if (!hoverLocked) {
             heldPose = null
             if (live != null) lastLivePose = live
@@ -1790,7 +1795,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 // 0.5.57: on the clock, the scene for the glasses refresh the coming frame is posed for.
                 val scenePresent = if (onClock) frameClock.plan(System.nanoTime(), clockBudgetNs())?.let { it.poseNs + glassesNs } ?: presentNs
                 else late.plan(System.nanoTime(), fence.lockNs)?.let { fence.snap(it.presentNs + fenceExtra(it)) + glassesNs } ?: presentNs
-                val sceneHead = if (hoverLocked || (ultrawide && !roomHeldCanvas)) head else HeadView.pose(follow.relative(HeadTracker.renderPose(scenePresent, record = false)), manualYaw)
+                val sceneHead = if (hoverLocked || fixedMode || (ultrawide && !roomHeldCanvas)) head else HeadView.pose(follow.relative(HeadTracker.renderPose(scenePresent, record = false)), manualYaw)
                 this.head = sceneHead
                 eyeWarp.bindScene(slot.index)
                 if (seeThrough) GLES30.glClearColor(0f, 0f, 0f, 1f) else GLES30.glClearColor(0.05f, 0.06f, 0.08f, 1f)
@@ -1854,7 +1859,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.57: the frame's stamp, the refresh its pose is for and when the pose was taken, for what the fences say it showed.
         clockPlan?.let { frameClock.record(it.stampNs, it.poseNs, poseNs) }
         // Unreleased (GlassesHold): head locked here too while the glasses hold the picture; this late pose is the one drawn.
-        val trackedNow = if (ultrawide && !roomHeldCanvas) canvasPose else if (hoverLocked) heldPose else HeadTracker.renderPose(presentNs)
+        val trackedNow = if (ultrawide && !roomHeldCanvas) canvasPose else if (hoverLocked) heldPose else if (fixedMode) null else HeadTracker.renderPose(presentNs)
         head = HeadView.pose(follow.relative(trackedNow), manualYaw)
         this.head = head
         setHeadPos(headPositionAt(presentNs, hoverLocked))
@@ -3513,7 +3518,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (!mode.available) return
         SpaceSession.follow = mode
         com.hayeco.flipspaces.TrackpadPrefs(context).follow = mode
-        Log.i(tag, "tracking mode: ${mode.label} (${mode.dof})")
+        // Fixed stops the glasses' IMU reader now; the other modes start it again (if Head tracking is on in Settings).
+        HeadTracker.setFixedMode(context, mode == com.hayeco.flipspaces.core.spatial.FollowMode.FIXED)
+        if (mode == com.hayeco.flipspaces.core.spatial.FollowMode.FIXED) follow.recentre()
+        Log.i(tag, "tracking mode: ${mode.label} (${mode.dof})" + if (mode == com.hayeco.flipspaces.core.spatial.FollowMode.FIXED) "; head tracking reader stopped, windows locked" else "")
     }
 
     /**
@@ -5390,7 +5398,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             layout.addAt(app.label, app.packageName, app.activityName, yaw, pitch, curve, SpaceSession.newWindowSize, SpaceSession.newWindowDistance)
         } else {
             // Unreleased (GlassesHold): while the glasses hold the picture, "in front" is the head locked view's.
-            val yaw = (if (GlassesDisplayControl.holdHeadLocked) heldPose else HeadTracker.renderPose(record = false))?.let { Angles.of(it.forward).yawDeg } ?: -manualYaw
+            val yaw = (if (GlassesDisplayControl.holdHeadLocked || fixedMode) null else HeadTracker.renderPose(record = false))?.let { Angles.of(it.forward).yawDeg } ?: -manualYaw
             layout.add(app.label, app.packageName, app.activityName, aroundYaw = yaw, curve = curve, sizePercent = SpaceSession.newWindowSize, distanceM = SpaceSession.newWindowDistance)
         }
         if (added == null) {
