@@ -60,6 +60,8 @@ class ControlCenterShotsTest {
         shoot("cc-main", state)
         shoot("cc-one-window", state.copy(windows = 1, cursorSpeed = 5, presets = emptyList(), spatialMouse = true, recording = true, update = "1.8.0", handsAvailable = false))
         shoot("cc-six-windows", state.copy(windows = 6, cursorSpeed = 100, wifi = WifiState(), bt = BtState()))
+        shoot("cc-screen-off", state.copy(phoneScreenOffOffered = true, phoneScreenOff = true))
+        shoot("cc-screen-off-idle", state.copy(phoneScreenOffOffered = true, phoneScreenOff = false))
         shoot("cc-wifi", state.copy(page = ControlPage.WIFI))
         shoot("cc-bluetooth", state.copy(page = ControlPage.BLUETOOTH))
         val now = System.currentTimeMillis()

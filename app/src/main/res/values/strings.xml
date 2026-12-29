@@ -24,6 +24,11 @@
     <string name="space_cc_hand_tracking">Hand tracking</string>
     <string name="space_cc_cursor_follows_head">Cursor follows head</string>
     <string name="space_cc_snap_windows">Snap windows</string>
+    <string name="space_cc_phone_screen_off">Screen off</string>
+    <string name="space_phone_screen_off_on">Phone screen off — glasses keep running</string>
+    <string name="space_phone_screen_off_off">Phone screen back on</string>
+    <string name="space_phone_screen_off_unavailable">Connect glasses to use Screen off</string>
+    <string name="space_phone_screen_off_failed">Could not turn the phone screen off</string>
     <string name="space_cc_tap_for_details">Tap for details</string>
     <string name="space_cc_not_connected">Not connected</string>
     <string name="space_cc_no_devices">No devices connected</string>

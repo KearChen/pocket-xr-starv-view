@@ -46,6 +46,9 @@ data class ControlCenterState(
     val starv: Boolean = false,
     val starvBrightness: Int? = null,
     val starvColorMode: Int? = null,
+    /** Unreleased: the phone's own panel is off while the glasses keep drawing (only offered when the Space is off the phone). */
+    val phoneScreenOff: Boolean = false,
+    val phoneScreenOffOffered: Boolean = false,
 )
 
 sealed interface ControlItem {
@@ -58,6 +61,9 @@ sealed interface ControlItem {
 
     /** Unreleased (John Davis): the spatial keyboard ([SpaceKeyboard]), opened or closed. */
     data object Keyboard : ControlItem
+
+    /** Unreleased: turn the phone's own panel off (or back on) while the Space keeps drawing on the glasses. */
+    data object PhoneScreenOff : ControlItem
     data object Close : ControlItem
     data object SpatialMouse : ControlItem
     data object Hands : ControlItem
@@ -125,6 +131,9 @@ sealed interface ControlCenterAction {
 
     /** Unreleased: the spatial keyboard opened, or closed. */
     data object ToggleKeyboard : ControlCenterAction
+
+    /** Unreleased: the phone's own panel off while the Space stays awake on the glasses, or back on. */
+    data object TogglePhoneScreenOff : ControlCenterAction
     data class Speed(val delta: Int) : ControlCenterAction
     data class OpenPreset(val index: Int) : ControlCenterAction
     data object SavePreset : ControlCenterAction
@@ -190,6 +199,9 @@ object ControlCenterLayout {
 
     /** 0.5.99: the Record pill's width. */
     const val RECORD_W = 220f
+
+    /** Unreleased: the Screen off pill's width, in the title row. */
+    const val PHONE_OFF_W = 210f
 
     /** 0.5.45: how many saved presets the card offers (the newest), beside Save. */
     const val PRESETS_SHOWN = 3
@@ -275,6 +287,10 @@ object ControlCenterLayout {
         zones += ControlZone(ControlItem.Record, bx - RECORD_W, by, bx, by + TITLE_H)
         bx -= RECORD_W + GAP
         zones += ControlZone(ControlItem.Keyboard, bx - TITLE_H, by, bx, by + TITLE_H)
+        if (s.phoneScreenOffOffered) {
+            bx -= TITLE_H + GAP
+            zones += ControlZone(ControlItem.PhoneScreenOff, bx - PHONE_OFF_W, by, bx, by + TITLE_H)
+        }
         y += HEADER_H + SECTION_GAP
         // 1.1.15: a newer Pocket XR, one line under the title; it is installed from the phone.
         s.update?.let { v ->
@@ -472,6 +488,7 @@ class ControlCenter {
                 close()
                 ControlCenterAction.ToggleKeyboard
             }
+            ControlItem.PhoneScreenOff -> ControlCenterAction.TogglePhoneScreenOff
             ControlItem.Close -> {
                 close()
                 ControlCenterAction.Closed

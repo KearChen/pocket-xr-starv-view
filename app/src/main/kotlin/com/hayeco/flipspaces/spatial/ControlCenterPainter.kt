@@ -116,7 +116,8 @@ internal object ControlCenterPainter {
 
     /** The clock, then the title over the date and the battery; the title alone when there is no clock. */
     private fun header(c: Canvas, hd: com.hayeco.flipspaces.core.spatial.ControlHeading, s: ControlCenterState, l: ControlCenterLayout.Layout) {
-        val right = (l.zones.firstOrNull { it.item == ControlItem.Keyboard }?.left ?: ControlCenterLayout.WIDTH_PX) - 24f
+        val right = (l.zones.filter { it.item == ControlItem.Keyboard || it.item == ControlItem.PhoneScreenOff }.minOfOrNull { it.left }
+            ?: ControlCenterLayout.WIDTH_PX) - 24f
         var x = hd.x
         val top = ControlCenterLayout.PAD
         if (s.clock.isNotEmpty()) {
@@ -386,6 +387,25 @@ internal object ControlCenterPainter {
                     it.setTint(WHITE)
                     it.setBounds((cx - 20f).toInt(), (cy - 20f).toInt(), (cx + 20f).toInt(), (cy + 20f).toInt())
                     it.draw(c)
+                }
+            }
+            ControlItem.PhoneScreenOff -> {
+                val on = s.phoneScreenOff
+                if (on) {
+                    glass.on(c, r, r.height() / 2f)
+                    glass.rim(c, r, r.height() / 2f, RIM)
+                } else {
+                    surface(c, r, r.height() / 2f, hot && z.enabled, 0.08f)
+                }
+                iconLabel(c, r, t(R.string.space_cc_phone_screen_off), 24f, WHITE) { x ->
+                    stroke.color = WHITE
+                    stroke.strokeWidth = 3.4f
+                    stroke.strokeCap = Paint.Cap.ROUND
+                    c.drawRoundRect(RectF(x - 10f, cy - 22f, x + 10f, cy + 22f), 5f, 5f, stroke)
+                    fill.color = WHITE
+                    c.drawCircle(x, cy + 15f, 1.8f, fill)
+                    // The slash says the panel is dark; a lit accent pill says the mode is on.
+                    if (on) c.drawLine(x - 16f, cy - 14f, x + 16f, cy + 14f, stroke)
                 }
             }
             // 0.5.99: a red dot and Record; while recording, a red pill with a white square and Stop.

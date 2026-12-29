@@ -45,6 +45,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 - **IMU 200 Hz 省电**：启动 StarV View 追踪时向眼镜固件发送 `sv_hid_set_imu_frequency`（`42 crc crc 06 03 05 07 FF`），
   把 IMU 从默认 500 Hz 降到 200 Hz，减少 `head-reader` 线程的读取与融合开销；如觉得 3DoF 跟手性不足，可把
   `StarVViewLink.kt` 的 `IMU_RATE_HZ` 改回 `500f` 或 `100f`。
+- **熄屏播放（P0 省电）**：在眼镜里打开控制中心，点标题栏的「熄屏播放 / Screen off」。Pocket XR 会关闭手机内置 OLED 面板的电源模式（`PanelHostService.setPhonePanel(false)`，只关内置屏、不影响眼镜外接显示），同时持有 `SCREEN_DIM_WAKE_LOCK` 防止系统进入锁屏；眼镜里的窗口、视频和应用继续渲染。触摸手机屏幕会临时点亮 8 秒（本次触摸只用于唤醒、不传给触控板），8 秒后再次自动熄屏；关闭开关、退出空间或拔掉眼镜时自动恢复面板并释放唤醒锁。注意这是「熄物理屏但保持系统唤醒」，不是真正锁屏，CPU/GPU 仍在工作；控制中心的按钮只在 Space 运行于眼镜（非手机主屏）时出现。
 - **上游 1.9.4–1.9.6 更新已合入**：保留上述全部 StarV View / SAO / 通知 HUD / 空间键盘中文输入改动，同时带来
   - 窗口卡片与「返回可能关闭应用」弹窗文字自适应（`CardText`），第三个按钮不再被截断；
   - 切换 Wide view 后字号异常时，窗口上方会提示按刷新键，刷新会先关闭任务再重启应用（`StaleDensity`）；
@@ -60,10 +61,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.8.apk`**（79.66 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `372`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.8.apk`**（79.66 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：只关手机屏、眼镜继续运行）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `373`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`A791E0434B60DD517FD677547FF206AE22C7C76D0B334C90D65E44A46F9238EF`
+- SHA-256：`2B308756BA9867DDB4FB1B0681EEF9880DB721AB8F1EB50D9BBEF0665982B805`
 
 安装：
 
@@ -411,6 +412,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
 - SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
+- 熄屏播放 P0（v1.9.8-starv-view.6）：新增 `app/.../spatial/PhoneScreenOff.kt`（`SCREEN_DIM_WAKE_LOCK` + `PanelHost.phonePanel(false)`，触摸临时亮屏 8 秒后再次熄屏，Space 停止 / 销毁时恢复面板）；`ControlCenterState` 增加 `phoneScreenOff` / `phoneScreenOffOffered` 与 `ControlItem.PhoneScreenOff` / `ControlCenterAction.TogglePhoneScreenOff`，`ControlCenterLayout` 在标题栏键盘左侧增加 `PHONE_OFF_W` 按钮，`ControlCenterPainter` 绘制手机 + 斜线图标；`SpaceRenderer` 接入开关与提示，`TrackpadActivity` 触摸唤醒并吞掉仅用于唤醒的触摸；补充 `PhoneScreenOffControlTest`、`ControlCenterShotsTest` 熄屏预览与中英文字符串；调试版新增 `PHONE_SCREEN` 广播用于无眼镜测试面板关闭 / 恢复
 - 空间键盘中文 P0（v1.9.8-starv-view.5）：`PinyinPhraseIndex` 新增 `ScoredWord` / `exactScored` / `abbreviation`，`BinaryPinyinPhraseIndex` 读取 `abbr.bin`；`SimplePinyinLexicon` 的 `compose()` 改用词库真实词频分数、增加简拼 / 模糊音开关与用户词频回调；`build_pinyin_lexicon.py` 生成 `abbr.bin`（277,884 个声母键 / 541,105 个候选，约 10.6 MB，原 `phrases.bin` / `prefix.bin` 不变）；`SpaceKeyboard` 候选按 9 个一页分页（最多 36 个）、`‹ ›` 翻页热区、数字键 1–9 选词、选词写入用户词频，`SpaceKeyboardPainter` 绘制页码箭头；新增 `PinyinUserStore`（SharedPreferences 用户调频，最高 +180）并在 `SpaceStore` / 触控板菜单增加「拼音简拼」「模糊音」开关；`SpaceIme` 新增 `setComposing` / `clearComposing` / `onUpdateSelection`，`SpaceRenderer` 每帧把拼音同步为组合文本；补充 `BinaryPinyinPhraseIndexTest` 与 `SpaceKeyboardChineseTest` 的简拼、模糊音、用户调频、分页与数字选词用例
 - 索尼 Xperia 120 Hz：`SpaceActivity.kt` 新增 `wantedRefreshHz`，`voteFrameRate()` 在目标模式尚未生效时按目标模式的刷新率给 surface 投票，并在 `askForStereoMode()` 检测到目标模式变化时立即重新投票；配合索尼游戏增强器的 `somc.displayport_mode=2`（优先刷新率）与重新插拔线缆，SO-53B 上实测 Space 进入 `1920x1080@120`（详见上文「外接屏 120 Hz」）
 - 其余见 `git log`（本 fork 基于上游 `43a536e3`，v1.9.8；上一基线 `20bfbeb1`，v1.9.6）
@@ -422,6 +424,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 小米 MIUI / HyperOS 默认把外接屏刷新率锁在 60 Hz，需按上文小米章节开启 120 Hz；索尼 Xperia 默认外接输出策略也会停在 60 Hz，需按索尼章节设置「优先刷新率」并重新插拔线缆。
 - 已在小米 25098PN5AC（Android 17）与索尼 SO-53B（Android 13）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
 - 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，离线词库也已在 APK 内通过单测与加载验证；但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
+- 熄屏播放是「手机关闭物理面板 + 保持系统唤醒」，不是 Android 真正锁屏 / Doze；在索尼 SO-53B 上已通过调试广播验证 `SurfaceControl.setDisplayPowerMode(0)`、唤醒锁与恢复流程，但控制中心按钮在 StarV View 眼镜里的实际点击 / 触摸唤醒尚未实拍验证（测试时眼镜未连接）。
 
 ## 致谢与许可
 

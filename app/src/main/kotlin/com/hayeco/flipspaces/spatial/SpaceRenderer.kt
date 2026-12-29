@@ -3352,6 +3352,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         date = launcherGl.date(),
         batteryPct = launcherGl.phoneStatus().batteryPct,
         keyboard = keyboardOn,
+            phoneScreenOff = PhoneScreenOff.isOn,
+            phoneScreenOffOffered = SpaceActivity.alive()?.openedOffPhone == true,
             starv = starvAvailable,
             starvBrightness = if (starvAvailable) starvState.brightness else null,
             starvColorMode = if (starvAvailable) starvState.colorMode else null,
@@ -3430,6 +3432,27 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         Log.i(tag, "control panel opened at ${page.title} ($why)")
     }
 
+    /** Unreleased: the Control Center's Screen off pill — the phone panel dark, the Space awake on the glasses. */
+    private fun togglePhoneScreenOff() {
+        val on = !PhoneScreenOff.isOn
+        val space = SpaceActivity.alive()
+        if (on && (space == null || !space.openedOffPhone)) {
+            spaceNotice = str(R.string.space_phone_screen_off_unavailable)
+            spaceNoticeUntilMs = SystemClock.uptimeMillis() + 3_000L
+            Log.i(tag, "Screen off mode: not offered here (the Space is not running off the phone)")
+            return
+        }
+        PhoneScreenOff.set(on, space?.applicationContext ?: context, "the Control Center")
+        if (on == PhoneScreenOff.isOn) {
+            spaceNotice = str(if (on) R.string.space_phone_screen_off_on else R.string.space_phone_screen_off_off)
+            spaceNoticeUntilMs = SystemClock.uptimeMillis() + 2_500L
+            Log.i(tag, "Screen off mode ${if (on) "on" else "off"} from the Control Center")
+        } else {
+            spaceNotice = str(R.string.space_phone_screen_off_failed)
+            spaceNoticeUntilMs = SystemClock.uptimeMillis() + 3_000L
+        }
+    }
+
     /** 0.5.37: a press on the open Control Center: its control's action. */
     private fun controlPress(ray: com.hayeco.flipspaces.core.spatial.Ray) {
         val l = com.hayeco.flipspaces.core.spatial.ControlCenterLayout.layout(controlState())
@@ -3450,6 +3473,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 keyboardSwitched(!keyboardOn)
                 if (keyboardOn) openKeyboard("the Control Center") else closeKeyboard("the Control Center")
             }
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.TogglePhoneScreenOff -> togglePhoneScreenOff()
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleSpatialMouse -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleSpatialMouse)
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleHands -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleHands)
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.Speed -> SpaceSession.padRequests.add(SpaceSession.PadRequest.Speed(action.delta))

@@ -1247,6 +1247,7 @@ class SpaceActivity : Activity() {
 
     private fun stopSpace() {
         spaceRuns = false
+        PhoneScreenOff.stop("the Space stopped")
         PhoneLockLog.spaceStopped()
         // 0.5.18: stopped by something coming over it (vc38: wm_stop_activity 0.5 s after the start).
         covered("was stopped")
@@ -1939,6 +1940,7 @@ class SpaceActivity : Activity() {
 
     override fun onDestroy() {
         // Unreleased: a presented Space still running behind another app got no stop of its own.
+        PhoneScreenOff.stop("the Space closed")
         watchScreen(false)
         if (spaceRuns) stopSpace()
         main.removeCallbacks(protectedCheck)

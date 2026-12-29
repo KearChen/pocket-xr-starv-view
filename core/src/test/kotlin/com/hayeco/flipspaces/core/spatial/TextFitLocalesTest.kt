@@ -38,7 +38,7 @@ class TextFitLocalesTest {
     private data class Check(val key: String, val face: Font, val size: Float, val room: Float, val where: String, val lines: Int = 1)
 
     private fun checks(): List<Check> {
-        val l = ControlCenterLayout.layout(ControlCenterState(windows = 6, presets = listOf("A", "B", "C")))
+        val l = ControlCenterLayout.layout(ControlCenterState(windows = 6, presets = listOf("A", "B", "C"), phoneScreenOffOffered = true))
         fun zone(item: ControlItem) = l.zones.first { it.item == item }
         fun w(z: ControlZone) = z.right - z.left
         // Unreleased (panel redesign): what ControlCenterPainter's paddings leave for the text.
@@ -49,6 +49,7 @@ class TextFitLocalesTest {
         val recentre = w(zone(ControlItem.Recentre)) - 84f
         val record = w(zone(ControlItem.Record)) - 84f
         val save = w(zone(ControlItem.SavePreset)) - 40f
+        val phoneOff = w(zone(ControlItem.PhoneScreenOff)) - 84f
         val speed = w(l.zones.first { it.item is ControlItem.SpeedBar }) - 18f - 62f
         return listOf("spatial_follow_smooth", "spatial_follow_body_anchor", "spatial_follow_space_locked").map { Check(it, medium, 23f, segment, "tracking", lines = 2) } +
             listOf("space_cc_spatial_mouse", "space_cc_hand_tracking", "space_cc_cursor_follows_head", "space_cc_snap_windows").map { Check(it, medium, 24f, tile, "quick setting", lines = 2) } +
@@ -57,7 +58,8 @@ class TextFitLocalesTest {
             Check("space_cc_recenter_view", medium, 25f, recentre, "Recenter") +
             listOf("space_cc_record", "space_cc_stop").map { Check(it, medium, 25f, record, "Record") } +
             Check("spatial_cursor_speed", medium, 25f, speed, "cursor speed", lines = 2) +
-            listOf("space_cc_save_windows", "space_cc_save_current").map { Check(it, medium, 24f, save, "Save") }
+            listOf("space_cc_save_windows", "space_cc_save_current").map { Check(it, medium, 24f, save, "Save") } +
+            listOf(Check("space_cc_phone_screen_off", medium, 24f, phoneOff, "Screen off"))
     }
 
     /** ArrangeKind's string keys, as PadWindow.kt names them. */

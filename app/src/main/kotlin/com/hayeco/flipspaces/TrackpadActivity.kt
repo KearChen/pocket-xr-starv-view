@@ -704,10 +704,28 @@ open class TrackpadActivity : Activity(), PadHost {
     private val pointerNeedChanged: () -> Unit = { main.post { if (!isDestroyed) pointerCard.refresh() } }
     private var pointerCardCheckedMs = 0L
 
+    /** Unreleased: a touch that only lit the dark phone panel does not also reach the trackpad. */
+    private var swallowWakeTouch = false
+
     // While PC VR is on the glasses its card takes every touch, so nothing moves the Space's pointer underneath.
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
-        if (com.hayeco.flipspaces.pcvr.PcVrSession.isOpen) super.dispatchTouchEvent(ev)
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!com.hayeco.flipspaces.pcvr.PcVrSession.isOpen) {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN &&
+                com.hayeco.flipspaces.spatial.PhoneScreenOff.wakeTemporarily("a touch on the trackpad")
+            ) {
+                swallowWakeTouch = true
+                return true
+            }
+            if (swallowWakeTouch) {
+                if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    swallowWakeTouch = false
+                }
+                return true
+            }
+        }
+        return if (com.hayeco.flipspaces.pcvr.PcVrSession.isOpen) super.dispatchTouchEvent(ev)
         else padTakesMouse(ev) || super.dispatchTouchEvent(ev)
+    }
 
     /** A mouse's moves and wheel on the phone, likewise. */
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = padTakesMouse(ev) || super.dispatchGenericMotionEvent(ev)

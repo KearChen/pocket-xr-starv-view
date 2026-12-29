@@ -61,6 +61,15 @@ class DebugReceiver : BroadcastReceiver() {
                     }
                 }
                 ACTION_POSITION_STOP -> PositionReplayPlayer.stop()
+                ACTION_PHONE_SCREEN -> {
+                    // Debug only: test the phone-panel-off wake lock and SurfaceControl path without glasses.
+                    com.hayeco.flipspaces.spatial.PanelHost.connect(context)
+                    val on = intent.getBooleanExtra("on", true)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        com.hayeco.flipspaces.spatial.PhoneScreenOff.set(on, context, "the debug command")
+                        Log.i(TAG, "PHONE_SCREEN requested on=$on, mode=${com.hayeco.flipspaces.spatial.PhoneScreenOff.isOn}")
+                    }, 1_500L)
+                }
                 ACTION_STALL -> com.hayeco.flipspaces.spatial.SpaceSession.debugStallMs = (number(intent, "ms")?.toLong() ?: 6_000L).coerceIn(0L, 60_000L)
                 // 0.5.101: the update check against another repository's latest release ("url"; none: back to Pocket XR's).
                 ACTION_UPDATE_TEST -> {
@@ -289,5 +298,6 @@ class DebugReceiver : BroadcastReceiver() {
         const val ACTION_UPDATE_TEST = "com.hayeco.flipspaces.debug.UPDATE_TEST"
         const val ACTION_POSITION = "com.hayeco.flipspaces.debug.POSITION"
         const val ACTION_POSITION_STOP = "com.hayeco.flipspaces.debug.POSITION_STOP"
+        const val ACTION_PHONE_SCREEN = "com.hayeco.flipspaces.debug.PHONE_SCREEN"
     }
 }

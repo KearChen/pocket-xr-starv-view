@@ -16,6 +16,11 @@
     <string name="space_cc_hand_tracking">手部追踪</string>
     <string name="space_cc_cursor_follows_head">光标跟随头部</string>
     <string name="space_cc_snap_windows">窗口吸附</string>
+    <string name="space_cc_phone_screen_off">熄屏播放</string>
+    <string name="space_phone_screen_off_on">手机已熄屏，眼镜继续运行</string>
+    <string name="space_phone_screen_off_off">手机屏幕已恢复</string>
+    <string name="space_phone_screen_off_unavailable">连接眼镜后才能使用熄屏播放</string>
+    <string name="space_phone_screen_off_failed">无法关闭手机屏幕</string>
     <string name="space_cc_tap_for_details">点按查看详情</string>
     <string name="space_cc_not_connected">未连接</string>
     <string name="space_cc_no_devices">没有已连接的设备</string>
