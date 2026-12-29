@@ -1,6 +1,6 @@
 # Pocket XR · 星纪魅族 StarV View 适配版（本 fork）
 
-本仓库是 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr) 的 fork，在 **Pocket XR 1.9.6** 的基础上移植了
+本仓库是 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr) 的 fork，在 **Pocket XR 1.9.8** 的基础上移植了
 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view) 对 **星纪魅族 StarV View** AR 眼镜
 （型号 XGG010C，USB `2A45:2050`）的 3DoF 头部追踪支持，并补充了实机验证与小米 / MIUI 下的 120 Hz 解法。
 
@@ -9,6 +9,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 ## 适配内容
 
+- **SAO「LINK START」开机动画**：手机主屏冷启动时叠加 2.6 秒的刀剑神域 / Aincrad 风格标题卡——琥珀色指向环、旋转刻度、收拢十字准星、`LINK START` 标题和扫描线；轻触任意位置跳过。动画只在冷启动主界面播放一次，从空间自动拉起的触控板与 Activity 重建不会重播；设置入口在手机菜单 → 触控板 → 「SAO 开机动画」，默认开启。
 - **3DoF 头部追踪**：通过 USB HID 接口 3（控制 / ACK）与接口 4（六轴 IMU，实测约 508 Hz）读取数据，
   窗口在空间中稳定悬停；支持「身体锚定 3DoF」「空间锁定 / 跟随」等模式。
 - **3DoF 稳定性修复**：修复旧 head-tracker 线程在 stop / restart 时因中断被吞而残留、与新手线程争抢 StarV View HID 接口，
@@ -48,22 +49,23 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
   - 日志新增「保存到下载文件夹」（`Downloads.kt`），以及字体 / 显示尺寸信息，适合无法用邮件发日志时排查；
   - 手机菜单顶部、圆按钮、窗口布局标签等随字号自适应，大字号 / 俄语 / 德语下不再切字；
   - XREAL XBX A01 / A01+ 2D/3D 支持与菜单真实 2D/3D 状态显示（`XbxDisplayMode` / `XbxStereo`），与 StarV View 的启动器 3D 联动逻辑并存。
+- **上游 1.9.7–1.9.8 更新已合入**：XREAL One 在 USB 网络尚未打开时自动开启网络、等待 USB 授权期间每秒复查并在授权后继续头追，状态提示会说明是“USB 网络未打开”；另有 XREAL 设置检测修正（开发者选项从未打开时算关闭）和头追提示打磨。StarV View 走自己的 HID / IMU 路径，不受 One 网络开关影响。
 
-> 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.6（含新增 XBX 支持），未做改动。
+> 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.8，未做改动。
 
 ## 下载与安装
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.6.apk`**（74.75 MiB；上游 1.9.4–1.9.6 更新；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音输入与 rime-ice 77 万键 / 87 万候选离线词库；IMU 200 Hz 省电）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.6`，versionCode `366`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.8.apk`**（74.81 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音输入与 rime-ice 77 万键 / 87 万候选离线词库；IMU 200 Hz 省电）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `369`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`D1E04876B872E2BE09817E201A4B5AB127106C8A8624C27D4E0641E0E8EF28DC`
+- SHA-256：`1B3F5BD13D5564E6ED27BE76002B6BF8B4817B27052B50ED6F2694380C31FB5B`
 
 安装：
 
 ```bash
-adb install -r PocketXR-StarvView-1.9.6.apk
+adb install -r PocketXR-StarvView-1.9.8.apk
 ```
 
 ## 使用步骤
@@ -349,7 +351,9 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - rime-ice 离线词库升级：将原 `phrases.tsv`（5.1 万拼音键 / 8.1 万候选）替换为 rime-ice `base + ext + others + 8105`（775,494 拼音键 / 870,453 候选）；新增 `core/.../spatial/PinyinPhraseIndex.kt` 与 `BinaryPinyinPhraseIndex.kt`（分块二分 + 预排前缀表），`SimplePinyinLexicon` 改为查 `PinyinPhraseIndex`（旧 `Map` 构造器保留给单测），`AssetPinyinLexicon` 直接读取 `phrases.bin` / `prefix.bin`；`SpatialKeyboardShotsTest` 增加新词库与前缀补全断言，新增 `BinaryPinyinPhraseIndexTest`
 - 中文本地化：补齐简体 / 繁体中文最后 25 条漏翻（XREAL Eye 手部追踪、重新校准眼镜、Steady 宽屏提示、触控板打开失败等；`zh-rCN` / `b+zh+Hans` / `zh-rTW` / `b+zh+Hant` 四套中文资源均为 1852/1852 条）；残留的 `Bluetooth` 统一为“蓝牙 / 藍牙”；开发者选项提示改为中文选项名（强制启用桌面模式 / 启用自由窗口 / 强制将活动设为可调整大小）；Shizuku 安装步骤不再写死 Google Play，适配无 GMS 的国内手机
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
-- 其余见 `git log`（本 fork 基于上游 `20bfbeb1`，v1.9.6；上一基线 `b499cebb`，v1.9.3）
+- 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
+- SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览
+- 其余见 `git log`（本 fork 基于上游 `43a536e3`，v1.9.8；上一基线 `20bfbeb1`，v1.9.6）
 
 ## 已知限制
 

@@ -1403,4 +1403,7 @@
     <string name="spatial_wide_samsung_hint">在三星手机上，可在 Good Lock 的 MultiStar 中开启“外接显示屏高分辨率”来解决此问题</string>
     <string name="trackpad_open_failed">Android 刚刚未能打开触控板。请点按“打开触控板”重试。</string>
     <string name="space_cc_starv_display">眼镜显示</string>
+    <string name="sao_boot_skip">轻触跳过</string>
+    <string name="pad_sao_boot_animation">SAO 开机动画</string>
+    <string name="pad_sao_boot_animation_subtitle">打开 App 时播放「LINK START」开场动画。</string>
 </resources>

@@ -1791,4 +1791,7 @@
     <string name="space_ime_label">Pocket XR spatial keyboard</string>
     <string name="space_ime_subtype">Chinese (pinyin)</string>
     <string name="space_cc_starv_display">Glasses display</string>
+    <string name="sao_boot_skip">TAP TO SKIP</string>
+    <string name="pad_sao_boot_animation">SAO boot animation</string>
+    <string name="pad_sao_boot_animation_subtitle">Play the LINK START opening when Pocket XR starts on the phone.</string>
 </resources>

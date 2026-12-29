@@ -993,6 +993,10 @@ interface PadHost {
     fun spatialKeyboardOn(): Boolean = false
     fun spatialKeyboardChosen(on: Boolean) {}
 
+    /** SAO cold-start title card on the phone, from the Menu. */
+    fun saoBootAnimationOn(): Boolean = true
+    fun saoBootAnimationChosen(on: Boolean) {}
+
     /** 0.5.37: window snapping, a new instance for a running app, and the window presets. */
     fun snapWindowsOn(): Boolean
     fun snapWindowsChosen(on: Boolean)
@@ -2800,6 +2804,14 @@ internal class PadScreen(context: Context, private val host: PadHost) : ViewGrou
                 val on = host.spatialKeyboardOn()
                 listOf(row(R.drawable.ic_cover_keyboard, com.hayeco.flipspaces.core.spatial.SpaceKeyboard.LABEL, tick = on, subtitle = com.hayeco.flipspaces.core.spatial.SpaceKeyboard.SUBTITLE) {
                     host.spatialKeyboardChosen(!on)
+                    buildDrawer()
+                })
+            }
+            // SAO "LINK START" cold-start animation on the phone.
+            MenuItem.SAO_BOOT_ANIMATION -> {
+                val on = host.saoBootAnimationOn()
+                listOf(row(R.drawable.ic_star, c.getString(R.string.pad_sao_boot_animation), tick = on, subtitle = c.getString(R.string.pad_sao_boot_animation_subtitle)) {
+                    host.saoBootAnimationChosen(!on)
                     buildDrawer()
                 })
             }

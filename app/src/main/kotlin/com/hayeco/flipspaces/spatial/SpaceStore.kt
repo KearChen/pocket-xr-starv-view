@@ -850,6 +850,11 @@ class SpaceStore(context: Context) {
         get() = prefs.getBoolean(KEY_SPATIAL_KEYBOARD, false)
         set(value) = prefs.edit().putBoolean(KEY_SPATIAL_KEYBOARD, value).apply()
 
+    /** Show the SAO "LINK START" title card on a cold start of the phone app. On by default. */
+    var saoBootAnimation: Boolean
+        get() = prefs.getBoolean(KEY_SAO_BOOT_ANIMATION, true)
+        set(value) = prefs.edit().putBoolean(KEY_SAO_BOOT_ANIMATION, value).apply()
+
     /** The size the spatial keyboard was last given, degrees wide. */
     var spatialKeyboardWidthDeg: Float
         get() = prefs.getFloat(KEY_SPATIAL_KEYBOARD_WIDTH, com.hayeco.flipspaces.core.spatial.SpaceKeyboard.DEFAULT_WIDTH_DEG)
@@ -1060,6 +1065,7 @@ class SpaceStore(context: Context) {
         private const val KEY_PANELS_ON_VIRTUAL_DEVICE = "panels_on_virtual_device_0552"
         private const val KEY_GLASSES_SET_FRAME_CLOCK = "glasses_set_frame_clock_0554"
         private const val KEY_SPATIAL_KEYBOARD = "spatial_keyboard"
+        private const val KEY_SAO_BOOT_ANIMATION = "sao_boot_animation"
         private const val KEY_SPATIAL_KEYBOARD_WIDTH = "spatial_keyboard_width"
         private const val KEY_SPATIAL_KEYBOARD_NEARNESS = "spatial_keyboard_nearness"
         private const val KEY_SPATIAL_KEYBOARD_ARRANGEMENT = "spatial_keyboard_arrangement"

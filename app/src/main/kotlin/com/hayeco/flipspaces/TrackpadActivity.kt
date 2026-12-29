@@ -33,6 +33,7 @@ import android.view.RoundedCorner
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.hayeco.flipspaces.core.hands.HandProviderKind
@@ -222,6 +223,7 @@ open class TrackpadActivity : Activity(), PadHost {
         // card at the top, under PC VR's card.
         addContentView(pointerCard, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
         pcVrCard.bringToFront()
+        showSaoBootAnimationIfNeeded(savedInstanceState)
         com.hayeco.flipspaces.pointer.PointerSetupNeed.listeners += pointerNeedChanged
         // The phone's own keyboard opens over the trackpad: say where typing goes. 0.5.96 (open source audit): our own words.
         screen.setOnApplyWindowInsetsListener { v, insets ->
@@ -2187,6 +2189,31 @@ open class TrackpadActivity : Activity(), PadHost {
         buzz(PadHaptic.MODE)
         // It shows at once, so the switch says what it does.
         if (SpaceSession.active) SpaceSession.send(SpaceCommand.ShowKeyboard(on))
+    }
+
+    override fun saoBootAnimationOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).saoBootAnimation
+
+    override fun saoBootAnimationChosen(on: Boolean) {
+        com.hayeco.flipspaces.spatial.SpaceStore(this).saoBootAnimation = on
+        Log.i(TAG, "SAO boot animation: ${if (on) "on" else "off"} (the Menu)")
+        buzz(PadHaptic.MODE)
+    }
+
+    /**
+     * Cold start of the phone app, main screen only: overlay the SAO "LINK START" title card for a
+     * couple of seconds. It dismisses itself, removes itself from the window, and a tap skips it.
+     * Auto-started trackpads (presentation mode) and re-created activities do not replay it.
+     */
+    private fun showSaoBootAnimationIfNeeded(saved: Bundle?) {
+        if (saved != null || cover) return
+        if (intent?.getBooleanExtra(EXTRA_AUTO, false) == true) return
+        if (!com.hayeco.flipspaces.spatial.SpaceStore(this).saoBootAnimation) return
+        lateinit var boot: com.hayeco.flipspaces.ui.SaoBootAnimationView
+        boot = com.hayeco.flipspaces.ui.SaoBootAnimationView(this) {
+            (boot.parent as? android.view.ViewGroup)?.removeView(boot)
+        }
+        addContentView(boot, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        boot.bringToFront()
     }
 
     override fun snapWindowsOn(): Boolean = com.hayeco.flipspaces.spatial.SpaceStore(this).snapWindows

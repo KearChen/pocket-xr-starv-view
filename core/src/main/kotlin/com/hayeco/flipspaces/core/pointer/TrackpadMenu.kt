@@ -79,6 +79,8 @@ object TrackpadMenu {
         // Unreleased (John Davis: a toggle for the "traditional or AR keyboard"): the spatial keyboard
         // ([com.hayeco.flipspaces.core.spatial.SpaceKeyboard]) in place of the phone's.
         SPATIAL_KEYBOARD(Section.TRACKPAD),
+        // SAO "LINK START" title card on a cold start of the phone app (main screen only).
+        SAO_BOOT_ANIMATION(Section.TRACKPAD),
         CURSOR_SPEED(Section.TRACKPAD),
         SCROLL_SPEED(Section.TRACKPAD),
         STRIP_SPEED(Section.TRACKPAD),
@@ -192,6 +194,7 @@ object TrackpadMenu {
         Item.LOCK_SCREENS, Item.PRESETS, Item.HEAD_SCROLL -> true
         Item.ARRANGE, Item.ADJUST_ALL -> s.windowCount > 0
         Item.SPATIAL_KEYBOARD, Item.CURSOR_SPEED, Item.SCROLL_SPEED, Item.STRIP_SPEED, Item.ONE_FINGER_SCROLL -> true
+        Item.SAO_BOOT_ANIMATION -> !s.cover
         Item.STRIP_SIDE -> !s.cover
         Item.COVER_BUTTONS_SIDE, Item.COVER_STRIP_SIDE -> s.cover
         Item.SIDEWAYS_DIRECTION -> !s.cover && s.directionApplies

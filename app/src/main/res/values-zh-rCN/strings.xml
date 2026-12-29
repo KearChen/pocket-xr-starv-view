@@ -1409,4 +1409,7 @@
     <string name="space_ime_label">Pocket XR 空间输入法</string>
     <string name="space_ime_subtype">中文拼音</string>
     <string name="space_cc_starv_display">眼镜显示</string>
+    <string name="sao_boot_skip">轻触跳过</string>
+    <string name="pad_sao_boot_animation">SAO 开机动画</string>
+    <string name="pad_sao_boot_animation_subtitle">打开 App 时播放「LINK START」开场动画。</string>
 </resources>
