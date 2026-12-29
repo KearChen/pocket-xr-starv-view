@@ -595,7 +595,6 @@ class PanelHostService : IPanelHost.Stub() {
         val ok = method(windowManager, "mirrorDisplay") { it.parameterTypes.size == 2 && it.parameterTypes[1] == SurfaceControl::class.java }
             .invoke(windowManager, displayId, out)
         if (ok == false || !out.isValid) error("Android gave no layer for display $displayId")
-        logI("display $displayId mirrored to a layer")
         out
     }
 

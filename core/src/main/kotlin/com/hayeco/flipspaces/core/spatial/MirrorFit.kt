@@ -23,15 +23,13 @@ object MirrorFit {
         val lean: Float get() = maxOf(abs(b), abs(c))
 
         /**
-         * The same size about the same middle with no tilt or shear, for a picture of [widthPx] by [heightPx]. Android
+         * The same size with no tilt or shear, the point ([midX], [midY]) staying where it is. Android
          * throws away an app's transform that isn't upright (it stayed at full size on Mike's Flip 7, 29 December 2026).
          */
-        fun upright(widthPx: Int, heightPx: Int): Affine {
+        fun upright(midX: Float, midY: Float): Affine {
             val sx = hypot(a, c)
             val sy = hypot(b, d)
-            val midX = x(widthPx / 2f, heightPx / 2f)
-            val midY = y(widthPx / 2f, heightPx / 2f)
-            return Affine(sx, 0f, 0f, sy, midX - sx * widthPx / 2f, midY - sy * heightPx / 2f)
+            return Affine(sx, 0f, 0f, sy, x(midX, midY) - sx * midX, y(midX, midY) - sy * midY)
         }
     }
 
@@ -54,23 +52,51 @@ object MirrorFit {
         )
     }
 
+    /** A part of the picture in its own pixels, y down. */
+    data class Part(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        fun holds(x: Float, y: Float): Boolean = x >= left && x < right && y >= top && y < bottom
+    }
+
+    /**
+     * Where a part goes. [skew] is how far, in pixels, the part's true corners are from [affine]'s: the perspective a
+     * layer can't have. A big window off to one side has a lot of it, and drawn whole it seems to swivel (Mike,
+     * 29 December 2026: "when i look left, the left side of the netflix window swivels toward me").
+     */
+    data class Fit(val affine: Affine, val skew: Float)
+
+    /** The parts of a [w] by [h] picture cut into [columns] by [rows], row by row; whole pixels, so they meet exactly. */
+    fun parts(w: Int, h: Int, columns: Int, rows: Int): List<Part> = (0 until rows).flatMap { r ->
+        (0 until columns).map { c ->
+            Part((w * c / columns).toFloat(), (h * r / rows).toFloat(), (w * (c + 1) / columns).toFloat(), (h * (r + 1) / rows).toFloat())
+        }
+    }
+
     /** The transform that puts a [widthPx] by [heightPx] picture on [panel], or null when a corner is behind the eye. */
-    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int): Affine? {
-        if (widthPx <= 0 || heightPx <= 0) return null
-        val tl = project(viewProj, v, PanelCurve.point(panel, -0.5f, 0.5f)) ?: return null
-        val tr = project(viewProj, v, PanelCurve.point(panel, 0.5f, 0.5f)) ?: return null
-        val bl = project(viewProj, v, PanelCurve.point(panel, -0.5f, -0.5f)) ?: return null
-        val br = project(viewProj, v, PanelCurve.point(panel, 0.5f, -0.5f)) ?: return null
-        // The picture's two edges as the mean of the window's opposite sides, about the mean of its corners.
-        val acrossX = (tr.first - tl.first + br.first - bl.first) / 2f
-        val acrossY = (tr.second - tl.second + br.second - bl.second) / 2f
-        val downX = (bl.first - tl.first + br.first - tr.first) / 2f
-        val downY = (bl.second - tl.second + br.second - tr.second) / 2f
-        val midX = (tl.first + tr.first + bl.first + br.first) / 4f
-        val midY = (tl.second + tr.second + bl.second + br.second) / 4f
-        return Affine(
-            a = acrossX / widthPx, b = downX / heightPx, c = acrossY / widthPx, d = downY / heightPx,
-            tx = midX - (acrossX + downX) / 2f, ty = midY - (acrossY + downY) / 2f,
+    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int): Affine? =
+        fit(panel, viewProj, v, widthPx, heightPx, Part(0f, 0f, widthPx.toFloat(), heightPx.toFloat()))?.affine
+
+    /** The same for one [part] of the picture, still in the whole picture's pixels. */
+    fun fit(panel: SpacePanel, viewProj: Mat4, v: Viewport, widthPx: Int, heightPx: Int, part: Part): Fit? {
+        val w = part.right - part.left
+        val h = part.bottom - part.top
+        if (widthPx <= 0 || heightPx <= 0 || w <= 0f || h <= 0f) return null
+        fun corner(x: Float, y: Float) = project(viewProj, v, PanelCurve.point(panel, x / widthPx - 0.5f, 0.5f - y / heightPx))
+        val tl = corner(part.left, part.top) ?: return null
+        val tr = corner(part.right, part.top) ?: return null
+        val bl = corner(part.left, part.bottom) ?: return null
+        val br = corner(part.right, part.bottom) ?: return null
+        // The part's two edges as the mean of its opposite sides, about the mean of its corners.
+        val a = (tr.first - tl.first + br.first - bl.first) / 2f / w
+        val c = (tr.second - tl.second + br.second - bl.second) / 2f / w
+        val b = (bl.first - tl.first + br.first - tr.first) / 2f / h
+        val d = (bl.second - tl.second + br.second - tr.second) / 2f / h
+        val midX = (part.left + part.right) / 2f
+        val midY = (part.top + part.bottom) / 2f
+        val affine = Affine(
+            a, b, c, d,
+            tx = (tl.first + tr.first + bl.first + br.first) / 4f - a * midX - b * midY,
+            ty = (tl.second + tr.second + bl.second + br.second) / 4f - c * midX - d * midY,
         )
+        return Fit(affine, hypot(tl.first - tr.first - bl.first + br.first, tl.second - tr.second - bl.second + br.second) / 4f)
     }
 }

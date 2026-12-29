@@ -6158,8 +6158,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 else com.hayeco.flipspaces.core.spatial.MirrorFit.Viewport(eye.x, eye.y, eye.width, eye.height, viewport.surfaceHeight)
                 val projection = at?.let { it.crop() * baseProjection } ?: baseProjection
                 val viewProj = if (eye.offset == Vec3.ZERO) projection * view else projection * Mat4.translation(-(eye.offset * k)) * view
-                val fit = com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height)
-                m.place(i, fit, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height))
+                m.place(i, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height)) { part ->
+                    com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height, part)
+                }
             }
             m.apply(stampNs, withFrame)
         }
@@ -6169,7 +6170,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (p.mirrorAsked || p.mirrorTries >= MIRROR_TRIES || nowMs < p.mirrorRetryMs) return
         p.mirrorAsked = true
         val count = eyes.size
-        PanelHost.mirrorLayers(display, count) { layers, why ->
+        PanelHost.mirrorLayers(display, count * MirrorWindow.TILES) { layers, why ->
             onGl {
                 p.mirrorAsked = false
                 if (layers == null) {

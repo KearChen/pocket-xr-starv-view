@@ -53,7 +53,7 @@ class MirrorFitTest {
         val head = Quat.axisAngle(Vec3(0f, 0f, 1f), 0.3f)
         val f = requireNotNull(MirrorFit.fit(ahead, projection * Mat4.rotation(head.conjugate()), whole, 1786, 976))
         val level = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1786, 976))
-        val up = f.upright(1786, 976)
+        val up = f.upright(893f, 488f)
         assertEquals(0f, up.b, 0f)
         assertEquals(0f, up.c, 0f)
         assertEquals(level.a, up.a, 0.01f)
@@ -66,13 +66,46 @@ class MirrorFitTest {
     fun `the upright part and the tilt inside it make the whole`() {
         val head = Quat.axisAngle(Vec3(0f, 0f, 1f), 0.2f) * Quat.axisAngle(Vec3(0f, 1f, 0f), 0.1f)
         val f = requireNotNull(MirrorFit.fit(ahead, projection * Mat4.rotation(head.conjugate()), whole, 1786, 976))
-        val up = f.upright(1786, 976)
+        val up = f.upright(893f, 488f)
         val tilt = f.within(up)
         assertEquals(0.2f, tilt.lean, 0.05f)
         for ((x, y) in listOf(0f to 0f, 1786f to 0f, 300f to 900f)) {
             assertEquals(f.x(x, y), up.x(tilt.x(x, y), tilt.y(x, y)), 0.2f)
             assertEquals(f.y(x, y), up.y(tilt.x(x, y), tilt.y(x, y)), 0.2f)
         }
+    }
+
+    @Test
+    fun `in parts, a window off to one side has its far edge taller, as in the Space`() {
+        val big = ahead.copy(widthDeg = 40f, heightDeg = 22.5f)
+        val viewProj = projection * Mat4.rotation(Quat.fromYawPitch(-15f, 0f).conjugate())
+        val part = MirrorFit.Part(0f, 0f, 1786f, 976f)
+        val one = requireNotNull(MirrorFit.fit(big, viewProj, whole, 1786, 976, part))
+        val parts = MirrorFit.parts(1786, 976, 8, 3)
+        val many = parts.map { requireNotNull(MirrorFit.fit(big, viewProj, whole, 1786, 976, it)) }
+        assertTrue("whole ${one.skew}", one.skew > 20f)
+        assertTrue("in parts ${many.maxOf { it.skew }}", many.maxOf { it.skew } < 3f)
+        assertTrue("the far column is the taller", many[7].affine.d > many[0].affine.d * 1.1f)
+        for ((p, f) in parts.zip(many)) {
+            val x = (p.left + p.right) / 2f
+            val y = (p.top + p.bottom) / 2f
+            val true_ = requireNotNull(MirrorFit.project(viewProj, whole, PanelCurve.point(big, x / 1786f - 0.5f, 0.5f - y / 976f)))
+            assertTrue(hypot(true_.first - f.affine.x(x, y), true_.second - f.affine.y(x, y)) < 2f)
+        }
+    }
+
+    @Test
+    fun `parts cover the picture once`() {
+        val parts = MirrorFit.parts(1786, 976, 8, 3)
+        assertEquals(24, parts.size)
+        assertEquals(1786f * 976f, parts.sumOf { ((it.right - it.left) * (it.bottom - it.top)).toDouble() }.toFloat(), 1f)
+        assertEquals(1, parts.count { it.holds(1000f, 500f) })
+    }
+
+    @Test
+    fun `straight ahead there is nothing to cut up for`() {
+        val f = requireNotNull(MirrorFit.fit(ahead, projection, whole, 1786, 976, MirrorFit.Part(0f, 0f, 1786f, 976f)))
+        assertTrue(f.skew < 0.1f)
     }
 
     @Test
