@@ -241,4 +241,10 @@ interface IPanelHost {
 
     /** Test build: a live layer of everything on the window's display (IWindowManager.mirrorDisplay), or null ([lastError]). */
     SurfaceControl mirrorDisplay(int displayId) = 50;
+
+    /** Test build: keeps the layers that tilt a mirrored window (one an eye) for [tiltLayers]; none lets go of them. */
+    void holdLayers(int displayId, in SurfaceControl[] layers) = 51;
+
+    /** Test build: their transforms, six numbers each (a, b, c, d, tx, ty). Android lets an app's own layer only stay upright. */
+    oneway void tiltLayers(int displayId, in float[] transforms) = 52;
 }

@@ -63,6 +63,19 @@ class MirrorFitTest {
     }
 
     @Test
+    fun `the upright part and the tilt inside it make the whole`() {
+        val head = Quat.axisAngle(Vec3(0f, 0f, 1f), 0.2f) * Quat.axisAngle(Vec3(0f, 1f, 0f), 0.1f)
+        val f = requireNotNull(MirrorFit.fit(ahead, projection * Mat4.rotation(head.conjugate()), whole, 1786, 976))
+        val up = f.upright(1786, 976)
+        val tilt = f.within(up)
+        assertEquals(0.2f, tilt.lean, 0.05f)
+        for ((x, y) in listOf(0f to 0f, 1786f to 0f, 300f to 900f)) {
+            assertEquals(f.x(x, y), up.x(tilt.x(x, y), tilt.y(x, y)), 0.2f)
+            assertEquals(f.y(x, y), up.y(tilt.x(x, y), tilt.y(x, y)), 0.2f)
+        }
+    }
+
+    @Test
     fun `an eye holds only its own half`() {
         val right = MirrorFit.Viewport(1920, 0, 1920, 1080, 1080)
         assertTrue(right.holds(1920f, 0f) && right.holds(3839f, 1079f))

@@ -1,5 +1,6 @@
 package com.hayeco.flipspaces.core.spatial
 
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -12,6 +13,14 @@ object MirrorFit {
     data class Affine(val a: Float, val b: Float, val c: Float, val d: Float, val tx: Float, val ty: Float) {
         fun x(px: Float, py: Float): Float = a * px + b * py + tx
         fun y(px: Float, py: Float): Float = c * px + d * py + ty
+
+        /** What comes first when this is [outer] after it: this = outer(inner(p)). [outer] is upright. */
+        fun within(outer: Affine): Affine = Affine(
+            a / outer.a, b / outer.a, c / outer.d, d / outer.d, (tx - outer.tx) / outer.a, (ty - outer.ty) / outer.d,
+        )
+
+        /** How far from upright, as the larger of its two off-axis shares; about the tilt in radians. */
+        val lean: Float get() = maxOf(abs(b), abs(c))
 
         /**
          * The same size about the same middle with no tilt or shear, for a picture of [widthPx] by [heightPx]. Android

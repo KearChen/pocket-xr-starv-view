@@ -83,7 +83,8 @@ object PanelHost {
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
     // Test build: 21, mirrorDisplay (protected video in a window).
-    private const val SERVICE_VERSION = 21
+    // Test build 3: 22, holdLayers and tiltLayers (that window tilts with the head).
+    private const val SERVICE_VERSION = 22
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -910,6 +911,19 @@ object PanelHost {
             if (err == null) followLanding(landing, displayId, label, gen)
             done(err)
         }
+    }
+
+    /** Test build: hands the panel service the layers it tilts for a mirrored window; [done] with why not, or null. */
+    fun holdLayers(displayId: Int, layers: List<android.view.SurfaceControl>, done: (String?) -> Unit) {
+        calls.execute {
+            val h = host ?: return@execute done(notConnected())
+            done(runCatching { h.holdLayers(displayId, layers.toTypedArray()) }.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" })
+        }
+    }
+
+    /** Test build: [IPanelHost.tiltLayers]; one way, so the render thread never waits. */
+    fun tiltLayers(displayId: Int, transforms: FloatArray) {
+        runCatching { host?.tiltLayers(displayId, transforms) }
     }
 
     /** Test build: [count] live layers of the window's display ([MirrorWindow]), or null and why. */

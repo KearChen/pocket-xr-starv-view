@@ -100,6 +100,11 @@ private class PanelGl(var panel: SpacePanel, private val frames: PanelDrain, bro
     /** Test build: the touch under way goes to the glasses' display, where Android shows this window ([MirrorWindow.shownAt]). */
     var touchOnGlasses = false
     var touchLast: Pair<Float, Float>? = null
+    var touchEndedMs = 0L
+
+    /** Test build: the app has a secure window up, so its own display takes no touches; asked again every so often. */
+    @Volatile var mirrorSecure = false
+    var secureAskMs = 0L
     var mirrorTries = 0
     var mirrorRetryMs = 0L
 
@@ -3431,10 +3436,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val sy = viewport.inputHeight.toFloat() / viewport.surfaceHeight.coerceAtLeast(1)
         val at = m.xs.indices.map { i -> p.mirror?.shownAt(m.xs[i], m.ys[i])?.let { Pair(it.first * sx, it.second * sy) } }
         if (m.startsGesture || scroll) {
-            val seen = spaceDisplayId >= 0 && at.all { it != null }
+            // Not secure, as Netflix's own lists: the window's display takes the touch, exact and with nothing over it.
+            val seen = p.mirrorSecure && spaceDisplayId >= 0 && at.all { it != null }
             if (!scroll) {
                 p.touchOnGlasses = seen
-                Log.i(INPUT_TAG, "mirrored window: touch on ${p.panel.label} at %.0f,%.0f goes to ".format(m.xs[0], m.ys[0]) + if (seen) "the glasses' display $spaceDisplayId at %.0f,%.0f".format(at[0]!!.first, at[0]!!.second) else "its own display ${p.displayId}: not in view")
+                Log.i(INPUT_TAG, "mirrored window: touch on ${p.panel.label} at %.0f,%.0f goes to ".format(m.xs[0], m.ys[0]) + if (seen) "the glasses' display $spaceDisplayId at %.0f,%.0f".format(at[0]!!.first, at[0]!!.second) else "its own display ${p.displayId} (secure ${p.mirrorSecure})")
+                p.secureAskMs = 0L
             }
             if (!seen) return null
         } else if (!p.touchOnGlasses) {
@@ -3443,8 +3450,13 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // Moved out of view mid gesture: it stays at its last spot until it lifts.
         val spots = at.map { it ?: p.touchLast ?: Pair(0f, 0f) }
         spots.firstOrNull()?.let { p.touchLast = it }
-        if (m.action == ACTION_UP || m.action == ACTION_CANCEL) p.touchOnGlasses = false
-        return m.copy(xs = spots.map { it.first }, ys = spots.map { it.second })
+        if (m.action == ACTION_UP || m.action == ACTION_CANCEL) {
+            p.touchOnGlasses = false
+            p.touchEndedMs = SystemClock.uptimeMillis()
+        }
+        // The arrow is taken away for the touch ([placeMirrors]); the touch waits until it has gone.
+        val wait = if (scroll) 0L else MIRROR_TOUCH_WAIT_MS
+        return m.copy(xs = spots.map { it.first }, ys = spots.map { it.second }, delayMs = m.delayMs + wait)
     }
 
     /** Logs a scroll injection and, once the shell has it, its result (FlipSpaces/Input). */
@@ -6106,6 +6118,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun placeMirrors(baseProjection: Mat4, view: Mat4, nowMs: Long, stampNs: Long) {
         val surface = (context as? SpaceActivity)?.spaceLayer()
+        val withFrame = { t: android.view.SurfaceControl.Transaction -> (context as? SpaceActivity)?.withNextFrame(t) == true }
         val shown = layout.panels.associateBy { it.id }
         for ((id, p) in panels) {
             val placed = shown[id]
@@ -6124,11 +6137,20 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             val m = p.mirror ?: continue
             // What the Space draws over a window can't be drawn over this one, so it steps aside for it.
             if (placed == null || p.handingOff || launcher.isOpen || controls.isOpen || cardOf(p) != null || !p.hasFrame) {
-                m.hide()
+                m.hide(withFrame)
                 continue
             }
             val (panel, alpha) = windowLook(placed, nowMs)
-            val hit = pointer.hoverOn(id)?.takeIf { it.zone == PanelZone.BODY }
+            if (nowMs >= p.secureAskMs) {
+                p.secureAskMs = nowMs + MIRROR_SECURE_MS
+                PanelHost.secure(m.displayId) { packages ->
+                    val secure = p.panel.packageName in packages
+                    if (secure != p.mirrorSecure) Log.i(PANEL_TAG, "mirrored window: ${p.panel.label} has a secure window up: $secure")
+                    p.mirrorSecure = secure
+                }
+            }
+            val touching = p.touchOnGlasses || SystemClock.uptimeMillis() - p.touchEndedMs < 2 * MIRROR_TOUCH_WAIT_MS
+            val hit = pointer.hoverOn(id)?.takeIf { it.zone == PanelZone.BODY && !touching }
             val k = com.hayeco.flipspaces.core.spatial.StereoComfort.eyeScale(panel.distanceM).coerceAtMost(1f)
             for ((i, eye) in eyes.withIndex()) {
                 val at = placements.getOrNull(i)
@@ -6136,10 +6158,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 else com.hayeco.flipspaces.core.spatial.MirrorFit.Viewport(eye.x, eye.y, eye.width, eye.height, viewport.surfaceHeight)
                 val projection = at?.let { it.crop() * baseProjection } ?: baseProjection
                 val viewProj = if (eye.offset == Vec3.ZERO) projection * view else projection * Mat4.translation(-(eye.offset * k)) * view
-                val fit = com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height)?.upright(p.width, p.height)
-                m.place(i, fit, v, alpha, hit?.pixel(p.width, p.height))
+                val fit = com.hayeco.flipspaces.core.spatial.MirrorFit.fit(panel, viewProj, v, p.width, p.height)
+                m.place(i, fit, p.width, p.height, v, alpha, hit?.pixel(p.width, p.height))
             }
-            m.apply(stampNs)
+            m.apply(stampNs, withFrame)
         }
     }
 
@@ -7496,6 +7518,10 @@ private const val ACTION_UP = 1
 private const val ACTION_CANCEL = 3
 private const val MIRROR_TRIES = 5
 private const val MIRROR_RETRY_MS = 3_000L
+
+/** Test build: how often a mirrored window is asked about for secure windows, and how long a touch waits for the arrow to go. */
+private const val MIRROR_SECURE_MS = 3_000L
+private const val MIRROR_TOUCH_WAIT_MS = 80L
 
 /** 0.5.69: the hairline rim, about 1.5 of the glasses' pixels (0.026 deg each) per metre away. */
 private const val RIM_PER_M = 0.0007f

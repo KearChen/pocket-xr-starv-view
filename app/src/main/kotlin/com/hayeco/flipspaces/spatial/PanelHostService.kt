@@ -556,6 +556,34 @@ class PanelHostService : IPanelHost.Stub() {
         "failed: ${describe(e)}"
     }
 
+    private val heldLayers = java.util.concurrent.ConcurrentHashMap<Int, Array<SurfaceControl>>()
+
+    override fun holdLayers(displayId: Int, layers: Array<SurfaceControl>?) {
+        val old = if (layers.isNullOrEmpty()) heldLayers.remove(displayId) else heldLayers.put(displayId, layers)
+        synchronized(tilt) { old?.forEach { it.release() } }
+    }
+
+    private val tilt = SurfaceControl.Transaction()
+    private val setMatrix by lazy {
+        val f = Float::class.javaPrimitiveType
+        SurfaceControl.Transaction::class.java.getMethod("setMatrix", SurfaceControl::class.java, f, f, f, f)
+    }
+
+    override fun tiltLayers(displayId: Int, transforms: FloatArray) {
+        guard(Unit) {
+            synchronized(tilt) {
+                heldLayers[displayId]?.forEachIndexed { i, layer ->
+                    val at = i * 6
+                    if (at + 6 > transforms.size || !layer.isValid) return@forEachIndexed
+                    // setMatrix takes (dsdx, dtdx, dtdy, dsdy): x's share of x, x's of y, y's of x, y's of y.
+                    setMatrix.invoke(tilt, layer, transforms[at], transforms[at + 2], transforms[at + 1], transforms[at + 3])
+                    tilt.setPosition(layer, transforms[at + 4], transforms[at + 5])
+                }
+                tilt.apply()
+            }
+        }
+    }
+
     /**
      * Test build (protected video in a window): the window manager's live layer of one of Pocket XR's own window displays,
      * for the Space to put over its surface. Only a layer: whether protected video shows is decided by Android for the
