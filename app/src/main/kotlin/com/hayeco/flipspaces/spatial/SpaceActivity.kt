@@ -668,7 +668,7 @@ class SpaceActivity : Activity() {
         SpaceSession.protectedLabel = label
         SpaceSession.protectedOver = packageName
         filmHoldsLink(true)
-        SpaceSession.closeProtected = ::closeProtectedApp
+        SpaceSession.closeProtected = { how -> closeProtectedApp(how) }
         com.hayeco.flipspaces.pointer.MouseRoute.release(view)
         Log.i(MODE_TAG, "$label full screen: the mouse is not captured by the Space meanwhile, so DeX's own arrow can click in it")
         // Unreleased: in Presentation mode the Space's task is on the phone: nothing to lower on the glasses.
@@ -687,7 +687,7 @@ class SpaceActivity : Activity() {
      * the trackpad's Home). Its tasks on the glasses are removed, as a swipe away in Recent apps does, and the check runs
      * at once, so the Space comes back the way it does after any close of the app ([protectedCheck]). Any thread.
      */
-    fun closeProtectedApp(how: String) {
+    fun closeProtectedApp(how: String, launcher: Boolean = true) {
         main.post {
             val pkg = protectedOver ?: return@post
             // Bridge test 11 (Crr66: Home closed YouTube, and opening it again started the film over): an app that came
@@ -703,7 +703,7 @@ class SpaceActivity : Activity() {
             }
             Log.i(MODE_TAG, "$how over $pkg: its tasks on display $openedOn are closed, so the Space comes back, with its launcher open")
             // Bridge test 5: Home means the launcher, so the Space opens it once it is back ([SpaceSession.launcherAfterHomeMs]).
-            SpaceSession.launcherAfterHomeMs = SystemClock.elapsedRealtime()
+            if (launcher) SpaceSession.launcherAfterHomeMs = SystemClock.elapsedRealtime()
             PanelHost.closeApp(openedOn, pkg, how) { closed ->
                 // 1.6.45: and the tasks it was seen in, which Android may have renamed (its sign-in picker in Netflix's).
                 val known = SpaceSession.protectedTasks[pkg].orEmpty()
@@ -963,7 +963,21 @@ class SpaceActivity : Activity() {
      * plug-in check, a launch from the phone): no second startActivity, which put the held task
      * back in the DeX Desk in Mike's 0.5.1 log; the panel service brings its task to the front.
      */
-    fun bringForward(why: String) {
+    fun bringForward(why: String, auto: Boolean = false) {
+        // Cinema mode (Mike, 29 December 2026: Open the Space over Netflix, and its film "kept playing but in a
+        // Picture-in-Picture screen" in one eye): covered, a film app goes on in a small window of Android's, which no
+        // Space can place in 3D. So asked back by the user, the app closes as with Home; a check of our own never covers it.
+        protectedOver?.let { pkg ->
+            val film = com.hayeco.flipspaces.core.spatial.ProtectedApps(SpaceStore(this).protectedApps).isProtected(pkg)
+            if (!auto && (film || pkg in SpaceSession.fullScreenFromWindow)) {
+                closeProtectedApp("Open the Space", launcher = false)
+                return
+            }
+            if (auto && film) {
+                Log.i(MODE_TAG, "the Space is up behind $pkg on display $openedOn ($why): the film is left in front")
+                return
+            }
+        }
         Log.i(MODE_TAG, "the Space is already up on display $openedOn ($why): brought to the front, not started again")
         maximizeRequested = false
         if (PanelHost.ready && SpaceUnplug.holdOnOpen(taskOn)) {

@@ -608,7 +608,7 @@ object GlassesAutoOpen {
         val running = if (surface == GlassesSurface.SPACE) SpaceActivity.runningOn(display.id) else null
         if (running != null) {
             ModeLog.decided(where, choice, "the Space is already up; brought to the front, not started again")
-            running.bringForward("plug-in check")
+            running.bringForward("plug-in check", auto = true)
             return
         }
         Thread {
