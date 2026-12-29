@@ -95,6 +95,35 @@ class MirrorFitTest {
     }
 
     @Test
+    fun `a window is cut into only as many parts as its view needs`() {
+        val big = ahead.copy(widthDeg = 40f, heightDeg = 22.5f, curve = 0f)
+        val part = MirrorFit.Part(0f, 0f, 1786f, 976f)
+        val now = MirrorFit.GRIDS.last()
+        val sizes = listOf(0f, -4f, -8f, -15f).map { yaw ->
+            val viewProj = projection * Mat4.rotation(Quat.fromYawPitch(yaw, 0f).conjugate())
+            val g = MirrorFit.grid(MirrorFit.fit(big, viewProj, whole, 1786, 976, part), MirrorFit.GRIDS.first())
+            val fits = MirrorFit.parts(1786, 976, g.columns, g.rows).map { requireNotNull(MirrorFit.fit(big, viewProj, whole, 1786, 976, it)) }
+            if (g != MirrorFit.GRIDS.last()) assertTrue("$yaw: ${fits.maxOf { it.skew }}", fits.maxOf { it.skew } < 3.5f)
+            g.size
+        }
+        println("parts at 0, 4, 8, 15 degrees: $sizes")
+        assertEquals(1, sizes[0])
+        assertEquals(sizes.sorted(), sizes)
+        assertTrue("$sizes", sizes[1] <= 6)
+        assertEquals(now, MirrorFit.grid(null, now))
+    }
+
+    @Test
+    fun `the parts don't switch to and fro on the limit`() {
+        val a = MirrorFit.Affine(1f, 0f, 0f, 1f, 0f, 0f)
+        val one = MirrorFit.GRIDS[0]
+        val two = MirrorFit.grid(MirrorFit.Fit(a, 2.6f), one)
+        assertEquals(2, two.size)
+        assertEquals(two, MirrorFit.grid(MirrorFit.Fit(a, 2.4f), two))
+        assertEquals(one, MirrorFit.grid(MirrorFit.Fit(a, 1.6f), two))
+    }
+
+    @Test
     fun `parts cover the picture once`() {
         val parts = MirrorFit.parts(1786, 976, 8, 3)
         assertEquals(24, parts.size)

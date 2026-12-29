@@ -17,35 +17,38 @@ import com.hayeco.flipspaces.core.spatial.MirrorFit
  * by the Space. The panel service asks the window manager for a live layer of the window's display
  * ([IPanelHost.mirrorDisplay]); it goes over the Space's own surface on the glasses and is moved with the head. Pocket XR
  * never gets its pixels: Android decides what may show there, as it does for the app's own window, and a screenshot or
- * recording still gets black. [TILES] layers an eye. Render thread only.
+ * recording still gets black. Up to [TILES] layers an eye. Render thread only.
  */
 internal class MirrorWindow(val displayId: Int, private val parent: SurfaceControl, layers: List<SurfaceControl>) {
     /**
      * One live copy of the window. [placed] holds its size and place, [tilted] inside it the tilt (Android strips a tilt an
-     * app sets, so the panel service sets that one) and the crop to the tile's part of the window.
+     * app sets, so the panel service sets that one) and the crop to the tile's part of the window, and [part0] the part's
+     * top left corner at 0, 0. So a tile that gets another part needs nearly the same tilt, which arrives a little later.
      */
-    private class Tile(val placed: SurfaceControl, val tilted: SurfaceControl, val mirror: SurfaceControl) {
+    private class Tile(val placed: SurfaceControl, val tilted: SurfaceControl, val part0: SurfaceControl, val mirror: SurfaceControl) {
         var part = MirrorFit.Part(0f, 0f, 0f, 0f)
         var fit: MirrorFit.Affine? = null
         var on = false
     }
 
-    /** One eye: [root] is cropped to the eye's part of the surface. Its first tile is the whole window, the rest are its parts. */
+    /** One eye: [root] is cropped to the eye's part of the surface. The first tiles, as many as [grid] has parts, are in use. */
     private class Eye(val root: SurfaceControl, val tiles: List<Tile>, val cursor: SurfaceControl) {
         var viewport = MirrorFit.Viewport(0, 0, 0, 0, 0)
-        var inParts = false
+        var grid = MirrorFit.GRIDS.last()
+        var cutFor: Triple<Int, Int, MirrorFit.Grid>? = null
     }
 
     private val transaction = SurfaceControl.Transaction()
     private var shown = false
-    private var cutFor = Pair(0, 0)
     private val eyes: List<Eye> = layers.chunked(TILES).mapIndexed { i, mirrors ->
         val root = layer("eye $i", parent)
         val tiles = mirrors.mapIndexed { n, mirror ->
             val placed = layer("window $i.$n", root)
             val tilted = layer("tilt $i.$n", placed)
-            transaction.setLayer(placed, 0).reparent(mirror, tilted).setVisibility(mirror, true).setVisibility(tilted, true)
-            Tile(placed, tilted, mirror)
+            val part0 = layer("part $i.$n", tilted)
+            transaction.setLayer(placed, 0).reparent(mirror, part0).setVisibility(mirror, true).setVisibility(part0, true).setVisibility(tilted, true)
+                .setVisibility(placed, false)
+            Tile(placed, tilted, part0, mirror)
         }
         val cursor = SurfaceControl.Builder().setName("Pocket XR cursor $i").setParent(root)
             .setBufferSize(CURSOR_PX, CURSOR_PX).setFormat(PixelFormat.TRANSLUCENT).build()
@@ -63,7 +66,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
 
     init {
         transaction.apply()
-        PanelHost.holdLayers(displayId, eyes.flatMap { e -> e.tiles.map { it.tilted } }) { why ->
+        PanelHost.holdLayers(displayId, (0 until TILES).flatMap { n -> eyes.map { it.tiles[n].tilted } }) { why ->
             tilts = why == null
             Log.i(TAG, "mirrored window: display $displayId tilts with the head: ${why ?: "yes"}")
         }
@@ -74,7 +77,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
     private fun layer(name: String, parent: SurfaceControl) = SurfaceControl.Builder().setName("Pocket XR mirrored $name").setParent(parent).build()
 
     private fun tileAt(e: Eye, x: Float, y: Float): Tile? =
-        if (e.inParts) e.tiles.firstOrNull { it !== e.tiles[0] && it.part.holds(x, y) } else e.tiles[0]
+        e.tiles.take(e.grid.size).let { tiles -> tiles.firstOrNull { it.part.holds(x, y) } ?: tiles.first() }
 
     /**
      * Where window pixel ([x], [y]) was last shown on the surface, in the first eye that has it in view, or null. Android
@@ -90,39 +93,57 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         return null
     }
 
-    /** The crop of each tile, again after the window changed size. A pixel over on the inner edges hides the seams. */
-    private fun cut(w: Int, h: Int) {
-        if (cutFor == Pair(w, h)) return
-        cutFor = Pair(w, h)
-        val parts = listOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat())) + MirrorFit.parts(w, h, COLUMNS, ROWS)
-        for (e in eyes) e.tiles.forEachIndexed { n, t ->
-            val p = parts[n]
+    /** The part and crop of each tile, again after the window or the grid changed. A pixel over on the inner edges hides the seams. */
+    private fun cut(e: Eye, w: Int, h: Int) {
+        val cut = Triple(w, h, e.grid)
+        if (e.cutFor == cut) return
+        e.cutFor = cut
+        MirrorFit.parts(w, h, e.grid.columns, e.grid.rows).forEachIndexed { n, p ->
+            val t = e.tiles[n]
             t.part = p
+            transaction.setPosition(t.part0, -p.left, -p.top)
             if (Build.VERSION.SDK_INT >= 33) {
-                transaction.setCrop(t.tilted, Rect(p.left.toInt(), p.top.toInt(), minOf(w, p.right.toInt() + 1), minOf(h, p.bottom.toInt() + 1)))
+                val right = minOf(w, p.right.toInt() + 1) - p.left.toInt()
+                val bottom = minOf(h, p.bottom.toInt() + 1) - p.top.toInt()
+                transaction.setCrop(t.tilted, Rect(0, 0, right, bottom))
             }
         }
     }
 
+    private var partsLogged = ""
+    private var partsLoggedMs = 0L
+
+    /** How many parts are drawn, when it changes, at most once a second: to read next to the Space's fps. */
+    private fun logParts() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val parts = eyes.joinToString("+") { "${it.grid.size}" }
+        if (parts == partsLogged || now - partsLoggedMs < 1_000L) return
+        partsLogged = parts
+        partsLoggedMs = now
+        Log.i(TAG, "mirrored window: display $displayId drawn in $parts parts")
+    }
+
     /**
-     * What eye [i] shows, for the next [apply]: the window whole while that is right to about a pixel, else in parts.
+     * What eye [i] shows, for the next [apply], in as few parts as its perspective needs ([MirrorFit.grid]).
      * [fitOf] says where a part goes, null hides it. [cursorAt] is in the window's [w] by [h] pixels.
      */
     fun place(i: Int, w: Int, h: Int, v: MirrorFit.Viewport, alpha: Float, cursorAt: Pair<Float, Float>?, fitOf: (MirrorFit.Part) -> MirrorFit.Fit?) {
         val e = eyes.getOrNull(i) ?: return
-        cut(w, h)
         e.viewport = v
         val top = v.surfaceHeight - v.y - v.height
         if (Build.VERSION.SDK_INT >= 33) transaction.setCrop(e.root, Rect(v.x, top, v.x + v.width, top + v.height))
-        val whole = fitOf(e.tiles[0].part)
+        val whole = fitOf(MirrorFit.Part(0f, 0f, w.toFloat(), h.toFloat()))
         // Without the tilt or a crop (Android 12 and older) parts would not meet.
-        e.inParts = tilts && Build.VERSION.SDK_INT >= 33 && (whole == null || whole.skew > if (e.inParts) SKEW_BACK_PX else SKEW_PX)
+        e.grid = if (tilts && Build.VERSION.SDK_INT >= 33) MirrorFit.grid(whole, e.grid) else MirrorFit.GRIDS.first()
+        cut(e, w, h)
         var any = false
         e.tiles.forEachIndexed { n, t ->
-            val full = if ((n > 0) != e.inParts) null else if (n == 0) whole else fitOf(t.part)
-            val up = full?.affine?.upright((t.part.left + t.part.right) / 2f, (t.part.top + t.part.bottom) / 2f)
-            val tilt = up?.let { full.affine.within(it) }?.takeIf { tilts && (n > 0 || it.lean > MIN_LEAN) }
-            t.fit = if (tilt != null) full.affine else up
+            val fit = if (n >= e.grid.size) null else if (e.grid.size == 1) whole else fitOf(t.part)
+            // From here in the part's own pixels, its top left corner at 0, 0.
+            val full = fit?.affine?.let { it.copy(tx = it.x(t.part.left, t.part.top), ty = it.y(t.part.left, t.part.top)) }
+            val up = full?.upright((t.part.right - t.part.left) / 2f, (t.part.bottom - t.part.top) / 2f)
+            val tilt = up?.let { full.within(it) }?.takeIf { tilts && (e.grid.size > 1 || it.lean > MIN_LEAN) }
+            t.fit = if (tilt != null) fit.affine else up?.let { it.copy(tx = it.x(-t.part.left, -t.part.top), ty = it.y(-t.part.left, -t.part.top)) }
             if (t.on != (up != null)) {
                 t.on = up != null
                 transaction.setVisibility(t.placed, t.on)
@@ -133,7 +154,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
             transaction.setPosition(t.placed, up.tx, up.ty)
             transaction.setAlpha(t.placed, alpha.coerceIn(0f, 1f))
             (tilt ?: UPRIGHT).let {
-                val at = (i * TILES + n) * 6
+                val at = (n * eyes.size + i) * 6
                 next[at] = it.a; next[at + 1] = it.b; next[at + 2] = it.c; next[at + 3] = it.d; next[at + 4] = it.tx; next[at + 5] = it.ty
             }
         }
@@ -149,9 +170,12 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
      * head), else for the same refresh where Android can be told it (15 and later).
      */
     fun apply(presentNs: Long, withFrame: (SurfaceControl.Transaction) -> Boolean) {
-        if (tilts && next.indices.any { kotlin.math.abs(next[it] - sent[it]) > if (it % 6 >= 4) 0.1f else 1e-4f }) {
+        logParts()
+        // Only the tiles in use: the service sets as many layers as it is sent.
+        val used = eyes.maxOf { it.grid.size } * eyes.size * 6
+        if (tilts && (0 until used).any { kotlin.math.abs(next[it] - sent[it]) > if (it % 6 >= 4) 0.1f else 1e-4f }) {
             next.copyInto(sent)
-            PanelHost.tiltLayers(displayId, sent.copyOf())
+            PanelHost.tiltLayers(displayId, sent.copyOf(used))
         }
         send { frame ->
             withFrame(frame).also { if (!it && Build.VERSION.SDK_INT >= 35 && presentNs > 0L) frame.setDesiredPresentTimeNanos(presentNs) }
@@ -175,7 +199,7 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
     fun release() {
         runCatching {
             PanelHost.holdLayers(displayId, emptyList()) {}
-            val all = eyes.flatMap { e -> e.tiles.flatMap { listOf(it.mirror, it.tilted, it.placed) } + e.cursor + e.root }
+            val all = eyes.flatMap { e -> e.tiles.flatMap { listOf(it.mirror, it.part0, it.tilted, it.placed) } + e.cursor + e.root }
             all.forEach { if (it.isValid) transaction.reparent(it, null) }
             transaction.apply()
             all.forEach { it.release() }
@@ -214,14 +238,8 @@ internal class MirrorWindow(val displayId: Int, private val parent: SurfaceContr
         const val ON = true
         private const val CURSOR_PX = 32
 
-        /** The parts an eye's window is cut into while its perspective shows, and with the whole one, its live copies. */
-        private const val COLUMNS = 8
-        private const val ROWS = 3
-        const val TILES = 1 + COLUMNS * ROWS
-
-        /** Cut up from this much [MirrorFit.Fit.skew], whole again under the smaller one. */
-        private const val SKEW_PX = 1.5f
-        private const val SKEW_BACK_PX = 1f
+        /** The live copies kept for an eye: the most parts its window is ever cut into. The ones not in use are hidden. */
+        val TILES = MirrorFit.GRIDS.last().size
         private val UPRIGHT = MirrorFit.Affine(1f, 0f, 0f, 1f, 0f, 0f)
 
         /** About a sixth of a degree: less tilt than this is not worth a turned layer, which only the GPU can draw. */

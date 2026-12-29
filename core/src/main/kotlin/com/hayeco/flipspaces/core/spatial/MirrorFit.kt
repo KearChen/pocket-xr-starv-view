@@ -60,9 +60,33 @@ object MirrorFit {
     /**
      * Where a part goes. [skew] is how far, in pixels, the part's true corners are from [affine]'s: the perspective a
      * layer can't have. A big window off to one side has a lot of it, and drawn whole it seems to swivel (Mike,
-     * 29 December 2026: "when i look left, the left side of the netflix window swivels toward me").
+     * 29 December 2026: "when i look left, the left side of the netflix window swivels toward me"). [bend] is the same for
+     * the middle of its top edge: a curved window, or one turned away, whose middle is not halfway between its corners.
      */
-    data class Fit(val affine: Affine, val skew: Float)
+    data class Fit(val affine: Affine, val skew: Float, val bend: Float = 0f)
+
+    /** How many parts a window is cut into. Each one is another live copy for the phone to draw. */
+    data class Grid(val columns: Int, val rows: Int) { val size: Int get() = columns * rows }
+
+    val GRIDS = listOf(Grid(1, 1), Grid(2, 1), Grid(2, 2), Grid(3, 2), Grid(4, 2), Grid(4, 3), Grid(6, 3), Grid(8, 3))
+
+    /**
+     * The fewest parts that keep a window with this [whole] fit right: the skew goes down with the number of parts, the
+     * bend with the columns squared. With 48 copies always on, the Space fell to 44-53 fps (Mike's Flip 7, 29 December
+     * 2026). [now] is kept until clearly fewer will do, so the window doesn't switch to and fro.
+     */
+    fun grid(whole: Fit?, now: Grid): Grid {
+        if (whole == null) return GRIDS.last()
+        fun right(g: Grid, ease: Float) =
+            whole.skew <= SKEW_PX * ease * g.size && whole.bend <= BEND_PX * ease * g.columns * g.columns
+        val need = GRIDS.firstOrNull { right(it, 1f) } ?: GRIDS.last()
+        if (need.size >= now.size) return need
+        val fewer = GRIDS.firstOrNull { right(it, 0.7f) } ?: GRIDS.last()
+        return if (fewer.size < now.size) fewer else now
+    }
+
+    private const val SKEW_PX = 2.5f
+    private const val BEND_PX = 3f
 
     /** The parts of a [w] by [h] picture cut into [columns] by [rows], row by row; whole pixels, so they meet exactly. */
     fun parts(w: Int, h: Int, columns: Int, rows: Int): List<Part> = (0 until rows).flatMap { r ->
@@ -97,6 +121,8 @@ object MirrorFit {
             tx = (tl.first + tr.first + bl.first + br.first) / 4f - a * midX - b * midY,
             ty = (tl.second + tr.second + bl.second + br.second) / 4f - c * midX - d * midY,
         )
-        return Fit(affine, hypot(tl.first - tr.first - bl.first + br.first, tl.second - tr.second - bl.second + br.second) / 4f)
+        val mid = corner(midX, part.top)
+        val bend = if (mid == null) 0f else hypot(mid.first - affine.x(midX, part.top), mid.second - affine.y(midX, part.top))
+        return Fit(affine, bend = bend, skew = hypot(tl.first - tr.first - bl.first + br.first, tl.second - tr.second - bl.second + br.second) / 4f)
     }
 }
