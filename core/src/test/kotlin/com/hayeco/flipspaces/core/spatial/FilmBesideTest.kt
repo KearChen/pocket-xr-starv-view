@@ -11,9 +11,6 @@ class FilmBesideTest {
         assertEquals(FilmBeside.Box(1760, 270, 2720, 810), box)
         // The view, centred on the canvas, runs from 1120 to 2720.
         assertEquals(1920 + FilmBeside.VIEW_W / 2, box.right)
-        val (yaw, wide) = FilmBeside.left(0f, 100f, 3840, 1)
-        val leftOfView = -kotlin.math.atan(800f / 1920f * kotlin.math.tan(50f * DEG)) / DEG
-        assertTrue(yaw - wide / 2f >= leftOfView - 0.01f)
     }
 
     @Test
@@ -35,14 +32,20 @@ class FilmBesideTest {
     @Test
     fun theSpacesWindowsKeepLeftOfTheFilm() {
         val filmLeft = kotlin.math.atan((2f * 1760 / 3840 - 1f) * kotlin.math.tan(50f * DEG)) / DEG
-        for (count in 1..6) {
-            val (yaw, wide) = FilmBeside.left(10f, 100f, 3840, count)
-            assertEquals(10f + filmLeft, yaw + wide / 2f, 0.01f)
-            assertTrue(yaw - wide / 2f >= 10f - 50.01f)
+        var layout = SpaceLayout()
+        for (count in 1..4) {
+            layout = layout.add("A$count", "a.b$count", "a.b.C")!!.first
+            // As Steady mode has them, seen from a view turned to 170: the row crosses the half turn.
+            val arranged = SteadyArrange.arrange(layout, 170f, 0f, 100f, 36f)
+            val beside = FilmBeside.beside(arranged, 170f, 100f, 3840)
+            val right = beside.panels.maxOf { wrapDegrees(it.yawDeg - 170f) + it.widthDeg / 2f }
+            assertEquals(filmLeft - 1f, right, 0.01f)
+            // Every window keeps its size and its place in the row.
+            assertEquals(arranged.panels.map { it.widthDeg to it.heightDeg }, beside.panels.map { it.widthDeg to it.heightDeg })
+            val back = FilmBeside.centred(beside, 170f)
+            arranged.panels.zip(back.panels).forEach { (a, z) -> assertEquals(0f, wrapDegrees(a.yawDeg - z.yawDeg), 0.05f) }
         }
-        val (yaw, wide) = FilmBeside.left(10f, 100f, 3840, 1)
-        val p = SteadyArrange.arrange(SpaceLayout().add("A", "a.b", "a.b.C")!!.first, yaw, 0f, wide, 36f).panels.single()
-        assertTrue(p.yawDeg + p.widthDeg / 2f <= 10f + filmLeft)
+        assertEquals(SpaceLayout(), FilmBeside.beside(SpaceLayout(), 0f, 100f, 3840))
         assertTrue(FilmBeside.launcherYaw(0f, 100f, 3840) in -30f..-25f)
     }
 
@@ -75,8 +78,7 @@ class FilmBesideTest {
         assertTrue(FilmBeside.slide(box.left, 10f, 3840, 100f) < -200f)
         assertTrue(FilmBeside.slide(box.left, -10f, 3840, 100f) > 200f)
         // The windows' right edge and the app's left edge stay together.
-        val (yaw, w) = FilmBeside.left(0f, 100f, 3840, 2)
-        val edge = yaw + w / 2f - 20f
+        val edge = FilmBeside.leftEdgeDeg(100f, 3840) - 20f
         val px = 1920f * (1f + kotlin.math.tan(edge * DEG) / kotlin.math.tan(50f * DEG))
         assertEquals(px, box.left + FilmBeside.slide(box.left, 20f, 3840, 100f), 1f)
         assertTrue(FilmBeside.slide(box.left, 170f, 3840, 100f).isFinite())

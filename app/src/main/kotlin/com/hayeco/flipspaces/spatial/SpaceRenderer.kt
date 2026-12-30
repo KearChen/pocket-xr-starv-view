@@ -1452,10 +1452,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // 1.4.3: level, so glasses lying upside down when the Space opens again cannot turn the canvas over.
             canvasPose = com.hayeco.flipspaces.core.spatial.SteadyMode.levelCanvas(live)
             // A Recentre brings the windows' middle to the canvas's, where a film's window is: they go back beside it.
-            if (steadyFilm) {
-                steadyRearrange = true
-                steadyCentre = null
-            }
+            if (steadyFilm) steadyMove = true
         }
         val tracked = if (ultrawide && !roomHeldCanvas) canvasPose else live ?: heldPose.takeIf { hoverLocked }
         follow.mode = SpaceSession.follow.inUse
@@ -4720,14 +4717,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private var filmGaze = 0f
     private enum class FilmSlides { NOT_ASKED, ASKED, READY, REFUSED }
     @Volatile private var filmSlides = FilmSlides.NOT_ASKED
-    private var filmSlidFor: AppEntry? = null
+    private var filmSlidFor = 0
     private var filmSlid = 0f
 
     /** Each frame: a film's window slides on the canvas as the Space's windows beside it do, by Head scroll or the trackpad. */
     private fun slideFilm() {
         val film = SpaceSession.filmBeside
-        if (film !== filmSlidFor) {
-            filmSlidFor = film
+        // Each window opened, not each app: opened again at once, Netflix got a new task that nothing slid (30 December 2026).
+        val opened = SpaceSession.filmOpened
+        if (opened != filmSlidFor) {
+            filmSlidFor = opened
             filmSlides = FilmSlides.NOT_ASKED
             filmSlid = 0f
         }
@@ -4740,7 +4739,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             FilmSlides.NOT_ASKED -> if (headScrollOn || kotlin.math.abs(dx) > 2f) {
                 filmSlides = FilmSlides.ASKED
                 PanelHost.filmSlides(spaceDisplayId, film.packageName, on = true) { reply ->
-                    onGl { if (filmSlidFor === film) filmSlides = if (reply.startsWith("failed")) FilmSlides.REFUSED else FilmSlides.READY }
+                    onGl { if (filmSlidFor == opened) filmSlides = if (reply.startsWith("failed")) FilmSlides.REFUSED else FilmSlides.READY }
                 }
             }
             FilmSlides.READY -> if (kotlin.math.abs(dx - filmSlid) >= 0.5f) {
@@ -5258,9 +5257,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             if (space != null && ultrawide && PanelHost.ready && com.hayeco.flipspaces.pointer.PointerHub.connected.value) {
                 // Steady mode: to the right of the Space's own windows, on the canvas the glasses hold.
                 val (canvasW, canvasH) = viewport.surfaceWidth to viewport.surfaceHeight
-                PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
-                    space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
+                val fresh = {
+                    PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
+                        space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
+                    }
                 }
+                // Open already: brought back in front of the view where it is, playing on, as any other window is.
+                if (SpaceSession.filmBeside?.packageName == app.packageName && SpaceSession.filmPlace != null) {
+                    steadyMove = true
+                    space.runOnUiThread { space.showFilm(fresh) }
+                } else fresh()
                 return
             }
             openProtectedFullScreen(app, "opened from the launcher")
@@ -7038,6 +7044,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** Whether Steady mode last arranged the windows beside a film's ([SpaceSession.filmBeside]). */
     private var steadyFilm = false
+    private var steadyFilmOpened = 0
+
+    /** The windows are to be moved along beside a film's window, or back to the middle once it is gone, not arranged again. */
+    private var steadyMove = false
 
     /** The windows Steady mode last arranged, -1 before; a window opened or closed there arranges them again. */
     private var steadyCount = -1
@@ -7058,26 +7068,37 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun steadyWindows() {
         val saved = store.steadyLayout
-        // A film's window takes the right half of the canvas, or gives it back: the windows are arranged afresh.
+        // A film's window takes the right half of the canvas, or gives it back: the windows move along for it.
         val film = ultrawide && SpaceSession.filmBeside != null
-        if (film != steadyFilm) {
+        if (film != steadyFilm || film && SpaceSession.filmOpened != steadyFilmOpened) {
             steadyFilm = film
-            if (ultrawide && steadyCount >= 0) {
-                steadyRearrange = true
-                steadyCentre = null
-            }
+            steadyFilmOpened = SpaceSession.filmOpened
+            if (ultrawide && steadyCount >= 0) steadyMove = true
         }
-        val viewW = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(0f, frustum.horizontalFovDeg, viewport.surfaceWidth, layout.panels.size).second else frustum.horizontalFovDeg
+        val viewW = frustum.horizontalFovDeg
         if (ultrawide) {
             if (canvasPose == null) return
             if (saved != null && steadyCount < 0) steadyCount = layout.panels.size
-            if (saved != null && steadyCount == layout.panels.size && !steadyRearrange) return
+            if (saved != null && steadyCount == layout.panels.size && !steadyRearrange && !steadyMove) return
             // Only when the windows are about to be arranged: Immersive is free to run once they are.
             if (immersive.active) {
                 immersive.exit(frameClockMs - 10_000L)
                 GlassesDisplayControl.immersiveDim(false)
                 return
             }
+            val (gazeYaw, pitch) = gaze()
+            fun placed(l: com.hayeco.flipspaces.core.spatial.SpaceLayout, yaw: Float) =
+                if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.beside(l, yaw, viewW, viewport.surfaceWidth) else l
+            // A film's window came, went or was asked for again: the same windows at the same size, moved along only.
+            if (steadyMove && !steadyRearrange && saved != null && steadyCount == layout.panels.size) {
+                steadyMove = false
+                setLayout(if (film) placed(layout, gazeYaw) else com.hayeco.flipspaces.core.spatial.FilmBeside.centred(layout, gazeYaw), commit = true)
+                if (steadyCentre == null) steadyCentre = gazeYaw to pitch
+                filmGaze = gazeYaw
+                Log.i(PANEL_TAG, "Steady mode: $steadyCount windows moved ${if (film) "beside the film's" else "back to the middle"}, their sizes kept")
+                return
+            }
+            steadyMove = false
             if (saved == null) store.steadyLayout = com.hayeco.flipspaces.core.spatial.LayoutCodec.encode(layout)
             // A new Screen gap keeps the row where it is now; otherwise the windows go where the head looks, as before.
             val centre = steadyCentre
@@ -7085,13 +7106,12 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             steadyRearrange = false
             if (gapOnly && centre != null) {
                 val (arranged, at) = com.hayeco.flipspaces.core.spatial.SteadyArrange.regapped(layout, centre.first, centre.second, viewW, frustum.verticalFovDeg, steadyArrangedGap, steadyGap)
-                setLayout(arranged, commit = true)
+                setLayout(placed(arranged, filmGaze), commit = true)
                 steadyCentre = at
             } else {
-                val (gazeYaw, pitch) = gaze()
-                val yaw = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth, layout.panels.size).first else gazeYaw
-                setLayout(com.hayeco.flipspaces.core.spatial.SteadyArrange.arrange(layout, yaw, pitch, viewW, frustum.verticalFovDeg, steadyGap), commit = true)
-                steadyCentre = yaw to pitch
+                val arranged = com.hayeco.flipspaces.core.spatial.SteadyArrange.arrange(layout, gazeYaw, pitch, viewW, frustum.verticalFovDeg, steadyGap)
+                setLayout(placed(arranged, gazeYaw), commit = true)
+                steadyCentre = gazeYaw to pitch
                 filmGaze = gazeYaw
             }
             steadyArrangedGap = steadyGap

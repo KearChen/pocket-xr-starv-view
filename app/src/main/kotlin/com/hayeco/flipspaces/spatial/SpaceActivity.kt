@@ -779,6 +779,9 @@ class SpaceActivity : Activity() {
      * windows to the left of it ([com.hayeco.flipspaces.core.spatial.FilmBeside]). UI thread.
      */
     fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, canvasW: Int, canvasH: Int, filled: Boolean = false, failed: () -> Unit) {
+        // One film at a time: another app's window would stay in front at the same place.
+        SpaceSession.filmBeside?.takeIf { it.packageName != app.packageName }?.let { PanelHost.closeApp(openedOn, it.packageName, "${app.label} takes its place") {} }
+        SpaceSession.filmOpened++
         filmCanvas = canvasW to canvasH
         filmSize = 0
         val box = if (filled) com.hayeco.flipspaces.core.spatial.FilmBeside.filled(canvasW, canvasH) else com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
@@ -810,6 +813,16 @@ class SpaceActivity : Activity() {
                 main.removeCallbacks(filmCheck)
                 main.postDelayed(filmCheck, FILM_CHECK_MS)
             }
+        }
+    }
+
+    /** The film's window, open already, asked for again: in front, at its place, with the pointer; [gone] when it isn't there. */
+    fun showFilm(gone: () -> Unit) {
+        val film = SpaceSession.filmBeside ?: return gone()
+        Log.i(MODE_TAG, "${film.label}'s window is open already: shown again")
+        filmRaises = 0
+        PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) { reply ->
+            main.post { if (reply.startsWith("failed")) gone() else if (SpaceSession.filmBeside == film) filmPointer(toFilm = true) }
         }
     }
 
@@ -885,7 +898,8 @@ class SpaceActivity : Activity() {
                         if (!filmSeen) PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}
                         filmSeen = true
                         filmMisses = 0
-                        if (mine.none { it.visible != false } && filmRaises < FILM_RAISES) {
+                        if (mine.any { it.visible != false }) filmRaises = 0
+                        else if (filmRaises < FILM_RAISES) {
                             filmRaises++
                             Log.i(MODE_TAG, "${film.label}'s window is hidden: put back in front of the Space ($filmRaises)")
                             PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}

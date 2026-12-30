@@ -776,6 +776,16 @@ class PanelHostService : IPanelHost.Stub() {
         "failed: ${describe(e)}".also { error = it; logW(it) }
     }
 
+    /**
+     * [token]'s windows over the Space whichever has the focus. A click on one of the Space's windows brought the Space's
+     * whole task in front, and the film's window was gone behind it (Mike, 30 December 2026: "netflix closed").
+     */
+    private fun keepInFront(wct: Any, token: Any) {
+        runCatching {
+            method(wct, "setAlwaysOnTop") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, token, true)
+        }.onFailure { logW("film window: this Android can't keep it in front: ${describe(it)}") }
+    }
+
     private fun makeSlide(displayId: Int, pkg: String): String {
         if (taskApi != TaskApi.CREATE_TASK) return "failed: this Android gives no layer to slide"
         val leaf = leafTask(displayId, pkg) ?: return "failed: no task of $pkg on display $displayId"
@@ -804,6 +814,7 @@ class PanelHostService : IPanelHost.Stub() {
             .invoke(wct, holder, android.graphics.Rect(0, 0, size.first, size.second - 1))
         method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, holder, true)
         method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, holder, true)
+        keepInFront(wct, holder)
         SurfaceControl.Transaction().setPosition(leash, 0f, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
         method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
         val until = SystemClock.uptimeMillis() + HOLD_WAIT_MS
@@ -928,6 +939,7 @@ class PanelHostService : IPanelHost.Stub() {
             holders[displayId]?.let { reorder.invoke(wct, it, true) }
             if (root != null && inDesk) reorder.invoke(wct, field(root, "token") ?: error("the Desk has no token"), true)
             slide?.let { reorder.invoke(wct, it, true) }
+            if (!inDesk) keepInFront(wct, slide ?: token)
             reorder.invoke(wct, token, true)
             method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
             // Android's own call for a window's size, which tells the desktop shell too: the shell places what is drawn, and

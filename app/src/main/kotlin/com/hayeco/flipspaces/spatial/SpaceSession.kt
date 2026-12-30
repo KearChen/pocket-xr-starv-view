@@ -394,6 +394,10 @@ object SpaceSession {
     @Volatile var filmPlace: com.hayeco.flipspaces.core.spatial.FilmBeside.Box? = null
         internal set
 
+    /** Counts the windows opened for [filmBeside]: the same app opened again is another window. */
+    @Volatile var filmOpened = 0
+        internal set
+
     /** [filmBeside] fills the view (Fill screen), over the Space's windows. */
     @Volatile var filmFilled = false
         internal set

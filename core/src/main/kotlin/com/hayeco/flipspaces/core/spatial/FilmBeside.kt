@@ -23,9 +23,6 @@ object FilmBeside {
     /** The app's widths, pixels, on a 3840 wide canvas; 16:9. The first is how it opens. */
     val sizes = listOf(960, 1120, 1280, 1440, 1600, 1840)
 
-    /** One Space window's width beside it. */
-    private const val WINDOW_W = 640
-
     /** Where the app's left edge stays on a [width] pixel canvas, so growing it never covers a window: the opening size ends where the view does. */
     private fun leftEdge(width: Int): Int = width / 2 + VIEW_W / 2 - sizes.first()
 
@@ -72,21 +69,43 @@ object FilmBeside {
     /** The place in [sizes] after a press of Bigger or Smaller from [size]. */
     fun next(size: Int, bigger: Boolean): Int = (size + if (bigger) 1 else -1).coerceIn(sizes.indices)
 
+    /** The app's left edge on a [width] pixel canvas [viewWDeg] wide, degrees from its middle. The canvas is flat, so by its tangent. */
+    fun leftEdgeDeg(viewWDeg: Float, width: Int): Float =
+        atan((2f * leftEdge(width).coerceIn(0, width / 2) / width - 1f) * kotlin.math.tan(viewWDeg * DEG / 2f)) / DEG
+
     /**
-     * Where [count] windows of the Space go meanwhile, on a [width] pixel canvas [viewWDeg] wide centred on [yawDeg]: up
-     * against the app's left edge, as wide as they need, at most to the canvas's own edge. Their centre and width, degrees.
+     * The Space's windows moved along, each its own size, so the last ends at the app's left edge with the canvas centred
+     * on [yawDeg]. Made to fit the view beside the app, a window lost almost half its width (Mike, 30 December 2026: "it
+     * makes the youtube window next to it much smaller"); what is past the view is a turn of Head scroll away.
      */
-    fun left(yawDeg: Float, viewWDeg: Float, width: Int, count: Int): Pair<Float, Float> {
-        val right = leftEdge(width).coerceIn(0, width / 2)
-        val left = (right - WINDOW_W * count.coerceAtLeast(1)).coerceAtLeast(0)
-        // The canvas is flat, so a place on it is an angle by its tangent.
-        val half = kotlin.math.tan(viewWDeg * DEG / 2f)
-        fun deg(px: Int) = atan((2f * px / width - 1f) * half) / DEG
-        return yawDeg + (deg(left) + deg(right)) / 2f to deg(right) - deg(left)
+    fun beside(layout: SpaceLayout, yawDeg: Float, viewWDeg: Float, width: Int): SpaceLayout {
+        val (_, right) = ends(layout, yawDeg) ?: return layout
+        return turned(layout, leftEdgeDeg(viewWDeg, width) - GAP_DEG - right)
     }
 
+    /** The app gone: the windows as they are, their middle at [yawDeg] again. */
+    fun centred(layout: SpaceLayout, yawDeg: Float): SpaceLayout {
+        val (left, right) = ends(layout, yawDeg) ?: return layout
+        return turned(layout, -(left + right) / 2f)
+    }
+
+    /** The row's left and right ends, degrees from [yawDeg]; null with no window. */
+    private fun ends(layout: SpaceLayout, yawDeg: Float): Pair<Float, Float>? {
+        val first = layout.panels.firstOrNull() ?: return null
+        // From the first window, not from the view, so a row that was turned far from it is not split in two.
+        val base = wrapDegrees(first.yawDeg - yawDeg)
+        fun at(p: SpacePanel) = base + wrapDegrees(p.yawDeg - first.yawDeg)
+        return layout.panels.minOf { at(it) - it.widthDeg / 2f } to layout.panels.maxOf { at(it) + it.widthDeg / 2f }
+    }
+
+    private fun turned(layout: SpaceLayout, deg: Float): SpaceLayout =
+        layout.copy(panels = layout.panels.map { it.copy(yawDeg = wrapDegrees(it.yawDeg + deg)) })
+
+    /** Between the last window and the app. */
+    private const val GAP_DEG = 1f
+
     /** Where the launcher opens meanwhile: the middle of all the canvas left of the app. */
-    fun launcherYaw(yawDeg: Float, viewWDeg: Float, width: Int): Float = left(yawDeg, viewWDeg, width, Int.MAX_VALUE / WINDOW_W).first
+    fun launcherYaw(yawDeg: Float, viewWDeg: Float, width: Int): Float = yawDeg + (leftEdgeDeg(viewWDeg, width) - viewWDeg / 2f) / 2f
 
     /** The task's bounds in an Android configuration's text, "left, top - right, bottom"; null when it has none. */
     fun boundsIn(configuration: String?): String? = configuration?.let { BOUNDS.find(it)?.groupValues?.get(1) }
