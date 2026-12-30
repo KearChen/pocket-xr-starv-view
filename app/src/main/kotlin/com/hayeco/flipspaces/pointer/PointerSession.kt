@@ -213,7 +213,11 @@ class PointerSession(private val context: Context) {
 
     private fun perform(actions: List<PointerAction>) {
         val displayId = glasses?.id ?: return
+        // A film's window beside the Space's has no edges to drag: the trackpad's Bigger and Smaller size it, and a drag of
+        // its corner would only scroll the app.
+        val film = SpaceSession.filmBeside != null && SpaceSession.filmBeside?.packageName == SpaceSession.dexWindowOver
         for (action in actions) {
+            if (film && (action is PointerAction.Preview || action is PointerAction.Commit)) continue
             when (action) {
                 is PointerAction.Cursor -> {
                     AddonLink.call(Unit) { it.cursor(action.at.x, action.at.y, action.hover?.zone?.ordinal ?: -1, action.pressed) }

@@ -838,7 +838,8 @@ class PanelHostService : IPanelHost.Stub() {
         val id = taskField(leaf, "taskId") as Int
         val root = taskById(displayId, id)?.second
         filmSlide[displayId]?.let { if (root != null && field(root, "token") == it.token) return "ready already" else dropSlide(displayId) }
-        if (root != null) return "failed: task $id is inside root task ${taskField(root, "taskId")}"
+        // DeX can take a fresh app back into its Desk after it was placed: it is moved from there just the same.
+        val from = root?.let { " (from root task ${taskField(it, "taskId")})" }.orEmpty()
         val token = field(leaf, "token") ?: return "failed: its task has no token"
         val was = boundsOf(leaf)
         val size = displaySize(displayId) ?: return "failed: display $displayId has no size"
@@ -859,6 +860,12 @@ class PanelHostService : IPanelHost.Stub() {
         method(wct, "setBounds") { it.parameterTypes.size == 2 && it.parameterTypes[1] == android.graphics.Rect::class.java }
             .invoke(wct, holder, android.graphics.Rect(0, 0, size.first, size.second - 1))
         method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, holder, true)
+        val at = BOUNDS_NUMBERS.findAll(was.orEmpty()).map { it.value.toInt() }.toList()
+        if (root != null && at.size == 4) {
+            method(wct, "setWindowingMode") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Int::class.javaPrimitiveType }.invoke(wct, token, WINDOWING_MODE_MULTI_WINDOW)
+            method(wct, "setBounds") { it.parameterTypes.size == 2 && it.parameterTypes[1] == android.graphics.Rect::class.java }
+                .invoke(wct, token, android.graphics.Rect(at[0], at[1], at[2], at[3]))
+        }
         method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, holder, true)
         keepInFront(wct, holder)
         SurfaceControl.Transaction().setPosition(leash, dx, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
@@ -877,7 +884,7 @@ class PanelHostService : IPanelHost.Stub() {
         }
         if (why != null) return "failed: $why" + dropSlide(displayId).let { "; $it" }
         val drawn = runCatching { SurfaceFlingerLayers.rows(dumpsys("SurfaceFlinger"), pkg) }.getOrDefault(emptyList()).joinToString(" / ")
-        return "$pkg's task $id at $was slides in root task ${slide.id}; z order ${zOrder(displayId)}; drawn: $drawn".also { logI(it) }
+        return "$pkg's task $id$from at $was slides in root task ${slide.id}; z order ${zOrder(displayId)}; drawn: $drawn".also { logI(it) }
     }
 
     /** The film's task out of [makeSlide]'s root task, over the Space on its own again, and that root task gone. */

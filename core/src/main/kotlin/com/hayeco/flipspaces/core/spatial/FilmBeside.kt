@@ -67,6 +67,9 @@ object FilmBeside {
     /** In the panel service's reply when the film's window can no longer slide: Head scroll then rests. */
     const val SLIDE_LOST = "it can't slide"
 
+    /** Where the app's left edge goes while the launcher is open: just past the right of what the glasses show at once. */
+    fun asideX(width: Int): Float = (width / 2 + VIEW_W / 2).coerceAtMost(width - 64).toFloat()
+
     private const val SLIDE_MAX_DEG = 75f
 
     /** The place in [sizes] after a press of Bigger or Smaller from [size]. */

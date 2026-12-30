@@ -3324,8 +3324,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** 0.5.25: opens or closes the launcher ([xr] and [launcher] together), for [why]. */
     private fun setLauncherOpen(open: Boolean, why: String) {
         val (gazeYaw, pitch) = gaze()
-        // Clear of a film's window, as far as the canvas goes.
-        val yaw = if (ultrawide && SpaceSession.filmBeside != null) com.hayeco.flipspaces.core.spatial.FilmBeside.launcherYaw(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth) else gazeYaw
+        // In front, with a film's window out of the way; clear of it as far as the canvas goes when that can't be moved.
+        val yaw = if (ultrawide && SpaceSession.filmBeside != null && filmSlides != FilmSlides.READY) com.hayeco.flipspaces.core.spatial.FilmBeside.launcherYaw(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth) else gazeYaw
         val nowMs = SystemClock.uptimeMillis()
         if (open) xr.open(yaw, pitch, nowMs) else xr.close(nowMs)
         if (open) launcher.open(yaw, pitch) else launcher.close()
@@ -4715,6 +4715,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** The view's turn when the windows were last arranged beside a film's, and what its window's slide is ([slideFilm]). */
     private var filmGaze = 0f
+    private val FILM_ASKS = 4
+    private val FILM_ASK_AGAIN_MS = 3_000L
     private enum class FilmSlides { NOT_ASKED, ASKED, READY, REFUSED }
     @Volatile private var filmSlides = FilmSlides.NOT_ASKED
     private var filmSlidFor = 0
@@ -4729,6 +4731,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             filmSlidFor = opened
             filmSlides = FilmSlides.NOT_ASKED
             filmSlid = 0f
+            filmAsks = 0
         }
         if (opened == SpaceSession.filmStuck && filmSlides != FilmSlides.REFUSED) {
             filmSlides = FilmSlides.REFUSED
@@ -4740,20 +4743,41 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val turn = com.hayeco.flipspaces.core.spatial.wrapDegrees(gaze().first - filmGaze)
         val dx = if (SpaceSession.filmFilled || steadyCentre == null) 0f
         else com.hayeco.flipspaces.core.spatial.FilmBeside.slide(place.left, turn, viewport.surfaceWidth, frustum.horizontalFovDeg)
+        // The launcher or the Control Center needs the middle of the view: the film goes out of it to the right meanwhile and
+        // plays on (Mike, 30 December 2026: "the netflix window overlaps on the app launcher").
+        val aside = if (launcher.isOpen || controls.isOpen) 1f else 0f
+        filmAside += (aside - filmAside) * 0.2f
+        if (kotlin.math.abs(aside - filmAside) < 0.005f) filmAside = aside
+        val to = dx + (com.hayeco.flipspaces.core.spatial.FilmBeside.asideX(viewport.surfaceWidth) - (place.left + dx)).coerceAtLeast(0f) * filmAside
+        if (filmSlides == FilmSlides.REFUSED && filmAsks < FILM_ASKS && opened != SpaceSession.filmStuck && frameClockMs - filmAskedMs > FILM_ASK_AGAIN_MS) filmSlides = FilmSlides.NOT_ASKED
         when (filmSlides) {
-            FilmSlides.NOT_ASKED -> if (headScrollOn || kotlin.math.abs(dx) > 2f) {
+            FilmSlides.NOT_ASKED -> {
                 filmSlides = FilmSlides.ASKED
+                filmAsks++
                 PanelHost.filmSlides(spaceDisplayId, film.packageName, on = true) { reply ->
-                    onGl { if (filmSlidFor == opened) filmSlides = if (reply.startsWith("failed")) FilmSlides.REFUSED else FilmSlides.READY }
+                    onGl {
+                        if (filmSlidFor == opened) {
+                            filmSlides = if (reply.startsWith("failed")) FilmSlides.REFUSED else FilmSlides.READY
+                            filmAskedMs = frameClockMs
+                            filmSlid = 0f
+                        }
+                    }
                 }
             }
-            FilmSlides.READY -> if (kotlin.math.abs(dx - filmSlid) >= 0.5f) {
-                filmSlid = dx
-                PanelHost.slideFilm(spaceDisplayId, dx)
+            FilmSlides.READY -> if (kotlin.math.abs(to - filmSlid) >= 0.5f) {
+                filmSlid = to
+                PanelHost.slideFilm(spaceDisplayId, to)
             }
             else -> Unit
         }
     }
+
+    /** How far the film is out of the launcher's way, 0 to 1. */
+    private var filmAside = 0f
+
+    /** How often its slide was asked for, and when the last answer came: DeX may only just have placed the window. */
+    private var filmAsks = 0
+    private var filmAskedMs = 0L
 
     /** What Head scroll moves: the windows, and a film's window beside them as the last of the row. */
     private fun scrollRow(): List<com.hayeco.flipspaces.core.spatial.SpacePanel> {
@@ -4815,8 +4839,15 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** The offer on a black window: open it full screen, or in Presentation mode, where nothing can, only the reason. */
     private fun protectedOffer(label: String, secure: Boolean): String =
-        if (cannotOpenFullScreen()) str(R.string.space_protected_presented, label)
+        if (cannotOpenFullScreen()) protectedPresented(label)
         else ProtectedOffer.message(label, secure)
+
+    /**
+     * Unreleased (a Reddit user with a Galaxy S24+, 28 Dec 2026, told "This phone can't show protected video"):
+     * where the phone has DeX, turning it on gives the glasses a screen apps can open on, so the reason says that instead.
+     */
+    private fun protectedPresented(label: String): String =
+        str(if (com.hayeco.flipspaces.platform.WindowingProbe.dexInstalled(context)) R.string.space_protected_presented_dex else R.string.space_protected_presented, label)
 
     /** Opens a protected panel's app as a DeX window on the glasses and drops the panel. */
     private fun openInDex(p: PanelGl) {
@@ -6197,14 +6228,14 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     if (p.panel.packageName !in packages || p.offerDismissed) return@secure
                     Log.i(PANEL_TAG, "panel ${p.panel.id} $label: FLAG_SECURE window on display $d; offering a DeX window")
                     p.offer = protectedOffer(label, secure = true)
-                    problem = if (cannotOpenFullScreen()) str(R.string.space_protected_presented, label) else str(R.string.space_problem_protects, label)
+                    problem = if (cannotOpenFullScreen()) protectedPresented(label) else str(R.string.space_problem_protects, label)
                 }
             }
         }
         if (now && !was && p.offer == null) {
             Log.i(PANEL_TAG, "panel ${p.panel.id} $label: black for ${p.black.blackForMs} ms while drawing; offering a DeX window")
             p.offer = protectedOffer(label, secure = false)
-            problem = if (cannotOpenFullScreen()) str(R.string.space_protected_presented, label) else str(R.string.space_problem_looks_protected, label)
+            problem = if (cannotOpenFullScreen()) protectedPresented(label) else str(R.string.space_problem_looks_protected, label)
         } else if (!p.black.blackLongEnough && p.offer != null) {
             p.offer = null
         }

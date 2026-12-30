@@ -85,6 +85,12 @@ class FilmBesideTest {
     }
 
     @Test
+    fun theFilmLeavesTheViewForTheLauncher() {
+        assertEquals(2720f, FilmBeside.asideX(3840), 0f)
+        assertTrue(FilmBeside.asideX(1920) < 1920f)
+    }
+
+    @Test
     fun aFilmBehindTheSpaceIsNotComposed() {
         fun dump(vararg layers: String) = "Display 4611 (active) HWC layers:\n Layer name\n" + layers.joinToString("") { " $it\n   rel 0 | 1 | DEVICE | 0 0 3840 1080\n" } + "\n"
         assertEquals(true, SurfaceFlingerLayers.composes(dump("VRI-com.film.app/a.b#1", "SurfaceView[x]#2"), "com.film.app"))
