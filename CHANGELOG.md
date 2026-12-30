@@ -2,6 +2,32 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.10: Wallpapers that are kept, and PC screens that stay open
+
+- **Going back to a wallpaper you just had should be instant.** Every scene started over each time you switched to it. A
+  finished one is now kept for 5 minutes. To save memory a phone sold with 8 GB keeps one moving scene or four still ones,
+  one with 6 GB keeps two still ones and smaller phones keep none. Asked for by a tester with a Galaxy S20 and a VITURE
+  Luma. Not tried on a phone yet.
+- **You can see that a wallpaper is still being made.** A line under the view says how far it has got. Asked for by the same
+  tester. Not tried on glasses yet.
+- **A PC screen should stay open when its window changes size.** On phones that lock when a window changes size, Pocket XR
+  gives the window a new display instead. Since 1.9.4 a PC screen closed itself when that happened. Found in logs from a
+  vivo phone. Not tried on that phone yet.
+
+## 1.9.9: Wallpapers that show at once
+
+- **A wallpaper should show as soon as you pick it.** Every scene but Studio took 10 to 30 seconds to appear on a Galaxy
+  S20, because the phone makes the sharp moving scene itself, a little at a time so the windows stay smooth. A ready-made
+  picture of the scene now shows until then. The app is about 2 MB larger for it. Asked for by a tester with a VITURE
+  Luma. Not tried on a phone yet.
+- **The helper setup says when a pairing code closed before it was typed.** Android closes the code as soon as you leave
+  its page in Settings, and going back to Pocket XR does that. The setup now says so, and asks you to keep the code open
+  and type it into the notification. Found in logs from a Galaxy S23 Ultra, where ten codes closed unused. Not tried on a
+  phone yet.
+- **Black video in Disney+ or Plex: phones with Samsung DeX are told to turn DeX on.** While the glasses only mirrored the
+  phone, Pocket XR said the phone can't show protected video on them. With DeX on, it opens these apps full screen on
+  the glasses instead. Reported from a Galaxy S24+. Not tried on that phone yet.
+
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
 - **Head tracking should work on an XREAL One that starts with its USB network off.** The windows turned with your head,
