@@ -20,6 +20,20 @@ class FilmBarTest {
     @After fun tearDown() {
         SpaceSession.protectedOver = null
         SpaceSession.protectedLabel = null
+        SpaceSession.filmBeside = null
+        SpaceSession.dexWindowOver = null
+    }
+
+    @Test fun aFilmBesideTheWindowsSaysWhatTheTrackpadControls() {
+        val bar = FilmBar(ApplicationProvider.getApplicationContext())
+        SpaceSession.filmBeside = com.hayeco.flipspaces.core.AppEntry("Netflix", "com.netflix.mediaclient", "a.B")
+        bar.refresh(covered = false)
+        assertEquals(View.VISIBLE, bar.visibility)
+        assertTrue(texts(bar).any { it.endsWith("The trackpad controls your windows.") })
+        assertTrue("Use film" in texts(bar))
+        SpaceSession.dexWindowOver = "com.netflix.mediaclient"
+        bar.refresh(covered = false)
+        assertTrue("Use windows" in texts(bar))
     }
 
     private fun texts(v: View): List<String> = when (v) {

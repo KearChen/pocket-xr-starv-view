@@ -889,6 +889,17 @@ object PanelHost {
         }
     }
 
+    /** Test build: [IPanelHost.filmWindow]; [done] gets the reply, off the main thread. */
+    fun filmWindow(displayId: Int, packageName: String, activityName: String, box: com.hayeco.flipspaces.core.spatial.FilmBeside.Box, start: Boolean, done: (String) -> Unit) {
+        calls.execute {
+            val h = host ?: return@execute done("failed: ${notConnected()}")
+            val reply = runCatching { h.filmWindow(displayId, packageName, activityName, intArrayOf(box.left, box.top, box.right, box.bottom), start) }
+                .getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
+            Log.i(PANEL_TAG, "film window: $reply")
+            done(reply)
+        }
+    }
+
     /** After a task is closed, before its app is started again: Android ends the process in this time. */
     private const val CLOSE_SETTLE_MS = 400L
 

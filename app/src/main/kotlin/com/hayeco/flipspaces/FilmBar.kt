@@ -39,6 +39,12 @@ class FilmBar(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER
     }
 
+    /** For an app in a window beside the Space's ([SpaceSession.filmBeside]): whose windows the trackpad controls, and its size. */
+    private val beside = row().apply { visibility = GONE }
+    private val pointerButton = button("Use film") { SpaceSession.filmButtons?.pointer(!onFilm()) }
+
+    private fun onFilm(): Boolean = SpaceSession.filmBeside?.packageName.let { it != null && it == SpaceSession.dexWindowOver }
+
     init {
         visibility = GONE
         val card = LinearLayout(context).apply {
@@ -57,7 +63,11 @@ class FilmBar(context: Context) : FrameLayout(context) {
         distance.addView(button("Closer") { GlassesDisplayControl.cinemaDistance(further = false) }, params(0f))
         distance.addView(button("Ultrawide") { SpaceSession.filmWide?.invoke() }, params(8f))
         distance.addView(button("Further") { GlassesDisplayControl.cinemaDistance(further = true) }, params(8f))
+        beside.addView(pointerButton, params(0f))
+        beside.addView(button("Fill screen") { SpaceSession.filmButtons?.fill() }, params(8f))
+        beside.addView(button("Close") { SpaceSession.filmButtons?.close() }, params(8f))
         card.addView(title)
+        card.addView(beside, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         card.addView(buttons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         row.addView(button("Smaller") { GlassesDisplayControl.cinemaResize(bigger = false) }, params(0f))
         row.addView(button("Bring here") { GlassesDisplayControl.cinemaHere() }, params(8f))
@@ -90,9 +100,20 @@ class FilmBar(context: Context) : FrameLayout(context) {
     /** Shown while an app is full screen, and no card is in its place ([covered]); its buttons once the glasses hold it. Main thread. */
     fun refresh(covered: Boolean) {
         val app = SpaceSession.protectedOver?.let { SpaceSession.protectedLabel ?: it }
-        val next = if (app != null && !covered) VISIBLE else GONE
+        val film = SpaceSession.filmBeside?.takeIf { app == null }
+        val next = if ((app != null || film != null) && !covered) VISIBLE else GONE
         if (visibility != next) visibility = next
         if (next == GONE) return
+        val besides = if (film != null) VISIBLE else GONE
+        if (beside.visibility != besides) beside.visibility = besides
+        if (film != null) {
+            buttons.visibility = GONE
+            val said = "${film.label} beside your windows\n" + if (onFilm()) "The trackpad controls ${film.label}." else "The trackpad controls your windows."
+            if (title.text.toString() != said) title.text = said
+            val turn = if (onFilm()) "Use windows" else "Use film"
+            if (pointerButton.text.toString() != turn) pointerButton.text = turn
+            return
+        }
         val line = "Cinema mode: $app\nPress Home to go back to your Space."
         if (title.text.toString() != line) title.text = line
         val held = if (GlassesDisplayControl.cinemaReady) VISIBLE else GONE

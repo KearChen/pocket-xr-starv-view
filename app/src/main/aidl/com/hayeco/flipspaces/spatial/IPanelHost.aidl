@@ -247,4 +247,11 @@ interface IPanelHost {
 
     /** Test build: their transforms, six numbers each (a, b, c, d, tx, ty). Android lets an app's own layer only stay upright. */
     oneway void tiltLayers(int displayId, in float[] transforms) = 52;
+
+    /**
+     * Test build: [packageName] as a window of [bounds] (left, top, right, bottom) on [displayId], over the Space's held
+     * task, which stays in front of everything else. [start]: started first, else only its task put back. The reply says
+     * what came of it, "failed" first when it did not.
+     */
+    String filmWindow(int displayId, String packageName, String activityName, in int[] bounds, boolean start) = 53;
 }

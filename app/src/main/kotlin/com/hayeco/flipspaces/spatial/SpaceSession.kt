@@ -383,6 +383,18 @@ object SpaceSession {
     val wideWaiting: Boolean get() = wideFor?.let { android.os.SystemClock.elapsedRealtime() - it.sinceMs < WIDE_WAIT_MS } == true
     const val WIDE_WAIT_MS = 30_000L
 
+    /**
+     * A protected app in a window of its own beside the Space's, in Steady mode ([com.hayeco.flipspaces.core.spatial.FilmBeside]),
+     * while it is open. The pointer is the Space's or the app's: the app's while [dexWindowOver] names it.
+     */
+    @Volatile var filmBeside: AppEntry? = null
+        internal set
+
+    /** The trackpad bar's buttons for [filmBeside], set by the Space; null without one. */
+    interface FilmButtons { fun pointer(toFilm: Boolean); fun fill(); fun close() }
+    @Volatile var filmButtons: FilmButtons? = null
+        internal set
+
     /** Cinema mode: the full screen app into Ultrawide, set by the Space as [closeProtected] is; null when it can't. */
     @Volatile var filmWide: (() -> Unit)? = null
         internal set

@@ -114,7 +114,7 @@ class PointerSession(private val context: Context) {
      * [CURSOR_IDLE_MS], as a mouse arrow does; the next move brings it back where it was.
      */
     private val hideIdleCursor = Runnable {
-        val over = SpaceSession.protectedOver ?: return@Runnable
+        val over = SpaceSession.protectedOver ?: SpaceSession.filmBeside?.packageName?.takeIf { it == SpaceSession.dexWindowOver } ?: return@Runnable
         AddonLink.call(Unit) { it.cursor(OFF_SCREEN, OFF_SCREEN, -1, false) }
         Log.i(TAG, "Cursor hidden over $over: no pointer move for $CURSOR_IDLE_MS ms")
     }
@@ -215,7 +215,7 @@ class PointerSession(private val context: Context) {
                 is PointerAction.Cursor -> {
                     AddonLink.call(Unit) { it.cursor(action.at.x, action.at.y, action.hover?.zone?.ordinal ?: -1, action.pressed) }
                     main.removeCallbacks(hideIdleCursor)
-                    if (SpaceSession.protectedOver != null && !action.pressed) main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)
+                    if ((SpaceSession.protectedOver != null || SpaceSession.filmBeside != null) && !action.pressed) main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)
                 }
                 is PointerAction.Tap -> tap(action)
                 is PointerAction.DragStart -> AddonLink.call(Unit) { it.dragStart(displayId, action.at.x, action.at.y) }

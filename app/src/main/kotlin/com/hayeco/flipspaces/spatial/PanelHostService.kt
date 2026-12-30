@@ -762,6 +762,56 @@ class PanelHostService : IPanelHost.Stub() {
         ShellLaunch.failureIn(process.exitValue(), output)?.message
     }
 
+    override fun filmWindow(displayId: Int, packageName: String, activityName: String, bounds: IntArray, start: Boolean): String = try {
+        if (start) {
+            val process = ProcessBuilder(PanelDisplays.fullScreenCommand(displayId, packageName, activityName, WINDOWING_MODE_MULTI_WINDOW)).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroy()
+                error("am start did not finish in 10 seconds")
+            }
+            ShellLaunch.failureIn(process.exitValue(), output)?.message?.let { error(it) }
+        }
+        var task: Any? = null
+        val until = SystemClock.uptimeMillis() + if (start) 4_000L else 0L
+        while (true) {
+            task = rootTasks(displayId).firstOrNull { appTaskIds(it, packageName).isNotEmpty() }
+            if (task != null || SystemClock.uptimeMillis() >= until) break
+            Thread.sleep(40)
+        }
+        val root = task ?: error("no task of $packageName on display $displayId (z order ${zOrder(displayId)})")
+        // In DeX's Desk with others: its own task comes out of it, so the Desk need not come over the Space.
+        val id = appTaskIds(root, packageName).first()
+        val inside = id != taskField(root, "taskId")
+        val own = if (inside) childTasks(field(root, "token") ?: error("the Desk has no token")).firstOrNull { taskField(it, "taskId") == id } ?: error("task $id has no info") else root
+        val token = field(own, "token") ?: error("its task has no token")
+        val rect = android.graphics.Rect(bounds[0], bounds[1], bounds[2], bounds[3])
+        val before = zOrder(displayId)
+        fun place(mode: Int): Any? {
+            val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+            if (inside && mode == WINDOWING_MODE_MULTI_WINDOW) method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, null, true)
+            method(wct, "setWindowingMode") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Int::class.javaPrimitiveType }.invoke(wct, token, mode)
+            method(wct, "setBounds") { it.parameterTypes.size == 2 && it.parameterTypes[1] == android.graphics.Rect::class.java }.invoke(wct, token, rect)
+            val reorder = method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }
+            holders[displayId]?.let { reorder.invoke(wct, it, true) }
+            reorder.invoke(wct, token, true)
+            method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+            Thread.sleep(200)
+            return rootTasks(displayId).firstOrNull { taskField(it, "taskId") == id }
+        }
+        fun boundsOf(info: Any?): String = info?.let { (field(it, "configuration") as? android.content.res.Configuration)?.toString() }?.let { Regex("mBounds=Rect\\(([^)]*)\\)").find(it)?.groupValues?.get(1) } ?: "unknown"
+        val want = "${rect.left}, ${rect.top} - ${rect.right}, ${rect.bottom}"
+        var now = place(WINDOWING_MODE_MULTI_WINDOW)
+        if (now == null || boundsOf(now) != want) {
+            logI("$packageName as a window: task $id is ${modeName(now?.let { windowingMode(it) })} at ${boundsOf(now)}, not $want; a freeform window instead")
+            now = place(DesktopFullscreen.WINDOWING_MODE_FREEFORM)
+        }
+        ("$packageName's task $id on display $displayId is a window (${modeName(now?.let { windowingMode(it) })}) at ${boundsOf(now)}, wanted $want" +
+            (if (inside) ", out of the Desk" else "") + "; z order was $before, now ${zOrder(displayId)}").also { logI(it) }
+    } catch (e: Throwable) {
+        "failed: ${describe(e)}".also { error = it; logW(it) }
+    }
+
     override fun injectTouch(displayId: Int, action: Int, x: Float, y: Float, downTime: Long): String? =
         injectMotion(displayId, action, floatArrayOf(x), floatArrayOf(y), InputDevice.SOURCE_TOUCHSCREEN, 0f, 0f, downTime)
 
@@ -1687,6 +1737,9 @@ class PanelHostService : IPanelHost.Stub() {
         const val INJECT_ASYNC = 0
         const val WINDOWING_MODE_UNDEFINED = 0
         const val WINDOWING_MODE_FULLSCREEN = 1
+
+        /** A task with bounds of its own that DeX gives no title bar. */
+        const val WINDOWING_MODE_MULTI_WINDOW = 6
         const val HOLD_WAIT_MS = 2_000L
         const val PHONE_DISPLAY = 0
     }

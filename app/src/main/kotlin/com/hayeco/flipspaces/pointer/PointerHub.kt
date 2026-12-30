@@ -51,6 +51,14 @@ object PointerHub {
             }
             Log.w("FlipSpacesPointer", "Home on the ${source.label} over $over: the Space is not there to close it; sent on as before")
         }
+        // Home over a film's window beside the Space's: the pointer goes back to the Space, which takes Home as ever.
+        SpaceSession.filmBeside?.takeIf { it.packageName == SpaceSession.dexWindowOver }?.let { film ->
+            if (com.hayeco.flipspaces.core.spatial.ProtectedClose.closes(signal, film.packageName)) {
+                SpaceSession.filmButtons?.pointer(false)
+                SpaceSession.submit(signal)
+                return
+            }
+        }
         // While the Space is on the glasses, the pointer is its 3D ray, not the DeX cursor (1.6.15: unless a DeX window
         // for a protected app is open over it, which only the DeX cursor can click).
         if (SpaceSession.routesToSpace) {

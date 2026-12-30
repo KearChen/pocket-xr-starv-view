@@ -767,6 +767,101 @@ class SpaceActivity : Activity() {
         closeProtectedApp("Ultrawide", launcher = false)
     }
 
+    private var filmBox = com.hayeco.flipspaces.core.spatial.FilmBeside.Box(0, 0, 0, 0)
+    private var filmSeen = false
+    private var filmMisses = 0
+    private var filmRaises = 0
+
+    /**
+     * Steady mode: [app], which protects its video, opens in a window on the right half of the canvas, over the Space, which
+     * goes on drawing its own windows on the left half ([com.hayeco.flipspaces.core.spatial.FilmBeside]). UI thread.
+     */
+    fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, box: com.hayeco.flipspaces.core.spatial.FilmBeside.Box, failed: () -> Unit) {
+        filmBox = box
+        filmSeen = false
+        filmMisses = 0
+        filmRaises = 0
+        SpaceSession.filmLeft = null
+        SpaceSession.filmBeside = app
+        SpaceSession.filmButtons = object : SpaceSession.FilmButtons {
+            override fun pointer(toFilm: Boolean) { main.post { filmPointer(toFilm) } }
+            override fun fill() { main.post { fillWithFilm() } }
+            override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "Close on the trackpad") { main.post(filmCheck) } } } }
+        }
+        Log.i(MODE_TAG, "${app.label} opens in a window beside the Space's, at $box on display $openedOn")
+        PanelHost.filmWindow(openedOn, app.packageName, app.activityName, box, start = true) { reply ->
+            main.post {
+                if (SpaceSession.filmBeside != app || isFinishing) return@post
+                if (reply.startsWith("failed")) {
+                    filmGone("it did not open in a window ($reply)")
+                    failed()
+                    return@post
+                }
+                filmPointer(toFilm = true)
+                main.removeCallbacks(filmCheck)
+                main.postDelayed(filmCheck, FILM_CHECK_MS)
+            }
+        }
+    }
+
+    /** The pointer to the app's window or back to the Space. */
+    private fun filmPointer(toFilm: Boolean) {
+        val film = SpaceSession.filmBeside ?: return
+        if (toFilm) {
+            com.hayeco.flipspaces.pointer.MouseRoute.release(view)
+            handPointerToDexWindow(film.packageName, film.label)
+        } else {
+            dexPointerBack("the trackpad is for the Space's windows")
+            com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
+        }
+    }
+
+    /** The app's window fills the canvas, as an app full screen from Steady mode does. */
+    private fun fillWithFilm() {
+        val film = SpaceSession.filmBeside ?: return
+        filmGone("it fills the screen")
+        renderer.fillWithProtected(film)
+    }
+
+    private fun filmGone(why: String) {
+        val film = SpaceSession.filmBeside ?: return
+        main.removeCallbacks(filmCheck)
+        SpaceSession.filmBeside = null
+        SpaceSession.filmButtons = null
+        Log.i(MODE_TAG, "${film.label}'s window beside the Space's is over: $why")
+        if (::view.isInitialized) {
+            dexPointerBack(why)
+            com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
+        }
+    }
+
+    /** The app's window looked at: gone, the Space has the canvas again; hidden behind the Space, it is put back in front. */
+    private val filmCheck: Runnable = object : Runnable {
+        override fun run() {
+            val film = SpaceSession.filmBeside ?: return
+            PanelHost.rootTasks(openedOn) { tasks ->
+                main.post {
+                    if (SpaceSession.filmBeside != film || isFinishing) return@post
+                    val mine = tasks?.filter { it.isOf(film.packageName) }
+                    if (mine != null && mine.isNotEmpty()) {
+                        filmSeen = true
+                        filmMisses = 0
+                        if (mine.none { it.visible != false } && filmRaises < FILM_RAISES) {
+                            filmRaises++
+                            Log.i(MODE_TAG, "${film.label}'s window is hidden: put back in front of the Space ($filmRaises)")
+                            PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}
+                        }
+                    } else if (mine != null && (filmSeen || ++filmMisses >= 3)) {
+                        filmGone("it has no task left on display $openedOn")
+                        return@post
+                    }
+                    main.removeCallbacks(this)
+                    main.postDelayed(this, FILM_CHECK_MS)
+                }
+            }
+        }
+    }
+
     /** Looked at with the Space's settings: the app waiting for Ultrawide opens once Steady mode is up, or is given up. */
     internal fun openWaitingWide(ultrawide: Boolean) {
         val w = SpaceSession.wideFor ?: return
@@ -1046,6 +1141,7 @@ class SpaceActivity : Activity() {
             // over it): its task is moved in front of the app, so the app is behind it now.
             spaceOverProtected("the Space was brought to the front ($why)")
             guardedHold("brought to the front") { reply ->
+                SpaceSession.filmBeside?.let { PanelHost.filmWindow(openedOn, it.packageName, it.activityName, filmBox, start = false) {} }
                 main.post { if (!isFinishing) hideBars() }
                 if (reply.startsWith("failed")) main.post { checkSurface("bringing it forward, the task hold failed") }
                 main.post { afterHold(reply, "brought to the front") }
@@ -1309,6 +1405,10 @@ class SpaceActivity : Activity() {
         // by the protected app Pocket XR itself opened over the Space is expected, so the Space stays behind it.
         protectedOver?.let { pkg ->
             Log.i(MODE_TAG, "the Space $how on display $openedOn: $pkg, which Pocket XR opened over it, is in front, so the Space stays behind it")
+            return
+        }
+        if (SpaceSession.filmBeside != null) {
+            Log.i(MODE_TAG, "the Space $how on display $openedOn as ${SpaceSession.filmBeside?.label} opens beside it; its window is placed next")
             return
         }
         // 0.5.19 (stopped 0.6 s after the start, the service ready 1.3 s later,
@@ -1999,7 +2099,9 @@ class SpaceActivity : Activity() {
         watchScreen(false)
         if (spaceRuns) stopSpace()
         main.removeCallbacks(protectedCheck)
-        protectedOver?.let { SpaceSession.filmLeft = it }
+        (protectedOver ?: SpaceSession.filmBeside?.packageName)?.let { SpaceSession.filmLeft = it }
+        SpaceSession.filmBeside = null
+        SpaceSession.filmButtons = null
         protectedOver = null
         SpaceSession.protectedOver = null
         filmHoldsLink(false)
@@ -2239,6 +2341,8 @@ class SpaceActivity : Activity() {
 
         /** 1.6.33: how often a protected app's task is looked for until it is seen and made full screen. */
         private const val WIDE_AFTER_MS = 1_000L
+        private const val FILM_CHECK_MS = 2_000L
+        private const val FILM_RAISES = 3
         private const val PROTECTED_FAST_CHECK_MS = 200L
 
         /** Unreleased: checks in a row that find the protected app's task hidden before it is taken as behind the Space. */
