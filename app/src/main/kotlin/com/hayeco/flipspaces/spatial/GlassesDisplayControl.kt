@@ -121,6 +121,10 @@ object GlassesDisplayControl {
         // which took the glasses out of Ultrawide, and that looked like their button pressed twice (10 November 2026).
         // Cinema mode's Ultrawide: the Space is only back for a moment, on the way to Steady mode.
         if (sbs && SpaceSession.wideWaiting) return
+        if (sbs && missedOnce) {
+            Log.i(TAG, "3D not asked for: it did not come up on this plug-in; the next one tries again")
+            return
+        }
         if (sbs && (steadyWant == true || steadyHeld || (link != null && commands.ultrawide == 1))) {
             if (steadyHeld && steadyWant == null) Log.i(TAG, "3D not asked for: Steady mode is held, so the glasses stay in Ultrawide")
             return
@@ -159,6 +163,7 @@ object GlassesDisplayControl {
      */
     fun usbUnplugged(name: String) {
         usbUnpluggedMs = SystemClock.elapsedRealtime()
+        missedOnce = false
         ethernetTried = false
         stereoAsked = false
         stereoRefused = null
@@ -192,6 +197,7 @@ object GlassesDisplayControl {
         stereoRefused = null
         stereoWant = null
         stereoGivenUp = false
+        missedOnce = false
         synchronized(lock) { notShown.userAsked() }
         Log.i(TAG, "the glasses' 2D / 3D is asked for again: $why")
     }
@@ -221,10 +227,14 @@ object GlassesDisplayControl {
         val wide = notShown.ask == com.hayeco.flipspaces.core.spatial.StereoNotShown.Ask.ULTRAWIDE
         val what = if (wide) "Ultrawide (Steady mode)" else "3D side by side"
         when (verdict) {
-            com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.KEPT -> Log.i(TAG, "$what kept: the glasses show it")
+            com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.KEPT -> {
+                app?.let { SpaceStore(it).wideMisses = 0 }
+                missedOnce = false
+                Log.i(TAG, "$what kept: the glasses show it")
+            }
             com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.DROPPED ->
                 Log.i(TAG, "$what not kept: the glasses came back in 2D (${notShown.drops} of ${com.hayeco.flipspaces.core.spatial.StereoNotShown.DROPS} in a row)")
-            com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.GIVE_UP -> if (wide) steadyNotShown(sendFlat) else {
+            com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.GIVE_UP -> if (sendFlat && missed(wide)) Unit else if (wide) steadyNotShown(sendFlat) else {
                 stereoGivenUp = true
                 // 1.6.65: Ultrawide is the same 3840x1080 picture, so a remembered Steady mode would only take the
                 // glasses away again at the next plug-in, as it did on Josh's S23+.
@@ -260,6 +270,47 @@ object GlassesDisplayControl {
             }
             com.hayeco.flipspaces.core.spatial.StereoNotShown.Verdict.NONE -> Unit
         }
+    }
+
+    /** The wide picture did not come up on this plug-in, on a phone that has shown it: tried again at the next one. */
+    @Volatile private var missedOnce = false
+
+    /**
+     * No glasses display came back after 3D or Ultrawide ([wide]). False when the user's choice is to be dropped, as before
+     * ([com.hayeco.flipspaces.core.spatial.StereoNotShown.forget]); else 2D is asked for so the picture may come back, the
+     * phone says to replug, and the choice stays.
+     */
+    private fun missed(wide: Boolean): Boolean {
+        val c = app ?: return false
+        val store = SpaceStore(c)
+        if (com.hayeco.flipspaces.core.spatial.StereoNotShown.forget(store.wideMisses)) return false
+        store.wideMisses += 1
+        missedOnce = true
+        synchronized(lock) { notShown.userAsked() }
+        stereoAsked = true
+        stereoRefused = null
+        rememberSettled = true
+        if (wide) {
+            stereoWant = null
+            steadyHeld = false
+            lastPutBackMs = null
+            steadyWant = false
+            steadyStartedMs = SystemClock.elapsedRealtime()
+            synchronized(lock) { commands.steadyStart() }
+        } else {
+            stereoWant = false
+            stereoAskedMs = SystemClock.elapsedRealtime()
+            stereoLinkSeen = true
+            stereoTries = 0
+            stereoFresh = false
+        }
+        // The glasses are black, so the phone says it. Test build only: English, and not in the string files.
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(c, "No picture on the glasses. Unplug them, wait 5 seconds, then plug them in again.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        Log.i(TAG, "${if (wide) "Ultrawide (Steady mode)" else "3D side by side"} did not come up this time (${store.wideMisses} in a row; this phone has shown it before): 2D until the next plug-in, the user's choice is kept")
+        ensureLoop()
+        return true
     }
 
     /** A Samsung phone, where One UI may cap the glasses display below the wide picture (the MultiStar hint). */
@@ -437,7 +488,7 @@ object GlassesDisplayControl {
      * ([com.hayeco.flipspaces.core.spatial.SteadyRemember]), through [steady] as the user's button does. Nothing else is sent.
      */
     private fun rememberedSteady(now: Long) {
-        if (rememberSettled) return
+        if (rememberSettled || missedOnce) return
         val c = app ?: return
         val store = SpaceStore(c)
         val n = com.hayeco.flipspaces.core.spatial.SteadyRemember.Now(

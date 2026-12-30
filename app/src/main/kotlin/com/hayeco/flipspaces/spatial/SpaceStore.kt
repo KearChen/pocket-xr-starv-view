@@ -745,6 +745,14 @@ class SpaceStore(context: Context) {
         get() = prefs.getBoolean(KEY_STEADY_REMEMBERED, false)
         set(value) = prefs.edit().putBoolean(KEY_STEADY_REMEMBERED, value).apply()
 
+    /**
+     * The glasses' wide picture (3D or Ultrawide) was kept on this phone before, and how many times in a row it has not come
+     * up since ([com.hayeco.flipspaces.core.spatial.StereoNotShown.forget]); -1 before it was ever kept.
+     */
+    var wideMisses: Int
+        get() = prefs.getInt("wide_misses", -1)
+        set(value) = prefs.edit().putInt("wide_misses", value).apply()
+
     /** 0.5.64: the drawn orientation's One Euro filter (Developer); on by default. */
     var drawSmoothing: Boolean
         get() = prefs.getBoolean(KEY_DRAW_SMOOTHING, true)
