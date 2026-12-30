@@ -762,6 +762,99 @@ class PanelHostService : IPanelHost.Stub() {
         ShellLaunch.failureIn(process.exitValue(), output)?.message
     }
 
+    /**
+     * Head scroll slides a film's window with the windows beside it (Mike, 30 December 2026: "its not moving with head
+     * scroll"). Moving the task itself takes Android most of a second, so the task goes into a root task of this service's
+     * own, whose layer it may move: only what is drawn slides, and the app never knows.
+     */
+    private class FilmSlide(val token: Any, val id: Int?, val leash: SurfaceControl)
+    private val filmSlide = ConcurrentHashMap<Int, FilmSlide>()
+
+    override fun filmSlides(displayId: Int, packageName: String, on: Boolean): String = try {
+        if (on) makeSlide(displayId, packageName) else dropSlide(displayId)
+    } catch (e: Throwable) {
+        "failed: ${describe(e)}".also { error = it; logW(it) }
+    }
+
+    private fun makeSlide(displayId: Int, pkg: String): String {
+        if (taskApi != TaskApi.CREATE_TASK) return "failed: this Android gives no layer to slide"
+        val leaf = leafTask(displayId, pkg) ?: return "failed: no task of $pkg on display $displayId"
+        val id = taskField(leaf, "taskId") as Int
+        val root = taskById(displayId, id)?.second
+        filmSlide[displayId]?.let { if (root != null && field(root, "token") == it.token) return "ready already" else dropSlide(displayId) }
+        if (root != null) return "failed: task $id is inside root task ${taskField(root, "taskId")}"
+        val token = field(leaf, "token") ?: return "failed: its task has no token"
+        val was = boundsOf(leaf)
+        val size = displaySize(displayId) ?: return "failed: display $displayId has no size"
+        val info = method(taskOrganizer, "createTask") { it.parameterTypes.size == 1 }.invoke(taskOrganizer, taskCreationParams(displayId, WINDOWING_MODE_MULTI_WINDOW))
+            ?: return "failed: createTask returned nothing"
+        val task = info.javaClass.getMethod("getTaskInfo").invoke(info) ?: return "failed: the new task has no info"
+        val holder = field(task, "token") ?: return "failed: the new task has no token"
+        val leash = runCatching { info.javaClass.getMethod("getLeash").invoke(info) as? SurfaceControl }.getOrNull()
+        if (leash == null) {
+            deleteRootTask(holder)
+            return "failed: the new task has no layer"
+        }
+        val slide = FilmSlide(holder, taskField(task, "taskId") as? Int, leash)
+        slide.id?.let { created += it }
+        filmSlide[displayId] = slide
+        val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+        // One line short of the display: a root task as large as it would count as covering the Space, which would then stop.
+        method(wct, "setBounds") { it.parameterTypes.size == 2 && it.parameterTypes[1] == android.graphics.Rect::class.java }
+            .invoke(wct, holder, android.graphics.Rect(0, 0, size.first, size.second - 1))
+        method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, holder, true)
+        method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, holder, true)
+        SurfaceControl.Transaction().setPosition(leash, 0f, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
+        method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+        val until = SystemClock.uptimeMillis() + HOLD_WAIT_MS
+        while (childTasks(holder).none { taskField(it, "taskId") == id } && SystemClock.uptimeMillis() < until) Thread.sleep(40)
+        Thread.sleep(200)
+        val now = childTasks(holder).firstOrNull { taskField(it, "taskId") == id }
+        val space = holders[displayId]?.let { rootTaskInfo(it) }
+        val why = when {
+            now == null -> "task $id did not move into it"
+            boundsOf(now) != was -> "task $id is now ${placeOf(now)}, it was at $was"
+            taskField(now, "isVisible") as? Boolean == false -> "task $id is hidden in it"
+            space != null && taskField(space, "isVisible") as? Boolean == false -> "it hides the Space"
+            else -> null
+        }
+        if (why != null) return "failed: $why" + dropSlide(displayId).let { "; $it" }
+        val drawn = runCatching { SurfaceFlingerLayers.rows(dumpsys("SurfaceFlinger"), pkg) }.getOrDefault(emptyList()).joinToString(" / ")
+        return "$pkg's task $id at $was slides in root task ${slide.id}; z order ${zOrder(displayId)}; drawn: $drawn".also { logI(it) }
+    }
+
+    /** The film's task out of [makeSlide]'s root task, over the Space on its own again, and that root task gone. */
+    private fun dropSlide(displayId: Int): String {
+        val slide = filmSlide.remove(displayId) ?: return "nothing slides"
+        val left = runCatching {
+            val inside = childTasks(slide.token).mapNotNull { field(it, "token") }
+            if (inside.isNotEmpty()) {
+                val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+                inside.forEach { t -> method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, t, null, true) }
+                method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+                val until = SystemClock.uptimeMillis() + HOLD_WAIT_MS
+                while (childTasks(slide.token).isNotEmpty() && SystemClock.uptimeMillis() < until) Thread.sleep(40)
+            }
+            childTasks(slide.token).size
+        }.getOrDefault(0)
+        // Never deleted with the app still in it: that would end the app.
+        if (left > 0) return "failed: the app is still in root task ${slide.id}, which stays".also { filmSlide[displayId] = slide; logW(it) }
+        val gone = runCatching { deleteRootTask(slide.token) }.getOrDefault(false)
+        if (gone) slide.id?.let { created -= it }
+        runCatching {
+            if (slide.leash.isValid) SurfaceControl.Transaction().reparent(slide.leash, null).apply()
+            slide.leash.release()
+        }
+        return "root task ${slide.id} ${if (gone) "deleted" else "not deleted by Android"}".also { logI("film window no longer slides: $it") }
+    }
+
+    override fun slideFilm(displayId: Int, dx: Float) {
+        guard(Unit) {
+            val leash = filmSlide[displayId]?.leash ?: return@guard
+            if (leash.isValid && dx.isFinite()) SurfaceControl.Transaction().setPosition(leash, dx, 0f).apply()
+        }
+    }
+
     /** Tasks [filmWindow] gave bounds of their own; [fullScreenApp] takes them off again. */
     private val filmTasks: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
@@ -825,7 +918,8 @@ class PanelHostService : IPanelHost.Stub() {
             val (task, root) = now
             val token = field(task, "token") ?: error("its task has no token")
             val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
-            if (root != null && !inDesk) {
+            val slide = filmSlide[displayId]?.token?.takeIf { root != null && it == field(root, "token") }
+            if (root != null && !inDesk && slide == null) {
                 method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, null, true)
             }
             method(wct, "setWindowingMode") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Int::class.javaPrimitiveType }
@@ -833,6 +927,7 @@ class PanelHostService : IPanelHost.Stub() {
             val reorder = method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }
             holders[displayId]?.let { reorder.invoke(wct, it, true) }
             if (root != null && inDesk) reorder.invoke(wct, field(root, "token") ?: error("the Desk has no token"), true)
+            slide?.let { reorder.invoke(wct, it, true) }
             reorder.invoke(wct, token, true)
             method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
             // Android's own call for a window's size, which tells the desktop shell too: the shell places what is drawn, and
@@ -859,7 +954,7 @@ class PanelHostService : IPanelHost.Stub() {
             }
             return true
         }
-        val ok = place(inDesk = false) || place(inDesk = false) || place(inDesk = true) || place(inDesk = true)
+        val ok = place(inDesk = false) || run { dropSlide(displayId); place(inDesk = false) } || place(inDesk = true) || place(inDesk = true)
         val end = taskById(displayId, id)
         val root = end?.second?.let { " in root task ${taskField(it, "taskId")} ${placeOf(it)}" }.orEmpty()
         if (ok) filmTasks += id
@@ -1021,7 +1116,11 @@ class PanelHostService : IPanelHost.Stub() {
      */
     override fun closeApp(displayId: Int, packageName: String): String = try {
         // 1.6.43: the app's own root tasks, and its tasks inside another root task (DeX's Desk), never that other root.
-        val ids = rootTasks(displayId).flatMap { r -> appTaskIds(r, packageName) }.distinct()
+        // Test build: nor the root task a film's window slides in, which names the app as its top one: the app's own inside it.
+        val slide = filmSlide[displayId]
+        val ids = rootTasks(displayId).flatMap { r ->
+            if (slide != null && field(r, "token") == slide.token) childTasks(slide.token).mapNotNull { taskField(it, "taskId") as? Int } else appTaskIds(r, packageName)
+        }.distinct()
         if (ids.isEmpty()) {
             "no task of $packageName on display $displayId to close (z order ${zOrder(displayId)})"
         } else {
@@ -1556,13 +1655,13 @@ class PanelHostService : IPanelHost.Stub() {
      * display instead of moving it to the phone (0.4.7's unplug hold) and keeps the desktop shell
      * from making its children freeform again.
      */
-    private fun taskCreationParams(displayId: Int): Any {
+    private fun taskCreationParams(displayId: Int, mode: Int = WINDOWING_MODE_FULLSCREEN): Any {
         val props = Class.forName("android.window.TaskPropertiesRequest").getConstructor().newInstance()
         call(props, "setReparentOnDisplayRemoval", false)
         call(props, "setDisallowOverrideWindowingModeForChildren", true)
         val builder = Class.forName("android.window.TaskCreationParams\$Builder").getConstructor().newInstance()
         call(builder, "setDisplayId", displayId)
-        call(builder, "setWindowingMode", WINDOWING_MODE_FULLSCREEN)
+        call(builder, "setWindowingMode", mode)
         call(builder, "setOnTop", true)
         runCatching { call(builder, "setName", "FlipSpaces Space") }
         call(builder, "setTaskPropertiesRequest", props)

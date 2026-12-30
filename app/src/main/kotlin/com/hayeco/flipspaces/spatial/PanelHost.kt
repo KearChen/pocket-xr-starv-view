@@ -900,6 +900,21 @@ object PanelHost {
         }
     }
 
+    /** Test build: [IPanelHost.filmSlides]; [done] gets the reply, off the main thread. */
+    fun filmSlides(displayId: Int, packageName: String, on: Boolean, done: (String) -> Unit = {}) {
+        calls.execute {
+            val h = host ?: return@execute done("failed: ${notConnected()}")
+            val reply = runCatching { h.filmSlides(displayId, packageName, on) }.getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
+            Log.i(PANEL_TAG, "film window slides${if (on) "" else " no more"}: $reply")
+            done(reply)
+        }
+    }
+
+    /** Test build: [IPanelHost.slideFilm]; one way, so the render thread never waits. */
+    fun slideFilm(displayId: Int, dx: Float) {
+        runCatching { host?.slideFilm(displayId, dx) }
+    }
+
     /** After a task is closed, before its app is started again: Android ends the process in this time. */
     private const val CLOSE_SETTLE_MS = 400L
 

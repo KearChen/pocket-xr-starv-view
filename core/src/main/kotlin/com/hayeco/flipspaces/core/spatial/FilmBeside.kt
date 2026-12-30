@@ -38,6 +38,37 @@ object FilmBeside {
         return Box(left, top, left + w, top + h)
     }
 
+    /**
+     * Fill screen: as much of a [width] by [height] canvas as the glasses show at once, in its middle, over the Space's
+     * windows. The whole canvas is wider and taller than the view, and DeX cut an app sent full screen there in half (Mike,
+     * 30 December 2026).
+     */
+    fun filled(width: Int, height: Int): Box {
+        val w = minOf(VIEW_W, width, height * 16 / 9) / 2 * 2
+        val h = w * 9 / 16 / 2 * 2
+        return Box((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+    }
+
+    /**
+     * How far, pixels, an app whose left edge is at [left] slides when the view has turned [turnDeg] (right positive) over
+     * a [width] pixel canvas [viewWDeg] wide, by Head scroll or the trackpad: as far as the Space's windows beside it do.
+     */
+    fun slide(left: Int, turnDeg: Float, width: Int, viewWDeg: Float): Float {
+        val half = kotlin.math.tan(viewWDeg * DEG / 2f)
+        val at = atan((2f * left / width - 1f) * half) / DEG
+        val to = (at - turnDeg).coerceIn(-SLIDE_MAX_DEG, SLIDE_MAX_DEG)
+        return width / 2f * (1f + kotlin.math.tan(to * DEG) / half) - left
+    }
+
+    /** The middle of [box] on such a canvas and its width, degrees, so Head scroll counts the app as one of the row. */
+    fun angles(box: Box, width: Int, viewWDeg: Float): Pair<Float, Float> {
+        val half = kotlin.math.tan(viewWDeg * DEG / 2f)
+        fun deg(px: Int) = atan((2f * px / width - 1f) * half) / DEG
+        return deg((box.left + box.right) / 2) to deg(box.right) - deg(box.left)
+    }
+
+    private const val SLIDE_MAX_DEG = 75f
+
     /** The place in [sizes] after a press of Bigger or Smaller from [size]. */
     fun next(size: Int, bigger: Boolean): Int = (size + if (bigger) 1 else -1).coerceIn(sizes.indices)
 

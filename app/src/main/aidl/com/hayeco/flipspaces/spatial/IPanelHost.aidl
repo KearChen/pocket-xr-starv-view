@@ -254,4 +254,13 @@ interface IPanelHost {
      * what came of it, "failed" first when it did not.
      */
     String filmWindow(int displayId, String packageName, String activityName, in int[] bounds, boolean start) = 53;
+
+    /**
+     * Test build: gets [packageName]'s window of [filmWindow] ready to be slid by [slideFilm] ([on]), or puts it back as it
+     * was. The reply says what came of it, "failed" first when it can't be slid; the window is then left as it was.
+     */
+    String filmSlides(int displayId, String packageName, boolean on) = 54;
+
+    /** Test build: that window drawn [dx] pixels right of where it is, for Head scroll. One way: sent as frames are drawn. */
+    oneway void slideFilm(int displayId, float dx) = 55;
 }

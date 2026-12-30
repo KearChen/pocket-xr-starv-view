@@ -46,6 +46,8 @@ class FilmBar(context: Context) : FrameLayout(context) {
     }
     private val pointerButton = button("Use film") { SpaceSession.filmButtons?.pointer(!onFilm()) }
 
+    private val fillButton = button("Fill screen") { SpaceSession.filmButtons?.fill() }
+
     private fun onFilm(): Boolean = SpaceSession.filmBeside?.packageName.let { it != null && it == SpaceSession.dexWindowOver }
 
     init {
@@ -71,7 +73,7 @@ class FilmBar(context: Context) : FrameLayout(context) {
         first.addView(button("Close") { SpaceSession.filmButtons?.close() }, params(8f))
         val second = row()
         second.addView(button("Smaller") { SpaceSession.filmButtons?.resize(bigger = false) }, params(0f))
-        second.addView(button("Fill screen") { SpaceSession.filmButtons?.fill() }, params(8f))
+        second.addView(fillButton, params(8f))
         second.addView(button("Bigger") { SpaceSession.filmButtons?.resize(bigger = true) }, params(8f))
         beside.addView(first, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         beside.addView(second, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
@@ -117,10 +119,12 @@ class FilmBar(context: Context) : FrameLayout(context) {
         if (beside.visibility != besides) beside.visibility = besides
         if (film != null) {
             buttons.visibility = GONE
-            val said = "${film.label} beside your windows\n" + if (onFilm()) "The trackpad controls ${film.label}." else "The trackpad controls your windows."
+            val said = "${film.label} ${if (SpaceSession.filmFilled) "fills the view" else "beside your windows"}\n" + if (onFilm()) "The trackpad controls ${film.label}." else "The trackpad controls your windows."
             if (title.text.toString() != said) title.text = said
             val turn = if (onFilm()) "Use windows" else "Use film"
             if (pointerButton.text.toString() != turn) pointerButton.text = turn
+            val fill = if (SpaceSession.filmFilled) "Beside windows" else "Fill screen"
+            if (fillButton.text.toString() != fill) fillButton.text = fill
             return
         }
         val line = "Cinema mode: $app\nPress Home to go back to your Space."

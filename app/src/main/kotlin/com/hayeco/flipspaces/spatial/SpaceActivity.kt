@@ -778,11 +778,13 @@ class SpaceActivity : Activity() {
      * Steady mode: [app], which protects its video, opens in a window over the Space, which goes on drawing its own
      * windows to the left of it ([com.hayeco.flipspaces.core.spatial.FilmBeside]). UI thread.
      */
-    fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, canvasW: Int, canvasH: Int, failed: () -> Unit) {
+    fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, canvasW: Int, canvasH: Int, filled: Boolean = false, failed: () -> Unit) {
         filmCanvas = canvasW to canvasH
         filmSize = 0
-        val box = com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
+        val box = if (filled) com.hayeco.flipspaces.core.spatial.FilmBeside.filled(canvasW, canvasH) else com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
         filmBox = box
+        SpaceSession.filmPlace = null
+        SpaceSession.filmFilled = filled
         filmSeen = false
         filmMisses = 0
         filmRaises = 0
@@ -803,6 +805,7 @@ class SpaceActivity : Activity() {
                     failed()
                     return@post
                 }
+                SpaceSession.filmPlace = filmBox
                 filmPointer(toFilm = true)
                 main.removeCallbacks(filmCheck)
                 main.postDelayed(filmCheck, FILM_CHECK_MS)
@@ -825,26 +828,43 @@ class SpaceActivity : Activity() {
     /** Smaller or Bigger on the trackpad: the app's window itself, growing away from the Space's windows. */
     private fun filmResize(bigger: Boolean) {
         val film = SpaceSession.filmBeside ?: return
-        val to = com.hayeco.flipspaces.core.spatial.FilmBeside.next(filmSize, bigger)
-        Log.i(MODE_TAG, "${film.label}'s window: ${if (bigger) "Bigger" else "Smaller"} pressed, size $filmSize -> $to")
+        // From Fill screen, Smaller goes back beside the windows, at the size it had there.
+        val to = if (SpaceSession.filmFilled) filmSize else com.hayeco.flipspaces.core.spatial.FilmBeside.next(filmSize, bigger)
+        Log.i(MODE_TAG, "${film.label}'s window: ${if (bigger) "Bigger" else "Smaller"} pressed, size $filmSize${if (SpaceSession.filmFilled) " (filled)" else ""} -> $to")
+        if (SpaceSession.filmFilled) {
+            if (!bigger) fillWithFilm()
+            return
+        }
         if (to == filmSize) return
         filmSize = to
-        filmBox = com.hayeco.flipspaces.core.spatial.FilmBeside.box(filmCanvas.first, filmCanvas.second, to)
-        PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}
+        moveFilm(film)
     }
 
-    /** The app's window fills the canvas, as an app full screen from Steady mode does. */
+    /** Fill screen, and back beside the windows: the same window, so the video plays on and nothing of DeX's is asked. */
     private fun fillWithFilm() {
         val film = SpaceSession.filmBeside ?: return
-        filmGone("it fills the screen")
-        renderer.fillWithProtected(film)
+        SpaceSession.filmFilled = !SpaceSession.filmFilled
+        Log.i(MODE_TAG, "${film.label}'s window ${if (SpaceSession.filmFilled) "fills the view" else "goes back beside the Space's"}")
+        moveFilm(film)
+    }
+
+    private fun moveFilm(film: com.hayeco.flipspaces.core.AppEntry) {
+        val (w, h) = filmCanvas
+        filmBox = if (SpaceSession.filmFilled) com.hayeco.flipspaces.core.spatial.FilmBeside.filled(w, h) else com.hayeco.flipspaces.core.spatial.FilmBeside.box(w, h, filmSize)
+        val box = filmBox
+        PanelHost.filmWindow(openedOn, film.packageName, film.activityName, box, start = false) { reply ->
+            if (!reply.startsWith("failed")) main.post { if (SpaceSession.filmBeside == film && filmBox == box) SpaceSession.filmPlace = box }
+        }
     }
 
     private fun filmGone(why: String) {
         val film = SpaceSession.filmBeside ?: return
         main.removeCallbacks(filmCheck)
         SpaceSession.filmBeside = null
+        SpaceSession.filmPlace = null
+        SpaceSession.filmFilled = false
         SpaceSession.filmButtons = null
+        PanelHost.filmSlides(openedOn, film.packageName, on = false)
         Log.i(MODE_TAG, "${film.label}'s window beside the Space's is over: $why")
         if (::view.isInitialized) {
             dexPointerBack(why)
@@ -891,7 +911,7 @@ class SpaceActivity : Activity() {
         } else if (ultrawide && !GlassesDisplayControl.steadyChanging && protectedOver == null) {
             SpaceSession.wideFor = null
             Log.i(MODE_TAG, "cinema mode: Ultrawide is up; ${w.app.label} opens again")
-            renderer.openProtectedNow(w.app, "Ultrawide")
+            renderer.openProtectedWide(w.app)
         }
     }
 
@@ -2120,6 +2140,8 @@ class SpaceActivity : Activity() {
         main.removeCallbacks(protectedCheck)
         (protectedOver ?: SpaceSession.filmBeside?.packageName)?.let { SpaceSession.filmLeft = it }
         SpaceSession.filmBeside = null
+        SpaceSession.filmPlace = null
+        SpaceSession.filmFilled = false
         SpaceSession.filmButtons = null
         protectedOver = null
         SpaceSession.protectedOver = null

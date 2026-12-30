@@ -1832,6 +1832,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.61 (Mike: the left eye's "wall" is its picture's pixel 0): the soft fade to black on each eye's edges, the
         // last pass on the picture, after the late warp so it is fixed to the display; before the frame record's rows.
         drawEdgeFade()
+        slideFilm()
         if (MirrorWindow.ON) placeMirrors(projection, viewOf(head, headPos), nowMs, stampNs)
         // 0.5.27: the edge check over the finished picture, when the Menu turned it on.
         drawEdgeCheck()
@@ -4705,10 +4706,63 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         }
     }
 
-    /** Steady mode: [app], in a window beside the Space's, fills the canvas, still running. UI thread. */
-    fun fillWithProtected(app: AppEntry) {
-        (context as? SpaceActivity)?.let { startProtected(it, app, spaceDisplayId) }
+    /**
+     * The trackpad's Ultrawide: [app] opens on the canvas filling the view, in the window a film gets in Steady mode, which
+     * can then go beside the Space's own. Full screen as before when it can't have one. UI thread.
+     */
+    fun openProtectedWide(app: AppEntry) {
+        val space = context as? SpaceActivity
+        if (space == null || !PanelHost.ready || !com.hayeco.flipspaces.pointer.PointerHub.connected.value) return openProtectedNow(app, "Ultrawide")
+        space.openFilmBeside(app, viewport.surfaceWidth, viewport.surfaceHeight, filled = true) { openProtectedNow(app, "Ultrawide; its window did not open") }
     }
+
+    /** The view's turn when the windows were last arranged beside a film's, and what its window's slide is ([slideFilm]). */
+    private var filmGaze = 0f
+    private enum class FilmSlides { NOT_ASKED, ASKED, READY, REFUSED }
+    @Volatile private var filmSlides = FilmSlides.NOT_ASKED
+    private var filmSlidFor: AppEntry? = null
+    private var filmSlid = 0f
+
+    /** Each frame: a film's window slides on the canvas as the Space's windows beside it do, by Head scroll or the trackpad. */
+    private fun slideFilm() {
+        val film = SpaceSession.filmBeside
+        if (film !== filmSlidFor) {
+            filmSlidFor = film
+            filmSlides = FilmSlides.NOT_ASKED
+            filmSlid = 0f
+        }
+        val place = SpaceSession.filmPlace ?: return
+        if (film == null || !ultrawide || !steadyFilm) return
+        val turn = com.hayeco.flipspaces.core.spatial.wrapDegrees(gaze().first - filmGaze)
+        val dx = if (SpaceSession.filmFilled || steadyCentre == null) 0f
+        else com.hayeco.flipspaces.core.spatial.FilmBeside.slide(place.left, turn, viewport.surfaceWidth, frustum.horizontalFovDeg)
+        when (filmSlides) {
+            FilmSlides.NOT_ASKED -> if (headScrollOn || kotlin.math.abs(dx) > 2f) {
+                filmSlides = FilmSlides.ASKED
+                PanelHost.filmSlides(spaceDisplayId, film.packageName, on = true) { reply ->
+                    onGl { if (filmSlidFor === film) filmSlides = if (reply.startsWith("failed")) FilmSlides.REFUSED else FilmSlides.READY }
+                }
+            }
+            FilmSlides.READY -> if (kotlin.math.abs(dx - filmSlid) >= 0.5f) {
+                filmSlid = dx
+                PanelHost.slideFilm(spaceDisplayId, dx)
+            }
+            else -> Unit
+        }
+    }
+
+    /** What Head scroll moves: the windows, and a film's window beside them as the last of the row. */
+    private fun scrollRow(): List<com.hayeco.flipspaces.core.spatial.SpacePanel> {
+        val place = SpaceSession.filmPlace
+        val first = layout.panels.firstOrNull()
+        if (!steadyFilm || place == null || first == null) return layout.panels
+        val (yaw, wide) = com.hayeco.flipspaces.core.spatial.FilmBeside.angles(place, viewport.surfaceWidth, frustum.horizontalFovDeg)
+        return layout.panels + first.copy(id = -1, yawDeg = com.hayeco.flipspaces.core.spatial.wrapDegrees(filmGaze + yaw), widthDeg = wide)
+    }
+
+    /** Head scroll rests while a film fills the view, has no window to move with, or could not be made to slide. */
+    private fun filmHoldsScroll(): Boolean = ultrawide && SpaceSession.filmBeside != null &&
+        (SpaceSession.filmFilled || filmSlides != FilmSlides.READY || layout.panels.isEmpty())
 
     /** 1.6.42: the protected app the glasses were switched to 2D for, now that they show it ([SpaceActivity.flatForProtected]). */
     fun openProtectedNow(app: AppEntry, why: String) = openProtectedFullScreen(app, why, flatChecked = true)
@@ -5022,7 +5076,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun scrollHead(live: com.hayeco.flipspaces.core.spatial.Quat?, nowMs: Long) {
         val dtS = if (headScrollLastMs == 0L) 0f else (nowMs - headScrollLastMs) / 1000f
         headScrollLastMs = nowMs
-        val rel = if (!headScrollOn || live == null || !headScrollApplies() || pointer.busy || launcher.isOpen || controls.isOpen || immersive.active) null
+        val rel = if (!headScrollOn || live == null || !headScrollApplies() || pointer.busy || launcher.isOpen || controls.isOpen || immersive.active || filmHoldsScroll()) null
         else if (ultrawide) canvasPose?.let { (it.conjugate() * live).normalized() }
         else follow.relative(live)
         if (rel == null) {
@@ -5032,7 +5086,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val a = com.hayeco.flipspaces.core.spatial.Angles.of(rel.forward)
         val d = headScroll.step(a.yawDeg, a.pitchDeg, dtS)
         if (d != 0f) {
-            manualYaw = com.hayeco.flipspaces.core.spatial.HeadScroll.clamp(manualYaw, d, layout.panels)
+            manualYaw = com.hayeco.flipspaces.core.spatial.HeadScroll.clamp(manualYaw, d, scrollRow())
             if (!headScrollLogged) {
                 headScrollLogged = true
                 Log.i(tag, "Head scroll: first scroll this run (head %.1f deg off, %s)".format(java.util.Locale.ROOT, a.yawDeg, if (ultrawide) "Steady canvas" else "Smooth Follow"))
@@ -7038,6 +7092,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 val yaw = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth, layout.panels.size).first else gazeYaw
                 setLayout(com.hayeco.flipspaces.core.spatial.SteadyArrange.arrange(layout, yaw, pitch, viewW, frustum.verticalFovDeg, steadyGap), commit = true)
                 steadyCentre = yaw to pitch
+                filmGaze = gazeYaw
             }
             steadyArrangedGap = steadyGap
             steadyCount = layout.panels.size

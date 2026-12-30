@@ -390,6 +390,14 @@ object SpaceSession {
     @Volatile var filmBeside: AppEntry? = null
         internal set
 
+    /** Where [filmBeside]'s window is on the canvas once it is up, before Head scroll slides it; null until then. */
+    @Volatile var filmPlace: com.hayeco.flipspaces.core.spatial.FilmBeside.Box? = null
+        internal set
+
+    /** [filmBeside] fills the view (Fill screen), over the Space's windows. */
+    @Volatile var filmFilled = false
+        internal set
+
     /** The trackpad bar's buttons for [filmBeside], set by the Space; null without one. */
     interface FilmButtons { fun pointer(toFilm: Boolean); fun fill(); fun resize(bigger: Boolean); fun close() }
     @Volatile var filmButtons: FilmButtons? = null

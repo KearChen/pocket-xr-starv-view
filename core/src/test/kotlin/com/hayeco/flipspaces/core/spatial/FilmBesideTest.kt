@@ -58,4 +58,27 @@ class FilmBesideTest {
         val dump = " other/a.B#1\n   rel 0 | x\n com.film/a.Player#12\n   rel   1 |  DEVICE |  1760 270 2720 810\n"
         assertEquals(listOf("com.film/a.Player#12: rel 1 | DEVICE | 1760 270 2720 810"), SurfaceFlingerLayers.rows(dump, "com.film"))
     }
+
+    @Test
+    fun fillScreenIsTheViewInTheMiddle() {
+        assertEquals(FilmBeside.Box(1120, 90, 2720, 990), FilmBeside.filled(3840, 1080))
+        assertEquals(FilmBeside.Box(160, 90, 1760, 990), FilmBeside.filled(1920, 1080))
+    }
+
+    @Test
+    fun theFilmSlidesWithTheWindowsBesideIt() {
+        assertEquals(0f, FilmBeside.slide(1760, 0f, 3840, 100f), 0.01f)
+        // The view turned right: everything on the canvas moves left; turned to the app's own middle, that is in the middle.
+        val box = FilmBeside.box(3840, 1080)
+        val (middle, wide) = FilmBeside.angles(box, 3840, 100f)
+        assertTrue(middle > 0f && wide > 0f)
+        assertTrue(FilmBeside.slide(box.left, 10f, 3840, 100f) < -200f)
+        assertTrue(FilmBeside.slide(box.left, -10f, 3840, 100f) > 200f)
+        // The windows' right edge and the app's left edge stay together.
+        val (yaw, w) = FilmBeside.left(0f, 100f, 3840, 2)
+        val edge = yaw + w / 2f - 20f
+        val px = 1920f * (1f + kotlin.math.tan(edge * DEG) / kotlin.math.tan(50f * DEG))
+        assertEquals(px, box.left + FilmBeside.slide(box.left, 20f, 3840, 100f), 1f)
+        assertTrue(FilmBeside.slide(box.left, 170f, 3840, 100f).isFinite())
+    }
 }
