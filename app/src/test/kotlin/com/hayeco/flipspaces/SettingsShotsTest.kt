@@ -108,7 +108,7 @@ class SettingsShotsTest {
             serviceEnabled = ready, serviceConnected = ready, glassesDisplayId = if (ready) 4 else null, problem = null,
             usbDevice = if (ready) "XREAL Aura" else null, usbAllowed = ready, cameraAllowed = ready, modelReady = ready,
             downloading = false, report = null, stats = null, preview = null, mirror = false, message = null,
-            sideCameras = sideCameras, camera = if (sideCameras) HandCamera.LEFT else HandCamera.NORMAL,
+            sideCameras = sideCameras, sideInUse = sideCameras, camera = if (sideCameras) HandCamera.LEFT else HandCamera.NORMAL,
             autoStart = ready, micAllowed = ready, usbHintText = "On the next plug-in, tick Always, then OK.",
         ),
         onMessageShown = {}, onOpenAccessibility = {}, onOpenAppInfo = {}, onAskCamera = {}, onAskUsb = {}, onDownloadModel = {},

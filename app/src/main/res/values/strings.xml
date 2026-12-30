@@ -631,7 +631,7 @@
     <string name="hands_allow_mic">Allow microphone</string>
     <string name="hands_with_glasses">Hands with the glasses</string>
     <string name="hands_which_camera">Camera for hands</string>
-    <string name="hands_which_camera_note">Your glasses have a camera on each side as well as the normal one. A side camera may see your hands better in some places. New and not yet tried with glasses. Touch with your finger stays off with a side camera. Its pictures are used on this phone to find your hands and are never saved or sent.</string>
+    <string name="hands_which_camera_note">Your glasses have a camera on each side as well as the normal one. A side camera may see your hands better in some places. New, and tried on one pair of glasses so far. Touch with your finger stays off with a side camera. Its pictures are used on this phone to find your hands and are never saved or sent.</string>
     <string name="hands_camera_normal">Normal camera</string>
     <string name="hands_camera_left">Left side camera</string>
     <string name="hands_camera_right">Right side camera</string>
@@ -667,6 +667,8 @@
     <string name="hands_camera_explain">Reads the standard UVC camera in the glasses over USB (no XREAL software) and finds your hand with Google\'s MediaPipe Hand Landmarker, all on the phone.</string>
     <!-- %1$s: the USB camera's name and id, or "not found" -->
     <string name="hands_usb_camera">USB camera: %1$s</string>
+    <!-- %1$s: "Left side camera" or "Right side camera" -->
+    <string name="hands_camera_in_use">Camera: %1$s</string>
     <string name="hands_not_found">not found</string>
     <string name="hands_allow_camera">Allow camera</string>
     <string name="hands_allow_usb">Allow USB access</string>

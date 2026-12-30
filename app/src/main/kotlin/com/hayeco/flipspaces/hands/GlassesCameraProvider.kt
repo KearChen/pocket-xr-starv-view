@@ -264,7 +264,8 @@ object GlassesCameraProvider {
         if (running) session?.stop()
     }
 
-    private fun sideCamera(context: Context): HandCamera? = HandsPrefs(context).camera.takeIf {
+    /** The side camera hands are to be read from now, null for the normal one. It needs no USB access of its own. */
+    fun sideCamera(context: Context): HandCamera? = HandsPrefs(context).camera.takeIf {
         it != HandCamera.NORMAL && SideCamera.use(it, lumaUltra = true, bridgeOffers = GlassesBridgeLink.offersSideCameras(context), refused = sideRefusedBy.let { it != null && it === GlassesBridgeLink.live })
     }
 
@@ -282,8 +283,9 @@ object GlassesCameraProvider {
         if (running) return
         // XREAL Eye: One series glasses whose camera is still off count too; Start turns it on (on a tap only).
         val device = GlassesUsbAccess.findForHands(context)
+        val side = sideCamera(context) != null
         _status.value = when {
-            device == null -> ProviderStatus.Unavailable(
+            device == null && !side -> ProviderStatus.Unavailable(
                 // 0.5.91: the One and One Pro have no camera of their own; hand tracking needs glasses that have one,
                 // such as the Aura, or the XREAL Eye on a One.
                 context.getString(R.string.hands_no_camera),
@@ -291,7 +293,7 @@ object GlassesCameraProvider {
             // Also for the Eye while its camera is off: Android asks for CAMERA before it grants a video device.
             context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ->
                 ProviderStatus.NeedsPermission(context.getString(R.string.hands_needs_camera_permission))
-            !GlassesUsbAccess.hasPermission(context, device) -> ProviderStatus.NeedsPermission(context.getString(R.string.hands_needs_usb_access, GlassesUsbAccess.label(device)))
+            !side && device != null && !GlassesUsbAccess.hasPermission(context, device) -> ProviderStatus.NeedsPermission(context.getString(R.string.hands_needs_usb_access, GlassesUsbAccess.label(device)))
             !HandModelStore.available(context) -> ProviderStatus.NeedsPermission(context.getString(R.string.hands_needs_model))
             lastFailure != null -> ProviderStatus.Failed(lastFailure!!)
             else -> ProviderStatus.Ready
@@ -433,6 +435,44 @@ object GlassesCameraProvider {
                     }
                     continue
                 }
+                // Unreleased: before anything about the normal camera, whose USB access a side camera does not need (a Luma
+                // Ultra owner's replug, 30 December 2026: no hands for 83 s until the other camera was allowed). It comes
+                // with the bridge's head tracking, so it waits for the Space to start that.
+                val side = sideCamera(context)
+                if (side != null) {
+                    val head = GlassesBridgeLink.live
+                    if (head == null) {
+                        _status.value = ProviderStatus.Running(context.getString(R.string.hands_side_waiting))
+                        events.poll(500, TimeUnit.MILLISECONDS)
+                        continue
+                    }
+                    link.connecting()
+                    _status.value = ProviderStatus.Running(link.message)
+                    try {
+                        streamSide(context, head, side, link, mediaPipe)
+                        // Ended by choice, not by a fault: the camera chosen now opens at once.
+                        if (!stopRequested) link.start()
+                    } catch (e: SideCameraRefusedException) {
+                        sideRefusedBy = head
+                        Log.w(TAG, "Side camera (${side.key}) not given: ${e.message} The normal camera is used until the glasses are plugged in again")
+                        sayOnGlasses(context.getString(R.string.hands_side_refused), 6_000L)
+                    } catch (e: Exception) {
+                        if (stopRequested) break
+                        val at = SystemClock.uptimeMillis()
+                        val reason = e.message ?: e.javaClass.simpleName
+                        Log.w(TAG, "Glasses camera stopped", e)
+                        when {
+                            // No Luma Ultra on USB any more: unplugged, whatever the bridge said.
+                            !GlassesBridgeLink.offersSideCameras(context) -> link.detached(at)
+                            e is UsbLinkLostException -> link.linkLost(reason, at)
+                            else -> link.error(reason, at)
+                        }
+                        Log.i(TAG, "Camera link: ${link.message}")
+                    } finally {
+                        streamOver()
+                    }
+                    continue
+                }
                 val device = GlassesUsbAccess.find(context)
                 if (device == null) {
                     // XREAL Eye: One series glasses with the camera off. Turned on only for a start the user tapped
@@ -468,28 +508,10 @@ object GlassesCameraProvider {
                     Log.i(TAG, "Hands: ${GlassesUsbAccess.label(device)} offers no camera on USB (setups: $setups); its firmware keeps it for the puck")
                     return fail(context, context.getString(R.string.hands_aura_no_camera))
                 }
-                // Unreleased: a side camera comes with the bridge's head tracking, so it waits for the Space to start that.
-                val side = sideCamera(context)
-                val head = if (side == null) null else GlassesBridgeLink.live
-                if (side != null && head == null) {
-                    _status.value = ProviderStatus.Running(context.getString(R.string.hands_side_waiting))
-                    events.poll(500, TimeUnit.MILLISECONDS)
-                    continue
-                }
                 link.connecting()
                 _status.value = ProviderStatus.Running(link.message)
                 try {
-                    if (side != null && head != null) {
-                        streamSide(context, head, side, link, mediaPipe)
-                        // Ended by choice, not by a fault: the camera chosen now opens at once.
-                        if (!stopRequested) link.start()
-                    } else {
-                        streamOnce(context, usb, device, link, mediaPipe)
-                    }
-                } catch (e: SideCameraRefusedException) {
-                    sideRefusedBy = head
-                    Log.w(TAG, "Side camera (${side?.key}) not given: ${e.message} The normal camera is used until the glasses are plugged in again")
-                    sayOnGlasses(context.getString(R.string.hands_side_refused), 6_000L)
+                    streamOnce(context, usb, device, link, mediaPipe)
                 } catch (e: Exception) {
                     if (stopRequested) break
                     val at = SystemClock.uptimeMillis()
@@ -516,8 +538,7 @@ object GlassesCameraProvider {
                         }
                     }
                 } finally {
-                    HandFeed.reset()
-                    synchronized(cycle) { cycle.reset() }
+                    streamOver()
                 }
             }
             _status.value = ProviderStatus.Ready
@@ -535,6 +556,16 @@ object GlassesCameraProvider {
             runCatching { runner?.close() }
             session = null
         }
+    }
+
+    /** A camera's stream ended: no hands from it any more, and the Hands screen no longer shows its last picture as live. */
+    private fun streamOver() {
+        HandFeed.reset()
+        synchronized(cycle) { cycle.reset() }
+        trackingLine = null
+        usbLine = null
+        _stats.value = null
+        _preview.value = null
     }
 
     /**

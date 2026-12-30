@@ -92,7 +92,8 @@ class HandsActivity : ComponentActivity() {
                 val report by GlassesCameraProvider.report.collectAsStateWithLifecycle()
                 val stats by GlassesCameraProvider.stats.collectAsStateWithLifecycle()
                 val preview by GlassesCameraProvider.preview.collectAsStateWithLifecycle()
-                val checks = remember(refreshes, connected) { checks() }
+                // Again when the hands' status changes: a side camera that did not start gives way to the normal one.
+                val checks = remember(refreshes, connected, statuses) { checks() }
                 HandsScreen(
                     setup = HandsSetup(
                         statuses = statuses,
@@ -117,6 +118,7 @@ class HandsActivity : ComponentActivity() {
                         fingerTouch = checks.fingerTouch,
                         sideCameras = checks.sideCameras,
                         camera = checks.camera,
+                        sideInUse = checks.sideInUse,
                         twoHands = checks.twoHands,
                         usbHint = checks.usbHint,
                         micAllowed = checks.micAllowed,
@@ -228,6 +230,7 @@ class HandsActivity : ComponentActivity() {
         val fingerTouch: Boolean,
         val sideCameras: Boolean,
         val camera: HandCamera,
+        val sideInUse: Boolean,
         val twoHands: Boolean,
         val usbHint: Boolean,
         val micAllowed: Boolean,
@@ -255,6 +258,7 @@ class HandsActivity : ComponentActivity() {
             fingerTouch = prefs.fingerTouch,
             sideCameras = GlassesBridgeLink.offersSideCameras(this),
             camera = prefs.camera,
+            sideInUse = GlassesCameraProvider.sideCamera(this) != null,
             twoHands = prefs.twoHands,
             // Shown once, after hands have been started (when the plug-in prompt matters).
             usbHint = !prefs.usbHintShown && prefs.autoStart,
