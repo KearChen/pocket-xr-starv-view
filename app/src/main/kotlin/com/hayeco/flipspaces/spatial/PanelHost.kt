@@ -896,6 +896,7 @@ object PanelHost {
             val reply = runCatching { h.filmWindow(displayId, packageName, activityName, intArrayOf(box.left, box.top, box.right, box.bottom), start) }
                 .getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
             Log.i(PANEL_TAG, "film window: $reply")
+            if (com.hayeco.flipspaces.core.spatial.FilmBeside.SLIDE_LOST in reply) SpaceSession.filmStuck = SpaceSession.filmOpened
             done(reply)
         }
     }

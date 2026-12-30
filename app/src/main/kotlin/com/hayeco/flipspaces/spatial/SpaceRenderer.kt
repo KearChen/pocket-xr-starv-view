@@ -4730,6 +4730,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             filmSlides = FilmSlides.NOT_ASKED
             filmSlid = 0f
         }
+        if (opened == SpaceSession.filmStuck && filmSlides != FilmSlides.REFUSED) {
+            filmSlides = FilmSlides.REFUSED
+            // It is back where it opened: the windows go beside it there.
+            steadyMove = true
+        }
         val place = SpaceSession.filmPlace ?: return
         if (film == null || !ultrawide || !steadyFilm) return
         val turn = com.hayeco.flipspaces.core.spatial.wrapDegrees(gaze().first - filmGaze)
@@ -5258,6 +5263,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 // Steady mode: to the right of the Space's own windows, on the canvas the glasses hold.
                 val (canvasW, canvasH) = viewport.surfaceWidth to viewport.surfaceHeight
                 val fresh = {
+                    // On the phone's own screen too: Android moved the Netflix left there over instead of a fresh start, as it
+                    // was, and its picture stayed behind the Space (30 December 2026).
+                    PanelHost.closeApp(android.view.Display.DEFAULT_DISPLAY, app.packageName, "a fresh start of ${app.label} on the glasses") {}
                     PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
                         space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
                     }

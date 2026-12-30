@@ -767,11 +767,11 @@ class PanelHostService : IPanelHost.Stub() {
      * scroll"). Moving the task itself takes Android most of a second, so the task goes into a root task of this service's
      * own, whose layer it may move: only what is drawn slides, and the app never knows.
      */
-    private class FilmSlide(val token: Any, val id: Int?, val leash: SurfaceControl)
+    private class FilmSlide(val token: Any, val id: Int?, val leash: SurfaceControl, @Volatile var dx: Float)
     private val filmSlide = ConcurrentHashMap<Int, FilmSlide>()
 
     override fun filmSlides(displayId: Int, packageName: String, on: Boolean): String = try {
-        if (on) makeSlide(displayId, packageName) else dropSlide(displayId)
+        if (on) slideDrawn(displayId, packageName, 0f) else dropSlide(displayId)
     } catch (e: Throwable) {
         "failed: ${describe(e)}".also { error = it; logW(it) }
     }
@@ -786,7 +786,53 @@ class PanelHostService : IPanelHost.Stub() {
         }.onFailure { logW("film window: this Android can't keep it in front: ${describe(it)}") }
     }
 
-    private fun makeSlide(displayId: Int, pkg: String): String {
+    /**
+     * [makeSlide], and the picture looked at. Android said Netflix's task was in it and in front while the task's layer had
+     * stayed where it was, behind the Space, so nothing was seen (Mike, 30 December 2026: "it immediately disappeared"). The
+     * task had just opened, and a transition still running may put its layer back. Then it is taken out and tried again.
+     */
+    private fun slideDrawn(displayId: Int, pkg: String, dx: Float): String {
+        Thread.sleep(SLIDE_SETTLE_MS)
+        val tries = ArrayList<String>()
+        repeat(SLIDE_TRIES) {
+            val made = makeSlide(displayId, pkg, dx)
+            if (!made.startsWith("failed")) {
+                Thread.sleep(SLIDE_SETTLE_MS)
+                if (!notDrawn(displayId, pkg)) return made + if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}"
+            }
+            tries += if (made.startsWith("failed")) made else "in it, but not drawn; ${dropSlide(displayId)}"
+            logW("film window slides, try ${tries.size}: ${tries.last()}")
+            Thread.sleep(SLIDE_SETTLE_MS * tries.size)
+        }
+        return "failed: ${tries.joinToString()}; the film is ${if (notDrawn(displayId, pkg)) "not drawn" else "drawn"} on its own"
+    }
+
+    /** True only when the film's window is within the display and SurfaceFlinger composes nothing of it, seen twice. */
+    private fun notDrawn(displayId: Int, pkg: String): Boolean {
+        val leaf = leafTask(displayId, pkg) ?: return false
+        val at = BOUNDS_NUMBERS.findAll(boundsOf(leaf).orEmpty()).map { it.value.toInt() }.toList()
+        val width = displaySize(displayId)?.first ?: return false
+        val dx = filmSlide[displayId]?.dx ?: 0f
+        if (at.size == 4 && (at[0] + dx > width - 32 || at[2] + dx < 32)) return false
+        repeat(2) {
+            if (runCatching { SurfaceFlingerLayers.composes(dumpsys("SurfaceFlinger"), pkg) }.getOrNull() != false) return false
+            Thread.sleep(250)
+        }
+        return true
+    }
+
+    /** The film, in its place for Android, is drawn too; else what came of putting that right. Empty when all is well. */
+    private fun mendSlide(displayId: Int, pkg: String): String {
+        val slide = filmSlide[displayId] ?: return ""
+        if (!notDrawn(displayId, pkg)) return ""
+        val dropped = dropSlide(displayId)
+        val again = slideDrawn(displayId, pkg, slide.dx)
+        return "; it was not drawn ($dropped), " + (if (again.startsWith("failed")) "${com.hayeco.flipspaces.core.spatial.FilmBeside.SLIDE_LOST}: " else "slides again: ") + again
+    }
+
+    private val BOUNDS_NUMBERS = Regex("-?\\d+")
+
+    private fun makeSlide(displayId: Int, pkg: String, dx: Float): String {
         if (taskApi != TaskApi.CREATE_TASK) return "failed: this Android gives no layer to slide"
         val leaf = leafTask(displayId, pkg) ?: return "failed: no task of $pkg on display $displayId"
         val id = taskField(leaf, "taskId") as Int
@@ -805,7 +851,7 @@ class PanelHostService : IPanelHost.Stub() {
             deleteRootTask(holder)
             return "failed: the new task has no layer"
         }
-        val slide = FilmSlide(holder, taskField(task, "taskId") as? Int, leash)
+        val slide = FilmSlide(holder, taskField(task, "taskId") as? Int, leash, dx)
         slide.id?.let { created += it }
         filmSlide[displayId] = slide
         val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
@@ -815,7 +861,7 @@ class PanelHostService : IPanelHost.Stub() {
         method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, holder, true)
         method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, holder, true)
         keepInFront(wct, holder)
-        SurfaceControl.Transaction().setPosition(leash, 0f, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
+        SurfaceControl.Transaction().setPosition(leash, dx, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
         method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
         val until = SystemClock.uptimeMillis() + HOLD_WAIT_MS
         while (childTasks(holder).none { taskField(it, "taskId") == id } && SystemClock.uptimeMillis() < until) Thread.sleep(40)
@@ -861,7 +907,9 @@ class PanelHostService : IPanelHost.Stub() {
 
     override fun slideFilm(displayId: Int, dx: Float) {
         guard(Unit) {
-            val leash = filmSlide[displayId]?.leash ?: return@guard
+            val slide = filmSlide[displayId] ?: return@guard
+            if (dx.isFinite()) slide.dx = dx
+            val leash = slide.leash
             if (leash.isValid && dx.isFinite()) SurfaceControl.Transaction().setPosition(leash, dx, 0f).apply()
         }
     }
@@ -920,7 +968,7 @@ class PanelHostService : IPanelHost.Stub() {
         val id = taskField(leaf, "taskId") as Int
         val want = android.graphics.Rect(bounds[0], bounds[1], bounds[2], bounds[3])
         // Only looked at again, and already in its place and shown: left alone.
-        if (!start && placed(leaf, want) && taskField(leaf, "isVisible") as? Boolean != false) return "$packageName's task $id is in its place (${placeOf(leaf)})"
+        if (!start && placed(leaf, want) && taskField(leaf, "isVisible") as? Boolean != false) return "$packageName's task $id is in its place (${placeOf(leaf)})" + mendSlide(displayId, packageName)
         val before = "${zOrder(displayId)}; the app's task $id ${placeOf(leaf)}"
         val tries = ArrayList<String>()
         /** Moves the task there; [inDesk]: left in DeX's Desk as one of its windows, else out of it, over the Space. */
@@ -972,7 +1020,7 @@ class PanelHostService : IPanelHost.Stub() {
         if (ok) filmTasks += id
         logI("film window, what is drawn: " + runCatching { SurfaceFlingerLayers.rows(dumpsys("SurfaceFlinger"), packageName) }.getOrDefault(emptyList()).joinToString(" / ").ifEmpty { "no layer of $packageName listed" })
         ((if (ok) "" else "failed: ") + "$packageName's task $id on display $displayId is ${end?.first?.let(::placeOf) ?: "gone"}$root, wanted ${want.toShortString()}" +
-            (if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}") + "; it was $before, now ${zOrder(displayId)}").also { logI(it) }
+            (if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}") + "; it was $before, now ${zOrder(displayId)}" + (if (ok) mendSlide(displayId, packageName) else "")).also { logI(it) }
     } catch (e: Throwable) {
         "failed: ${describe(e)}".also { error = it; logW(it) }
     }
@@ -1920,6 +1968,9 @@ class PanelHostService : IPanelHost.Stub() {
         /** When a film window just placed is looked at, each after the one before. */
         private val FILM_SETTLE_MS = longArrayOf(200L, 500L)
         const val HOLD_WAIT_MS = 2_000L
+        /** Between a film window's changes and a look at what is drawn, and how often its slide is tried. */
+        private const val SLIDE_SETTLE_MS = 400L
+        private const val SLIDE_TRIES = 3
         const val PHONE_DISPLAY = 0
     }
 }

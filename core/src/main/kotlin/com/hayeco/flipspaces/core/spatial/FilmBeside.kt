@@ -64,6 +64,9 @@ object FilmBeside {
         return deg((box.left + box.right) / 2) to deg(box.right) - deg(box.left)
     }
 
+    /** In the panel service's reply when the film's window can no longer slide: Head scroll then rests. */
+    const val SLIDE_LOST = "it can't slide"
+
     private const val SLIDE_MAX_DEG = 75f
 
     /** The place in [sizes] after a press of Bigger or Smaller from [size]. */

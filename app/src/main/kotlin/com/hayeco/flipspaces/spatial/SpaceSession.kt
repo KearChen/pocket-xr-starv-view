@@ -398,6 +398,10 @@ object SpaceSession {
     @Volatile var filmOpened = 0
         internal set
 
+    /** The [filmOpened] whose window stopped sliding, 0 for none: Head scroll rests while it is open. */
+    @Volatile var filmStuck = 0
+        internal set
+
     /** [filmBeside] fills the view (Fill screen), over the Space's windows. */
     @Volatile var filmFilled = false
         internal set

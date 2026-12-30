@@ -83,4 +83,13 @@ class FilmBesideTest {
         assertEquals(px, box.left + FilmBeside.slide(box.left, 20f, 3840, 100f), 1f)
         assertTrue(FilmBeside.slide(box.left, 170f, 3840, 100f).isFinite())
     }
+
+    @Test
+    fun aFilmBehindTheSpaceIsNotComposed() {
+        fun dump(vararg layers: String) = "Display 4611 (active) HWC layers:\n Layer name\n" + layers.joinToString("") { " $it\n   rel 0 | 1 | DEVICE | 0 0 3840 1080\n" } + "\n"
+        assertEquals(true, SurfaceFlingerLayers.composes(dump("VRI-com.film.app/a.b#1", "SurfaceView[x]#2"), "com.film.app"))
+        assertEquals(true, SurfaceFlingerLayers.composes(dump("SurfaceView[com.film.a[...]PlayerActivity]#3"), "com.film.app"))
+        assertEquals(false, SurfaceFlingerLayers.composes(dump("SurfaceView[x]#2") + "buffer com.film.app/a.b#1\n", "com.film.app"))
+        assertEquals(null, SurfaceFlingerLayers.composes("nothing", "com.film.app"))
+    }
 }

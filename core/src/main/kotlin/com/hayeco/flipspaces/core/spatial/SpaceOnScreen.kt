@@ -125,6 +125,18 @@ object SurfaceFlingerLayers {
 
     private val SPACES = Regex("\\s+")
 
+    /** Whether any display composes a layer of [packageName] (a name cut at `[...]` counts by its start); null when [dump] has no table. */
+    fun composes(dump: String, packageName: String): Boolean? {
+        val tables = composedLayers(dump).ifEmpty { return null }
+        return tables.values.any { layers ->
+            layers.any { layer ->
+                val cut = layer.indexOf("[...]")
+                val head = if (cut < 0) "" else layer.substring(0, cut).takeLastWhile { it !in "[ /(-" }
+                packageName in layer || head.length >= 8 && packageName.startsWith(head)
+            }
+        }
+    }
+
     /** 0.5.10: the HWC tables, else CompositionEngine's output lists; empty when the dump has neither. */
     fun composedLayers(dump: String): Map<String, List<String>> = hwcLayers(dump).ifEmpty { outputLayers(dump) }
 
