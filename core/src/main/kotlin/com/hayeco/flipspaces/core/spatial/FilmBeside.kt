@@ -1,22 +1,64 @@
 package com.hayeco.flipspaces.core.spatial
 
+import kotlin.math.atan
+
 /**
  * Netflix beside other windows (test build; Mike, 30 December 2026: "users will want to watch netflix while also having
  * other windows open they are working on"). In Steady mode the glasses hold one flat canvas in the room by themselves, so
  * nothing on it is redrawn as the head turns. A protected app can then be an ordinary Android window on the glasses' own
- * display, over the Space, on the right half; the Space's windows share the left half.
+ * display, over the Space, with the Space's windows to the left of it.
+ *
+ * Steady mode shows the canvas at the Aura's largest size, 1.2, so only [VIEW_W] of its 3840 pixels are in view at once.
+ * The first try gave the app the whole right half (Mike: "cutoff a lot and it didnt load next to my other window"); now the
+ * app and one window beside it are in view together, and the app grows from there ([sizes]), to the right.
  */
 object FilmBeside {
-    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
-
-    /** The app's window on a canvas of [width] by [height] pixels: 16:9 at the right edge, half the canvas at most. */
-    fun box(width: Int, height: Int): Box {
-        val w = minOf(width / 2, height * 16 / 9)
-        val h = w * 9 / 16
-        val top = (height - h) / 2
-        return Box(width - w, top, width, top + h)
+    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+        val width: Int get() = right - left
     }
 
-    /** Where the Space's windows go meanwhile, for a canvas [viewWDeg] wide centred on [yawDeg]: its left half's centre and width. */
-    fun left(yawDeg: Float, viewWDeg: Float): Pair<Float, Float> = yawDeg - viewWDeg / 4f to viewWDeg / 2f
+    /** How much of the canvas the glasses show at once: the Aura's 1920 pixels a line at size 1.2. */
+    const val VIEW_W = 1600
+
+    /** The app's widths, pixels, on a 3840 wide canvas; 16:9. The first is how it opens. */
+    val sizes = listOf(960, 1120, 1280, 1440, 1600, 1840)
+
+    /** One Space window's width beside it. */
+    private const val WINDOW_W = 640
+
+    /** Where the app's left edge stays on a [width] pixel canvas, so growing it never covers a window: the opening size ends where the view does. */
+    private fun leftEdge(width: Int): Int = width / 2 + VIEW_W / 2 - sizes.first()
+
+    /** The app's window at [size] (a place in [sizes]) on a canvas of [width] by [height] pixels, level with its middle. */
+    fun box(width: Int, height: Int, size: Int = 0): Box {
+        val left = leftEdge(width).coerceIn(0, width / 2)
+        val w = minOf(sizes[size.coerceIn(sizes.indices)], width - left, height * 16 / 9) / 2 * 2
+        val h = w * 9 / 16 / 2 * 2
+        val top = (height - h) / 2
+        return Box(left, top, left + w, top + h)
+    }
+
+    /** The place in [sizes] after a press of Bigger or Smaller from [size]. */
+    fun next(size: Int, bigger: Boolean): Int = (size + if (bigger) 1 else -1).coerceIn(sizes.indices)
+
+    /**
+     * Where [count] windows of the Space go meanwhile, on a [width] pixel canvas [viewWDeg] wide centred on [yawDeg]: up
+     * against the app's left edge, as wide as they need, at most to the canvas's own edge. Their centre and width, degrees.
+     */
+    fun left(yawDeg: Float, viewWDeg: Float, width: Int, count: Int): Pair<Float, Float> {
+        val right = leftEdge(width).coerceIn(0, width / 2)
+        val left = (right - WINDOW_W * count.coerceAtLeast(1)).coerceAtLeast(0)
+        // The canvas is flat, so a place on it is an angle by its tangent.
+        val half = kotlin.math.tan(viewWDeg * DEG / 2f)
+        fun deg(px: Int) = atan((2f * px / width - 1f) * half) / DEG
+        return yawDeg + (deg(left) + deg(right)) / 2f to deg(right) - deg(left)
+    }
+
+    /** Where the launcher opens meanwhile: the middle of all the canvas left of the app. */
+    fun launcherYaw(yawDeg: Float, viewWDeg: Float, width: Int): Float = left(yawDeg, viewWDeg, width, Int.MAX_VALUE / WINDOW_W).first
+
+    /** The task's bounds in an Android configuration's text, "left, top - right, bottom"; null when it has none. */
+    fun boundsIn(configuration: String?): String? = configuration?.let { BOUNDS.find(it)?.groupValues?.get(1) }
+
+    private val BOUNDS = Regex("mBounds=Rect\\(([^)]*)\\)")
 }

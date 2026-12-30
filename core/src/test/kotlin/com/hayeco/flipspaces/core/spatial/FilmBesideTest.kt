@@ -6,16 +6,56 @@ import org.junit.Test
 
 class FilmBesideTest {
     @Test
-    fun theFilmHasTheRightHalfInFullHd() {
-        assertEquals(FilmBeside.Box(1920, 0, 3840, 1080), FilmBeside.box(3840, 1080))
+    fun theFilmAndOneWindowAreInViewTogether() {
+        val box = FilmBeside.box(3840, 1080)
+        assertEquals(FilmBeside.Box(1760, 270, 2720, 810), box)
+        // The view, centred on the canvas, runs from 1120 to 2720.
+        assertEquals(1920 + FilmBeside.VIEW_W / 2, box.right)
+        val (yaw, wide) = FilmBeside.left(0f, 100f, 3840, 1)
+        val leftOfView = -kotlin.math.atan(800f / 1920f * kotlin.math.tan(50f * DEG)) / DEG
+        assertTrue(yaw - wide / 2f >= leftOfView - 0.01f)
     }
 
     @Test
-    fun theSpacesWindowsKeepToTheLeftHalf() {
-        val (yaw, wide) = FilmBeside.left(10f, 80f)
-        assertEquals(-10f, yaw, 0.001f)
-        assertEquals(40f, wide, 0.001f)
-        val p = SteadyArrange.arrange(SpaceLayout().add("A", "a.b", "a.b.C")!!.first, yaw, 0f, wide, 26f).panels.single()
-        assertTrue(p.yawDeg + p.widthDeg / 2f <= 10f && p.yawDeg - p.widthDeg / 2f >= -30f)
+    fun theFilmGrowsToTheRightAndStaysOnTheCanvas() {
+        var size = 0
+        var last = FilmBeside.box(3840, 1080, size)
+        repeat(FilmBeside.sizes.size - 1) {
+            size = FilmBeside.next(size, bigger = true)
+            val box = FilmBeside.box(3840, 1080, size)
+            assertEquals(last.left, box.left)
+            assertTrue(box.width > last.width)
+            assertTrue(box.right <= 3840 && box.top >= 0 && box.bottom <= 1080)
+            last = box
+        }
+        assertEquals(size, FilmBeside.next(size, bigger = true))
+        assertEquals(0, FilmBeside.next(0, bigger = false))
+    }
+
+    @Test
+    fun theSpacesWindowsKeepLeftOfTheFilm() {
+        val filmLeft = kotlin.math.atan((2f * 1760 / 3840 - 1f) * kotlin.math.tan(50f * DEG)) / DEG
+        for (count in 1..6) {
+            val (yaw, wide) = FilmBeside.left(10f, 100f, 3840, count)
+            assertEquals(10f + filmLeft, yaw + wide / 2f, 0.01f)
+            assertTrue(yaw - wide / 2f >= 10f - 50.01f)
+        }
+        val (yaw, wide) = FilmBeside.left(10f, 100f, 3840, 1)
+        val p = SteadyArrange.arrange(SpaceLayout().add("A", "a.b", "a.b.C")!!.first, yaw, 0f, wide, 36f).panels.single()
+        assertTrue(p.yawDeg + p.widthDeg / 2f <= 10f + filmLeft)
+        assertTrue(FilmBeside.launcherYaw(0f, 100f, 3840) in -30f..-25f)
+    }
+
+    @Test
+    fun aTasksBoundsAreReadFromItsConfiguration() {
+        val text = "{1.0 ?mcc?mnc w1920dp h1024dp 160dpi winConfig={ mBounds=Rect(960, 0 - 2880, 1024) mAppBounds=Rect(0, 0 - 1, 1) mMaxBounds=Rect(0, 0 - 3840, 1080) mWindowingMode=freeform}}"
+        assertEquals("960, 0 - 2880, 1024", FilmBeside.boundsIn(text))
+        assertEquals(null, FilmBeside.boundsIn(null))
+    }
+
+    @Test
+    fun whereAnAppIsDrawnIsReadFromSurfaceFlinger() {
+        val dump = " other/a.B#1\n   rel 0 | x\n com.film/a.Player#12\n   rel   1 |  DEVICE |  1760 270 2720 810\n"
+        assertEquals(listOf("com.film/a.Player#12: rel 1 | DEVICE | 1760 270 2720 810"), SurfaceFlingerLayers.rows(dump, "com.film"))
     }
 }

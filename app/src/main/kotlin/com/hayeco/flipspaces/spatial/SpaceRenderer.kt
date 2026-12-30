@@ -1451,6 +1451,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             canvasRecentre = false
             // 1.4.3: level, so glasses lying upside down when the Space opens again cannot turn the canvas over.
             canvasPose = com.hayeco.flipspaces.core.spatial.SteadyMode.levelCanvas(live)
+            // A Recentre brings the windows' middle to the canvas's, where a film's window is: they go back beside it.
+            if (steadyFilm) {
+                steadyRearrange = true
+                steadyCentre = null
+            }
         }
         val tracked = if (ultrawide && !roomHeldCanvas) canvasPose else live ?: heldPose.takeIf { hoverLocked }
         follow.mode = SpaceSession.follow.inUse
@@ -3321,8 +3326,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** 0.5.25: opens or closes the launcher ([xr] and [launcher] together), for [why]. */
     private fun setLauncherOpen(open: Boolean, why: String) {
         val (gazeYaw, pitch) = gaze()
-        // Clear of a film's window on the canvas's right half.
-        val yaw = if (ultrawide && SpaceSession.filmBeside != null) com.hayeco.flipspaces.core.spatial.FilmBeside.left(gazeYaw, frustum.horizontalFovDeg).first else gazeYaw
+        // Clear of a film's window, as far as the canvas goes.
+        val yaw = if (ultrawide && SpaceSession.filmBeside != null) com.hayeco.flipspaces.core.spatial.FilmBeside.launcherYaw(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth) else gazeYaw
         val nowMs = SystemClock.uptimeMillis()
         if (open) xr.open(yaw, pitch, nowMs) else xr.close(nowMs)
         if (open) launcher.open(yaw, pitch) else launcher.close()
@@ -5197,10 +5202,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             launcher.clearSearch()
             val space = context as? SpaceActivity
             if (space != null && ultrawide && PanelHost.ready && com.hayeco.flipspaces.pointer.PointerHub.connected.value) {
-                // Steady mode: beside the Space's own windows, on the right half of the canvas the glasses hold.
-                val box = com.hayeco.flipspaces.core.spatial.FilmBeside.box(viewport.surfaceWidth, viewport.surfaceHeight)
+                // Steady mode: to the right of the Space's own windows, on the canvas the glasses hold.
+                val (canvasW, canvasH) = viewport.surfaceWidth to viewport.surfaceHeight
                 PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
-                    space.runOnUiThread { space.openFilmBeside(app, box) { openProtectedFullScreen(app, "its window beside the others did not open") } }
+                    space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
                 }
                 return
             }
@@ -7008,7 +7013,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 steadyCentre = null
             }
         }
-        val viewW = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(0f, frustum.horizontalFovDeg).second else frustum.horizontalFovDeg
+        val viewW = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(0f, frustum.horizontalFovDeg, viewport.surfaceWidth, layout.panels.size).second else frustum.horizontalFovDeg
         if (ultrawide) {
             if (canvasPose == null) return
             if (saved != null && steadyCount < 0) steadyCount = layout.panels.size
@@ -7030,7 +7035,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 steadyCentre = at
             } else {
                 val (gazeYaw, pitch) = gaze()
-                val yaw = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(gazeYaw, frustum.horizontalFovDeg).first else gazeYaw
+                val yaw = if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.left(gazeYaw, frustum.horizontalFovDeg, viewport.surfaceWidth, layout.panels.size).first else gazeYaw
                 setLayout(com.hayeco.flipspaces.core.spatial.SteadyArrange.arrange(layout, yaw, pitch, viewW, frustum.verticalFovDeg, steadyGap), commit = true)
                 steadyCentre = yaw to pitch
             }

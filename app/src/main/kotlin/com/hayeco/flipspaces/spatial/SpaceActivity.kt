@@ -768,15 +768,20 @@ class SpaceActivity : Activity() {
     }
 
     private var filmBox = com.hayeco.flipspaces.core.spatial.FilmBeside.Box(0, 0, 0, 0)
+    private var filmCanvas = 0 to 0
+    private var filmSize = 0
     private var filmSeen = false
     private var filmMisses = 0
     private var filmRaises = 0
 
     /**
-     * Steady mode: [app], which protects its video, opens in a window on the right half of the canvas, over the Space, which
-     * goes on drawing its own windows on the left half ([com.hayeco.flipspaces.core.spatial.FilmBeside]). UI thread.
+     * Steady mode: [app], which protects its video, opens in a window over the Space, which goes on drawing its own
+     * windows to the left of it ([com.hayeco.flipspaces.core.spatial.FilmBeside]). UI thread.
      */
-    fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, box: com.hayeco.flipspaces.core.spatial.FilmBeside.Box, failed: () -> Unit) {
+    fun openFilmBeside(app: com.hayeco.flipspaces.core.AppEntry, canvasW: Int, canvasH: Int, failed: () -> Unit) {
+        filmCanvas = canvasW to canvasH
+        filmSize = 0
+        val box = com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
         filmBox = box
         filmSeen = false
         filmMisses = 0
@@ -786,6 +791,7 @@ class SpaceActivity : Activity() {
         SpaceSession.filmButtons = object : SpaceSession.FilmButtons {
             override fun pointer(toFilm: Boolean) { main.post { filmPointer(toFilm) } }
             override fun fill() { main.post { fillWithFilm() } }
+            override fun resize(bigger: Boolean) { main.post { filmResize(bigger) } }
             override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "Close on the trackpad") { main.post(filmCheck) } } } }
         }
         Log.i(MODE_TAG, "${app.label} opens in a window beside the Space's, at $box on display $openedOn")
@@ -816,6 +822,17 @@ class SpaceActivity : Activity() {
         }
     }
 
+    /** Smaller or Bigger on the trackpad: the app's window itself, growing away from the Space's windows. */
+    private fun filmResize(bigger: Boolean) {
+        val film = SpaceSession.filmBeside ?: return
+        val to = com.hayeco.flipspaces.core.spatial.FilmBeside.next(filmSize, bigger)
+        Log.i(MODE_TAG, "${film.label}'s window: ${if (bigger) "Bigger" else "Smaller"} pressed, size $filmSize -> $to")
+        if (to == filmSize) return
+        filmSize = to
+        filmBox = com.hayeco.flipspaces.core.spatial.FilmBeside.box(filmCanvas.first, filmCanvas.second, to)
+        PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}
+    }
+
     /** The app's window fills the canvas, as an app full screen from Steady mode does. */
     private fun fillWithFilm() {
         val film = SpaceSession.filmBeside ?: return
@@ -844,6 +861,8 @@ class SpaceActivity : Activity() {
                     if (SpaceSession.filmBeside != film || isFinishing) return@post
                     val mine = tasks?.filter { it.isOf(film.packageName) }
                     if (mine != null && mine.isNotEmpty()) {
+                        // Once more a moment after it opened: DeX can still put it back where it remembers it.
+                        if (!filmSeen) PanelHost.filmWindow(openedOn, film.packageName, film.activityName, filmBox, start = false) {}
                         filmSeen = true
                         filmMisses = 0
                         if (mine.none { it.visible != false } && filmRaises < FILM_RAISES) {

@@ -391,7 +391,7 @@ object SpaceSession {
         internal set
 
     /** The trackpad bar's buttons for [filmBeside], set by the Space; null without one. */
-    interface FilmButtons { fun pointer(toFilm: Boolean); fun fill(); fun close() }
+    interface FilmButtons { fun pointer(toFilm: Boolean); fun fill(); fun resize(bigger: Boolean); fun close() }
     @Volatile var filmButtons: FilmButtons? = null
         internal set
 

@@ -40,7 +40,10 @@ class FilmBar(context: Context) : FrameLayout(context) {
     }
 
     /** For an app in a window beside the Space's ([SpaceSession.filmBeside]): whose windows the trackpad controls, and its size. */
-    private val beside = row().apply { visibility = GONE }
+    private val beside = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = GONE
+    }
     private val pointerButton = button("Use film") { SpaceSession.filmButtons?.pointer(!onFilm()) }
 
     private fun onFilm(): Boolean = SpaceSession.filmBeside?.packageName.let { it != null && it == SpaceSession.dexWindowOver }
@@ -63,9 +66,15 @@ class FilmBar(context: Context) : FrameLayout(context) {
         distance.addView(button("Closer") { GlassesDisplayControl.cinemaDistance(further = false) }, params(0f))
         distance.addView(button("Ultrawide") { SpaceSession.filmWide?.invoke() }, params(8f))
         distance.addView(button("Further") { GlassesDisplayControl.cinemaDistance(further = true) }, params(8f))
-        beside.addView(pointerButton, params(0f))
-        beside.addView(button("Fill screen") { SpaceSession.filmButtons?.fill() }, params(8f))
-        beside.addView(button("Close") { SpaceSession.filmButtons?.close() }, params(8f))
+        val first = row()
+        first.addView(pointerButton, params(0f))
+        first.addView(button("Close") { SpaceSession.filmButtons?.close() }, params(8f))
+        val second = row()
+        second.addView(button("Smaller") { SpaceSession.filmButtons?.resize(bigger = false) }, params(0f))
+        second.addView(button("Fill screen") { SpaceSession.filmButtons?.fill() }, params(8f))
+        second.addView(button("Bigger") { SpaceSession.filmButtons?.resize(bigger = true) }, params(8f))
+        beside.addView(first, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        beside.addView(second, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
         card.addView(title)
         card.addView(beside, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         card.addView(buttons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })

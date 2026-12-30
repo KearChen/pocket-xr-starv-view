@@ -113,6 +113,18 @@ object SurfaceFlingerLayers {
         return out
     }
 
+    /** Test build: what [dump] says of where [packageName]'s layers are drawn: each name with its table row or display frame. */
+    fun rows(dump: String, packageName: String, most: Int = 3): List<String> {
+        val lines = dump.lines()
+        return lines.indices.asSequence().filter { packageName in lines[it] }.mapNotNull { i ->
+            val row = lines.getOrNull(i + 1)?.takeIf { "|" in it }
+                ?: lines.subList(i + 1, minOf(i + 12, lines.size)).firstOrNull { "displayFrame" in it }
+            row?.let { "${lines[i].trim().take(70)}: ${it.trim().replace(SPACES, " ").take(160)}" }
+        }.distinct().take(most).toList()
+    }
+
+    private val SPACES = Regex("\\s+")
+
     /** 0.5.10: the HWC tables, else CompositionEngine's output lists; empty when the dump has neither. */
     fun composedLayers(dump: String): Map<String, List<String>> = hwcLayers(dump).ifEmpty { outputLayers(dump) }
 
