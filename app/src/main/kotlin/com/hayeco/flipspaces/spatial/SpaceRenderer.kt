@@ -3478,7 +3478,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 keyboardSwitched(!keyboardOn)
                 if (keyboardOn) openKeyboard("the Control Center") else closeKeyboard("the Control Center")
             }
-            com.hayeco.flipspaces.core.spatial.ControlCenterAction.TogglePhoneScreenOff -> togglePhoneScreenOff()
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.TogglePhoneScreenOff -> {
+                togglePhoneScreenOff()
+                // Once the phone panel goes dark, close the Control Center: the phone is black and its trackpad cannot
+                // press X. The open card stays on the glasses and would otherwise be left behind with no way to dismiss it
+                // from the phone until a touch wakes it for 8 seconds. Turning the mode off leaves the card open.
+                if (PhoneScreenOff.isOn) {
+                    controls.close()
+                    Log.i(tag, "Screen off mode on: Control Center closed")
+                }
+            }
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleSpatialMouse -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleSpatialMouse)
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleHands -> SpaceSession.padRequests.add(SpaceSession.PadRequest.ToggleHands)
             is com.hayeco.flipspaces.core.spatial.ControlCenterAction.Speed -> SpaceSession.padRequests.add(SpaceSession.PadRequest.Speed(action.delta))
