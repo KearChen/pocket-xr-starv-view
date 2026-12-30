@@ -166,6 +166,17 @@ object GlassesDisplayControl {
         stereoFallbacks = 0
         rememberSettled = false
         steadyOffMs = null
+        // Unreleased (Mike, 30 December 2026): his own pull, not the glasses restarting. Steady mode starts over at the next
+        // plug-in from the saved choice, once the display has settled, and is off until then, as its button now shows.
+        if ((steadyHeld || steadyWant != null) && auraOn() &&
+            com.hayeco.flipspaces.core.spatial.SteadyMode.pulled(usbUnpluggedMs, lastPutBackMs)) {
+            steadyWant = null
+            steadyHeld = false
+            steadySixDof = false
+            lastPutBackMs = null
+            lastUltrawide = null
+            Log.i(TAG, "Steady mode: the glasses were unplugged, so it starts again from the saved choice at the next plug-in")
+        }
         // 1.6.42: a real unplug ends any 2D held for a protected app.
         SpaceSession.flatFor = null
         synchronized(lock) { commands.followReset() }
@@ -439,6 +450,7 @@ object GlassesDisplayControl {
             readsSettings = auraLink,
             ultrawide = commands.ultrawide,
             sinceLinkMs = now - linkOpenedMs,
+            displaySettled = !auraLink || now - displayUpMs >= STEREO_SETTLE_MS,
         )
         val turnOn = com.hayeco.flipspaces.core.spatial.SteadyRemember.turnOn(n)
         if (com.hayeco.flipspaces.core.spatial.SteadyRemember.settled(n)) rememberSettled = true
