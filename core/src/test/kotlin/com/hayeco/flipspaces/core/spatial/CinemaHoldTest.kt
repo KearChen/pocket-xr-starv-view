@@ -90,6 +90,47 @@ class CinemaHoldTest {
     }
 
     @Test
+    fun theDistanceGoesInMetresAndStopsAtTheGlassesRange() {
+        assertEquals(5f, CinemaHold.nextDistance(null, null, null, further = true)!!, 0.001f)
+        assertEquals(3f, CinemaHold.nextDistance(4f, 1f, 10f, further = false)!!, 0.001f)
+        assertEquals(null, CinemaHold.nextDistance(1f, 1f, 10f, further = false))
+        assertEquals(null, CinemaHold.nextDistance(10f, 1f, 10f, further = true))
+        assertEquals(10f, CinemaHold.nextDistance(9.6f, 1f, 10f, further = true)!!, 0.001f)
+    }
+
+    @Test
+    fun aDistanceTheGlassesTookIsWhereTheNextPressStarts() {
+        val wire = mutableListOf<ByteArray>()
+        val c = GlassesDisplayCommands(object : GlassesDisplayCommands.Io {
+            override fun send(bytes: ByteArray): Boolean = wire.add(bytes)
+            override fun log(line: String) = Unit
+        })
+        fun answer(result: Long) {
+            val sent = wire.last { ControlWire.typeOf(it) == GlassesControl.DEPTH_SET }
+            c.received(ControlMessage.Rpc(GlassesControl.DEPTH_SET, GlassesWarpTest.idOf(sent) and 0x7FFFFFFF, result, 6))
+        }
+        c.cinemaDistance(5f)
+        answer(5004L)
+        assertEquals(null, c.cinemaDepth)
+        c.cinemaDistance(5f)
+        answer(0L)
+        assertEquals(5f, c.cinemaDepth!!, 0.001f)
+    }
+
+    @Test
+    fun aSizeTheGlassesTookIsKeptThoughAnOldReadAnsweredFirst() {
+        val wire = mutableListOf<ByteArray>()
+        val c = GlassesDisplayCommands(object : GlassesDisplayCommands.Io {
+            override fun send(bytes: ByteArray): Boolean = wire.add(bytes)
+            override fun log(line: String) = Unit
+        })
+        c.cinemaSize(1f)
+        assertEquals(listOf(GlassesControl.SCREEN_SIZE_SET), wire.map { ControlWire.typeOf(it) })
+        c.received(ControlMessage.Rpc(GlassesControl.SCREEN_SIZE_SET, GlassesWarpTest.idOf(wire.last()) and 0x7FFFFFFF, 0L, 6))
+        assertEquals(1f, c.screenSize!!, 0.001f)
+    }
+
+    @Test
     fun aRefusedRecenterIsKnownSoTheAnchorIsTakenAfresh() {
         val wire = mutableListOf<ByteArray>()
         val c = GlassesDisplayCommands(object : GlassesDisplayCommands.Io {

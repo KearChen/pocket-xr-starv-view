@@ -119,6 +119,8 @@ object GlassesDisplayControl {
         }
         // 1.4.2: nor while Steady mode is held, through a re-plug too: the new Space asked for 3D before the link was open,
         // which took the glasses out of Ultrawide, and that looked like their button pressed twice (10 November 2026).
+        // Cinema mode's Ultrawide: the Space is only back for a moment, on the way to Steady mode.
+        if (sbs && SpaceSession.wideWaiting) return
         if (sbs && (steadyWant == true || steadyHeld || (link != null && commands.ultrawide == 1))) {
             if (steadyHeld && steadyWant == null) Log.i(TAG, "3D not asked for: Steady mode is held, so the glasses stay in Ultrawide")
             return
@@ -532,6 +534,16 @@ object GlassesDisplayControl {
         }
     }
 
+    /** The trackpad's Closer and Further for a full screen app: the Aura's own screen distance. Any thread. */
+    fun cinemaDistance(further: Boolean) {
+        if (!cinemaReady) return
+        synchronized(lock) {
+            val to = com.hayeco.flipspaces.core.spatial.CinemaHold.nextDistance(commands.cinemaDepth, commands.depthRangeMin, commands.depthRangeMax, further)
+            Log.i(TAG, "cinema mode: ${if (further) "Further" else "Closer"} pressed, screen distance ${commands.cinemaDepth ?: "unread"} m (${commands.depthRangeMin ?: "?"} to ${commands.depthRangeMax ?: "?"}) -> ${to ?: "no change"}")
+            if (to != null) commands.cinemaDistance(to)
+        }
+    }
+
     /** When the anchor is taken again after the follow of [cinemaHere], or 0. */
     private var cinemaAgainMs = 0L
     private const val CINEMA_FOLLOW_MS = 700L
@@ -554,7 +566,10 @@ object GlassesDisplayControl {
             commands.ultrawide == 0 && commands.stereo == 0 && now - linkOpenedMs > SPACE_WAIT_MS
         when (cinema.step(com.hayeco.flipspaces.core.spatial.CinemaHold.Now(film, ready, mode, userHover, now))) {
             com.hayeco.flipspaces.core.spatial.CinemaHold.Send.HOVER -> commands.cinemaAnchor()
-            com.hayeco.flipspaces.core.spatial.CinemaHold.Send.RESET_FOLLOW -> {
+            // Steady mode came on during the film: any space mode would take the glasses out of Ultrawide.
+            com.hayeco.flipspaces.core.spatial.CinemaHold.Send.RESET_FOLLOW -> if (steadyBusy || commands.ultrawide == 1) {
+                Log.i(TAG, "cinema mode: the full screen app is gone; Steady mode is on, so the glasses are left as they are")
+            } else {
                 // Hover from here on is Pocket XR's own, not the user's button: follow goes out, then the view's 3D.
                 userHover = false
                 lastSpaceMode = mode
@@ -573,6 +588,7 @@ object GlassesDisplayControl {
             cinemaAgainMs = 0L
             if (cinema.active) commands.cinemaAnchor()
         }
+        if (cinema.settled && !was) commands.cinemaDepthRead()
         if (cinema.settled && !was) Log.i(TAG, "cinema mode: " + if (mode == com.hayeco.flipspaces.core.spatial.GlassesControl.SPACE_HOVER) "the glasses' own anchor holds ${SpaceSession.protectedOver} (${if (cinema.ours) "turned on by Pocket XR" else "the user's own"})" else "the glasses did not take their anchor; ${SpaceSession.protectedOver} moves with the head")
     }
 

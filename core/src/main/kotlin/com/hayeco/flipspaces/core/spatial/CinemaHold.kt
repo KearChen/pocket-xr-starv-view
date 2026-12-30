@@ -83,6 +83,21 @@ class CinemaHold {
             return to.takeIf { kotlin.math.abs(it - from) > 0.005f }
         }
 
+        /** The glasses' own screen distance, metres, as their maker gives it: 1 to 10 m in steps of 1 m, 4 m at first. */
+        const val DISTANCE_MIN = 1f
+        const val DISTANCE_MAX = 10f
+        const val DISTANCE_START = 4f
+        const val DISTANCE_STEP = 1f
+
+        /** The distance one press [further] or closer goes to from [now] (their first one if unread), or null at the end. */
+        fun nextDistance(now: Float?, min: Float?, max: Float?, further: Boolean): Float? {
+            val low = min ?: DISTANCE_MIN
+            val high = (max ?: DISTANCE_MAX).coerceAtLeast(low)
+            val from = (now ?: DISTANCE_START).coerceIn(low, high)
+            val to = Math.round(from + if (further) DISTANCE_STEP else -DISTANCE_STEP).toFloat().coerceIn(low, high)
+            return to.takeIf { kotlin.math.abs(it - from) > 0.05f }
+        }
+
         /** Longer than [GlassesHold.POLL_MS], so an ask is read back before the next one. */
         const val RETRY_MS = 3_000L
     }

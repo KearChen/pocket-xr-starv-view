@@ -183,6 +183,7 @@ class SpaceActivity : Activity() {
         SpaceSession.protectedOver = null
         filmHoldsLink(false)
         SpaceSession.closeProtected = null
+        SpaceSession.filmWide = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone("the Space is in front of $pkg")
         if (::view.isInitialized) com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
         dexPointerBack("the Space is in front of $pkg")
@@ -692,6 +693,7 @@ class SpaceActivity : Activity() {
         SpaceSession.protectedOver = packageName
         filmHoldsLink(true)
         SpaceSession.closeProtected = { how -> closeProtectedApp(how) }
+        SpaceSession.filmWide = if (!presented && com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(SpaceStore(this).model)) ::filmToWide else null
         com.hayeco.flipspaces.pointer.MouseRoute.release(view)
         Log.i(MODE_TAG, "$label full screen: the mouse is not captured by the Space meanwhile, so DeX's own arrow can click in it")
         // Unreleased: in Presentation mode the Space's task is on the phone: nothing to lower on the glasses.
@@ -746,6 +748,36 @@ class SpaceActivity : Activity() {
                 }
                 }
             }
+        }
+    }
+
+    /**
+     * Cinema mode (Mike, 30 December 2026: Netflix opened from Steady mode "worked well so ultrawide should be an option
+     * too"): the change to Ultrawide takes the glasses' display away for a moment, which no app on it lives through. So the
+     * app is closed first, Steady mode turned on, and the app opened again there ([openWaitingWide]). UI thread.
+     */
+    private fun filmToWide() {
+        val pkg = protectedOver ?: return
+        if (GlassesDisplayControl.steadyActive || GlassesDisplayControl.steadyChanging) return
+        val entry = SpaceSession.flatFor?.app?.takeIf { it.packageName == pkg }
+            ?: packageManager.getLaunchIntentForPackage(pkg)?.component?.let { com.hayeco.flipspaces.core.AppEntry(SpaceSession.protectedLabel ?: pkg, pkg, it.className) }
+            ?: return
+        SpaceSession.wideFor = SpaceSession.WideFor(entry, SystemClock.elapsedRealtime())
+        Log.i(MODE_TAG, "cinema mode: Ultrawide pressed over ${entry.label}: it closes, Steady mode comes on, and it opens again there")
+        closeProtectedApp("Ultrawide", launcher = false)
+    }
+
+    /** Looked at with the Space's settings: the app waiting for Ultrawide opens once Steady mode is up, or is given up. */
+    internal fun openWaitingWide(ultrawide: Boolean) {
+        val w = SpaceSession.wideFor ?: return
+        if (!SpaceSession.wideWaiting) {
+            SpaceSession.wideFor = null
+            Log.i(MODE_TAG, "cinema mode: Ultrawide did not come up in time; ${w.app.label} is not opened again")
+            askForStereoMode()
+        } else if (ultrawide && !GlassesDisplayControl.steadyChanging && protectedOver == null) {
+            SpaceSession.wideFor = null
+            Log.i(MODE_TAG, "cinema mode: Ultrawide is up; ${w.app.label} opens again")
+            renderer.openProtectedNow(w.app, "Ultrawide")
         }
     }
 
@@ -866,6 +898,7 @@ class SpaceActivity : Activity() {
         SpaceSession.protectedOver = null
         filmHoldsLink(false)
         SpaceSession.closeProtected = null
+        SpaceSession.filmWide = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone(what)
         flatDone(pkg, what)
         com.hayeco.flipspaces.pointer.MouseRoute.capture(view)
@@ -878,6 +911,10 @@ class SpaceActivity : Activity() {
         if (!presented) PanelHost.holdSpace(openedOn, true, what) { reply ->
             main.post { if (!isFinishing) Log.i(MODE_TAG, "the Space back in front after $pkg: $reply") }
         }
+        // After the anchor's own way out (follow), which would take the glasses out of Ultrawide again.
+        if (SpaceSession.wideFor?.app?.packageName == pkg) main.postDelayed({
+            if (SpaceSession.wideWaiting) GlassesDisplayControl.userSteady(applicationContext, true, "Cinema mode's Ultrawide")
+        }, WIDE_AFTER_MS)
         // 1.6.29 (Crr66: swiping Netflix away brought the white bar back over the Space): it left its
         // Presentation for the app's window ([leavePresentation]); with the app gone it may go back.
         val held = presentationHeldForProtected
@@ -1967,6 +2004,7 @@ class SpaceActivity : Activity() {
         SpaceSession.protectedOver = null
         filmHoldsLink(false)
         SpaceSession.closeProtected = null
+        SpaceSession.filmWide = null
         com.hayeco.flipspaces.pointer.PointerSetupNeed.protectedDone("the Space closed")
         if (com.hayeco.flipspaces.pcvr.AlvrBridge.available) pcVrStatus.stop()
         com.hayeco.flipspaces.pcvr.PcVrSession.close("the Space closed", now = true)
@@ -2200,6 +2238,7 @@ class SpaceActivity : Activity() {
         private const val DEX_WINDOW_CHECK_MS = 2_000L
 
         /** 1.6.33: how often a protected app's task is looked for until it is seen and made full screen. */
+        private const val WIDE_AFTER_MS = 1_000L
         private const val PROTECTED_FAST_CHECK_MS = 200L
 
         /** Unreleased: checks in a row that find the protected app's task hidden before it is taken as behind the Space. */

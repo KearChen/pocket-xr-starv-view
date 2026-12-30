@@ -1554,6 +1554,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 applyViewport(viewport, force = true)
             }
             steadyWindows()
+            if (SpaceSession.wideFor != null) (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.openWaitingWide(ultrawide) } }
             val trayButtons = com.hayeco.flipspaces.core.spatial.LauncherButton.values().filter {
                 when (it) {
                     com.hayeco.flipspaces.core.spatial.LauncherButton.STEADY -> com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(store.model)
@@ -4593,7 +4594,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         val activity = context as? SpaceActivity ?: return
         // 1.6.42 (Mike's Aura in 3D: Netflix across the whole 3840x1080, a different half in each eye): 2D first.
         if (!flatChecked) {
-            val sideBySide = viewPlan?.draws == com.hayeco.flipspaces.core.spatial.StereoMode.SIDE_BY_SIDE
+            // Not in Ultrawide, one flat canvas in 2D at 3D's size: waiting for 2D there took 12 s (Mike's Aura, 30 December 2026).
+            val sideBySide = !ultrawide && viewPlan?.draws == com.hayeco.flipspaces.core.spatial.StereoMode.SIDE_BY_SIDE
             // Bridge test 4 (Crr66: Netflix opened across both halves of his Luma XR in 3D): VITURE glasses through the Pocket XR
             // Glasses Bridge are switched to 2D too.
             val switchable = (store.model.isXreal || GlassesBridgeStereo.available(context, store.model)) && store.autoGlassesView

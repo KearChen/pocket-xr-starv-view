@@ -373,6 +373,20 @@ object SpaceSession {
     @Volatile var protectedLabel: String? = null
         internal set
 
+    /**
+     * Cinema mode's Ultrawide button: the app closed for the change, to open again once Steady mode is up. Kept here, as the
+     * glasses' display goes and comes back on the way and the Space with it.
+     */
+    data class WideFor(val app: AppEntry, val sinceMs: Long)
+    @Volatile var wideFor: WideFor? = null
+        internal set
+    val wideWaiting: Boolean get() = wideFor?.let { android.os.SystemClock.elapsedRealtime() - it.sinceMs < WIDE_WAIT_MS } == true
+    const val WIDE_WAIT_MS = 30_000L
+
+    /** Cinema mode: the full screen app into Ultrawide, set by the Space as [closeProtected] is; null when it can't. */
+    @Volatile var filmWide: (() -> Unit)? = null
+        internal set
+
     /** Cinema mode: the app that was over a Space which ended (the glasses dropped), for the next Space to close ([SpaceActivity]). */
     @Volatile var filmLeft: String? = null
         internal set

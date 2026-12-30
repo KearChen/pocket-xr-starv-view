@@ -17,8 +17,9 @@ import com.hayeco.flipspaces.spatial.SpaceSession
 
 /**
  * Cinema mode (Mike, 29 December 2026: "why cant i resize and move the window?"): an app full screen on the glasses fills
- * their own screen, so what can change is that screen. Three buttons at the top of the trackpad while one is open: the
- * Aura's screen size down and up, and the screen brought to where the user looks. Test build: English only.
+ * their own screen, so what can change is that screen. Buttons at the top of the trackpad while one is open: the
+ * Aura's screen size, its distance ("why cant i move the netflix screen further and closer as well?"), and the screen
+ * brought to where the user looks. Test build: English only.
  */
 @SuppressLint("ViewConstructor", "SetTextI18n")
 class FilmBar(context: Context) : FrameLayout(context) {
@@ -30,6 +31,10 @@ class FilmBar(context: Context) : FrameLayout(context) {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val buttons = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    private fun row() = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
     }
@@ -45,9 +50,15 @@ class FilmBar(context: Context) : FrameLayout(context) {
             }
             isClickable = true // a tap on the card's text does not reach the trackpad below
         }
-        val row = buttons
+        val row = row()
+        val distance = row()
+        buttons.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        buttons.addView(distance, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
+        distance.addView(button("Closer") { GlassesDisplayControl.cinemaDistance(further = false) }, params(0f))
+        distance.addView(button("Ultrawide") { SpaceSession.filmWide?.invoke() }, params(8f))
+        distance.addView(button("Further") { GlassesDisplayControl.cinemaDistance(further = true) }, params(8f))
         card.addView(title)
-        card.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
+        card.addView(buttons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         row.addView(button("Smaller") { GlassesDisplayControl.cinemaResize(bigger = false) }, params(0f))
         row.addView(button("Bring here") { GlassesDisplayControl.cinemaHere() }, params(8f))
         row.addView(button("Bigger") { GlassesDisplayControl.cinemaResize(bigger = true) }, params(8f))
