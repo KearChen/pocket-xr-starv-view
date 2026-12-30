@@ -1428,4 +1428,6 @@
     <string name="pad_spatial_keyboard_abbrev_subtitle">只打声母：nh 出「你好」，zg 出「中国」。</string>
     <string name="pad_spatial_keyboard_fuzzy">模糊音</string>
     <string name="pad_spatial_keyboard_fuzzy_subtitle">自动容错 zh/z、ch/c、sh/s、in/ing、en/eng、an/ang、n/l。</string>
+    <string name="space_screenshot_saved">截图已保存到相册</string>
+    <string name="space_screenshot_failed">截图失败</string>
 </resources>

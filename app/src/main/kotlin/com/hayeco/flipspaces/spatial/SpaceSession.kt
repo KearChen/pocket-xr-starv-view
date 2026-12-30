@@ -239,6 +239,9 @@ object SpaceSession {
     @Volatile var recording: Boolean = false
     @Volatile var recordSaved: String? = null
 
+    /** Unreleased: the last screenshot's line for a notice on the glasses ([SpaceCapture]); null when none is waiting. */
+    @Volatile var screenshotSaved: String? = null
+
     /** 0.5.37: what the Control Center asks of the trackpad; the trackpad takes them on its next tick. */
     sealed interface PadRequest {
         data object ToggleSpatialMouse : PadRequest

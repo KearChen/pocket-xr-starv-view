@@ -1933,7 +1933,13 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // 0.5.27: the edge check over the finished picture, when the Menu turned it on.
         drawEdgeCheck()
         // 0.5.68: the finished picture to a PNG when asked (the flag file); before the frame record's rows.
-        snapshot.maybeTake(viewport.surfaceWidth, viewport.surfaceHeight)
+        snapshot.maybeTake(viewport.surfaceWidth, viewport.surfaceHeight, if (eyes.size > 1) viewport.surfaceWidth / 2 else viewport.surfaceWidth)
+        SpaceSession.screenshotSaved?.let { saved ->
+            SpaceSession.screenshotSaved = null
+            spaceNotice = saved
+            spaceNoticeMiddle = false
+            spaceNoticeUntilMs = SystemClock.uptimeMillis() + 2_800L
+        }
         // 0.5.99: the finished left eye to the recording, then the red dot on the glasses only (drawn after the copy).
         recordFrame()
         if (warping) drawFrameRecord(recordPose!!, presentNs, start, nowMs) else if (recordAlign.aligned) endFrameRecords(nowMs, "the warp ended (${GlassesWarp.state})")
@@ -3472,6 +3478,10 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.Recentre -> recentre()
             // 0.5.99: start or stop recording the Space ([SpaceRecorder]).
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleRecord -> SpaceSession.recordWanted = !SpaceSession.recordWanted
+            com.hayeco.flipspaces.core.spatial.ControlCenterAction.TakeScreenshot -> {
+                snapshot.request()
+                Log.i(tag, "screenshot requested from the Control Center")
+            }
             com.hayeco.flipspaces.core.spatial.ControlCenterAction.ToggleKeyboard -> {
                 // Unreleased (Mike, 23 Dec 2026: "toggle the keyboard button in control panel so that even when they exit out
                 // of it, if its toggled enabled, then it will come back"): the button is the setting, not whether it shows.

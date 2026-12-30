@@ -116,7 +116,7 @@ internal object ControlCenterPainter {
 
     /** The clock, then the title over the date and the battery; the title alone when there is no clock. */
     private fun header(c: Canvas, hd: com.hayeco.flipspaces.core.spatial.ControlHeading, s: ControlCenterState, l: ControlCenterLayout.Layout) {
-        val right = (l.zones.filter { it.item == ControlItem.Keyboard || it.item == ControlItem.PhoneScreenOff }.minOfOrNull { it.left }
+        val right = (l.zones.filter { it.item == ControlItem.Keyboard || it.item == ControlItem.PhoneScreenOff || it.item == ControlItem.Screenshot }.minOfOrNull { it.left }
             ?: ControlCenterLayout.WIDTH_PX) - 24f
         var x = hd.x
         val top = ControlCenterLayout.PAD
@@ -388,6 +388,25 @@ internal object ControlCenterPainter {
                     it.setBounds((cx - 20f).toInt(), (cy - 20f).toInt(), (cx + 20f).toInt(), (cy + 20f).toInt())
                     it.draw(c)
                 }
+            }
+            ControlItem.Screenshot -> {
+                surface(c, r, r.width() / 2f, hot, 0.08f)
+                // A viewfinder: four corner brackets around a lens, the screenshot mark used across phones.
+                stroke.color = WHITE
+                stroke.strokeWidth = 3.6f
+                stroke.strokeCap = Paint.Cap.ROUND
+                stroke.strokeJoin = Paint.Join.ROUND
+                val k = 16f
+                val arm = 11f
+                for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
+                    val x = cx + sx * k
+                    val y = cy + sy * k
+                    c.drawLine(x, y, x - sx * arm, y, stroke)
+                    c.drawLine(x, y, x, y - sy * arm, stroke)
+                }
+                c.drawCircle(cx, cy, 6.5f, stroke)
+                fill.color = WHITE
+                c.drawCircle(cx, cy, 2.1f, fill)
             }
             ControlItem.PhoneScreenOff -> {
                 val on = s.phoneScreenOff

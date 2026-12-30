@@ -1810,4 +1810,6 @@
     <string name="pad_spatial_keyboard_abbrev_subtitle">Type pinyin initials: nh gives 你好, zg gives 中国.</string>
     <string name="pad_spatial_keyboard_fuzzy">Fuzzy pinyin</string>
     <string name="pad_spatial_keyboard_fuzzy_subtitle">Match zh/z, ch/c, sh/s, in/ing, en/eng, an/ang and n/l.</string>
+    <string name="space_screenshot_saved">Screenshot saved to Pictures/Pocket XR</string>
+    <string name="space_screenshot_failed">Screenshot failed</string>
 </resources>

@@ -46,6 +46,7 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
   把 IMU 从默认 500 Hz 降到 200 Hz，减少 `head-reader` 线程的读取与融合开销；如觉得 3DoF 跟手性不足，可把
   `StarVViewLink.kt` 的 `IMU_RATE_HZ` 改回 `500f` 或 `100f`。
 - **熄屏播放（P0 省电）**：在眼镜里打开控制中心，点标题栏的「熄屏播放 / Screen off」。Pocket XR 会关闭手机内置 OLED 面板的电源模式（`PanelHostService.setPhonePanel(false)`，只关内置屏、不影响眼镜外接显示），同时持有 `SCREEN_DIM_WAKE_LOCK` 防止系统进入锁屏；眼镜里的窗口、视频和应用继续渲染。触摸手机屏幕会临时点亮 8 秒（本次触摸只用于唤醒、不传给触控板），8 秒后再次自动熄屏；关闭开关、退出空间或拔掉眼镜时自动恢复面板并释放唤醒锁。注意这是「熄物理屏但保持系统唤醒」，不是真正锁屏，CPU/GPU 仍在工作；控制中心的按钮只在 Space 运行于眼镜（非手机主屏）时出现。
+- **截图**：在眼镜里打开控制中心，点标题栏的取景框按钮（键盘图标右侧），控制中心会先自动收起，再把眼镜当前画面存为 PNG 到手机相册 `Pictures/Pocket XR`，眼镜底部提示「截图已保存到相册」。3D 左右分屏时只保存左眼画面，避免相册里出现左右重影；不会包含控制中心卡片和录屏红点。
 - **固定屏幕（不读追踪，省电）**：控制中心 / 触控板菜单的跟踪模式里新增第 4 个选项「固定屏幕 / Fixed（无追踪 / No tracking）」。选中后 Pocket XR 立即停掉 `HeadTracker` 读取线程并关闭眼镜 HID / IMU 链路（不再向 StarV View 请求 IMU 数据，也不做姿态融合），即使还有残留姿态也会被忽略，所有窗口锁死在正前方；适合看电影等单一姿势场景。它不等同于「平滑跟随（0DoF）」——0DoF 仍会读取头部状态并缓动跟随窗口。切回平滑跟随 / 身体锚定 / 空间锁定会恢复追踪；退出 Space 时也会恢复追踪链路，不改动设置里的「头部追踪」总开关。
 - **上游 1.9.4–1.9.6 更新已合入**：保留上述全部 StarV View / SAO / 通知 HUD / 空间键盘中文输入改动，同时带来
   - 窗口卡片与「返回可能关闭应用」弹窗文字自适应（`CardText`），第三个按钮不再被截断；
@@ -62,10 +63,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.8.apk`**（79.66 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：只关手机屏、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `375`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.8.apk`**（79.68 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：只关手机屏、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `376`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`FE786AC5188F4E670637647CD08538834445C067E018A77A59E036C5FC417527`
+- SHA-256：`332F368729743BC49C6B939831D3B29977E6934849EA13C644AF480C85E2B55B`
 
 安装：
 
@@ -413,6 +414,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
 - SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
+- 截图（v1.9.8-starv-view.9）：`ControlCenter` 新增 `ControlItem.Screenshot` / `ControlCenterAction.TakeScreenshot`，标题栏键盘图标右侧增加取景框按钮，点击时先 `close()` 把控制中心排除在画面外；`SpaceCapture` 扩展为支持 `request()` 按需截图，复用 `GLES30.glReadPixels` 读回成品帧，通过 MediaStore 写入 `Pictures/Pocket XR/PocketXR_yyyyMMdd_HHmmss.png`（Android 10+ 无需存储权限），3D 左右分屏时裁出左眼，完成后经 `SpaceSession.screenshotSaved` 在眼镜底部显示「截图已保存到相册 / 截图失败」；保留 adb flag 调试截图（仍保存双眼）；补充 `ScreenshotTest` 与控制中心离线预览
 - 熄屏播放控制中心自动关闭（v1.9.8-starv-view.8）：`SpaceRenderer.controlPress` 处理 `TogglePhoneScreenOff` 时，若切换后 `PhoneScreenOff.isOn`（面板确实熄灭）则调用 `controls.close()` 收起控制中心，并记录 `Screen off mode on: Control Center closed`；关闭熄屏播放时保持控制中心打开
 - 固定屏幕模式（v1.9.8-starv-view.7）：`FollowMode` 新增 `FIXED`（常显可用，名「固定屏幕 / Fixed」，副标题「无追踪 / No tracking」），`FollowView.update/relative` 在 Fixed 下强制单位姿态、忽略任何输入姿态；`HeadTracker` 新增 `setFixedMode(context, on)`：开启时立刻移除停止延迟回调并 `stop()` 关闭链路、清空姿态，同时在 `acquire()` / `setEnabled()` / `restart()` 中阻止重启，关闭时在用户仍持有且设置总开关开启时恢复读取（不改写设置里的 `headTracking`）；`SpaceRenderer` 在 `live` / `sceneHead` / `trackedNow` / 瞄准 yaw 中屏蔽 Fixed 姿态，`setFollow` 切换 Fixed 时调用 `setFixedMode` 并 `follow.recentre()`；`SpaceActivity.startSpace/stopSpace` 和 `TrackpadActivity.followChosen` 接入；`SpaceControlPanel` 四列重排并扩宽背板，`ControlCenter` 四段跟踪选择器使用短标签，`TrackpadViews` 模式超过 3 个时改为纵向堆叠；`GlassesCheck` 增加 `Fix.POCKET_FIXED` 提示，`TrackingBeat` 在 Fixed 下输出 ok；补充 `FixedModeTest`、`FixedModeHeadTrackerTest`、`ControlCenterShotsTest` `cc-fixed.png` 预览和多语言短标签
 - 熄屏播放 P0（v1.9.8-starv-view.6）：新增 `app/.../spatial/PhoneScreenOff.kt`（`SCREEN_DIM_WAKE_LOCK` + `PanelHost.phonePanel(false)`，触摸临时亮屏 8 秒后再次熄屏，Space 停止 / 销毁时恢复面板）；`ControlCenterState` 增加 `phoneScreenOff` / `phoneScreenOffOffered` 与 `ControlItem.PhoneScreenOff` / `ControlCenterAction.TogglePhoneScreenOff`，`ControlCenterLayout` 在标题栏键盘左侧增加 `PHONE_OFF_W` 按钮，`ControlCenterPainter` 绘制手机 + 斜线图标；`SpaceRenderer` 接入开关与提示，`TrackpadActivity` 触摸唤醒并吞掉仅用于唤醒的触摸；补充 `PhoneScreenOffControlTest`、`ControlCenterShotsTest` 熄屏预览与中英文字符串；调试版新增 `PHONE_SCREEN` 广播用于无眼镜测试面板关闭 / 恢复
@@ -429,6 +431,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，离线词库也已在 APK 内通过单测与加载验证；但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
 - 熄屏播放是「手机关闭物理面板 + 保持系统唤醒」，不是 Android 真正锁屏 / Doze；在索尼 SO-53B 上已通过调试广播验证 `SurfaceControl.setDisplayPowerMode(0)`、唤醒锁与恢复流程，但控制中心按钮在 StarV View 眼镜里的实际点击 / 触摸唤醒尚未实拍验证（测试时眼镜未连接）。
 - 固定屏幕模式已通过 `FixedModeTest`、`FixedModeHeadTrackerTest`（验证线程停止 / acquire 不重启 / 退出恢复）与 `ControlCenterShotsTest` 离线预览；测试时 StarV View 未连接，尚未在眼镜上实拍「窗口锁死 + 不再读取 IMU」的整链效果。
+- 截图功能已通过 `ScreenshotTest`（按钮布局 / 点击关闭控制中心）与 `ControlCenterShotsTest` 离线预览；测试时手机 ADB 未连接，尚未真机安装验证「按按钮 → 保存相册 → 底部提示」整链效果。
 
 ## 致谢与许可
 

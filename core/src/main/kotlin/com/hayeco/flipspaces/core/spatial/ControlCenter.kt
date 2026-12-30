@@ -59,6 +59,9 @@ sealed interface ControlItem {
     /** 0.5.99: record what the glasses show (the left eye) to a video, or stop. */
     data object Record : ControlItem
 
+    /** Unreleased: take a PNG of what the glasses show, saved to Pictures/Pocket XR. */
+    data object Screenshot : ControlItem
+
     /** Unreleased (John Davis): the spatial keyboard ([SpaceKeyboard]), opened or closed. */
     data object Keyboard : ControlItem
 
@@ -128,6 +131,9 @@ sealed interface ControlCenterAction {
 
     /** 0.5.99: start or stop recording the Space. */
     data object ToggleRecord : ControlCenterAction
+
+    /** Unreleased: take a screenshot of the Space (after the card closes, so it is not in the picture). */
+    data object TakeScreenshot : ControlCenterAction
 
     /** Unreleased: the spatial keyboard opened, or closed. */
     data object ToggleKeyboard : ControlCenterAction
@@ -274,8 +280,8 @@ object ControlCenterLayout {
         val zones = mutableListOf<ControlZone>()
         val headings = mutableListOf<ControlHeading>()
         val inner = WIDTH_PX - 2 * PAD
-        // The header: the clock and the title (the painter sets the title after the clock), then the keyboard, Record,
-        // Recenter and Close.
+        // The header: the clock and the title (the painter sets the title after the clock), then the keyboard, Screenshot,
+        // Record, Recenter and Close.
         var y = PAD
         headings += ControlHeading(UiText.get("spatial_control_center", "Control Center"), PAD, y + 36f, title = true)
         val by = y + (HEADER_H - TITLE_H) / 2f
@@ -287,6 +293,8 @@ object ControlCenterLayout {
         zones += ControlZone(ControlItem.Record, bx - RECORD_W, by, bx, by + TITLE_H)
         bx -= RECORD_W + GAP
         zones += ControlZone(ControlItem.Keyboard, bx - TITLE_H, by, bx, by + TITLE_H)
+        bx -= TITLE_H + GAP
+        zones += ControlZone(ControlItem.Screenshot, bx - TITLE_H, by, bx, by + TITLE_H)
         if (s.phoneScreenOffOffered) {
             bx -= TITLE_H + GAP
             zones += ControlZone(ControlItem.PhoneScreenOff, bx - PHONE_OFF_W, by, bx, by + TITLE_H)
@@ -483,6 +491,11 @@ class ControlCenter {
             ControlItem.Record -> {
                 close()
                 ControlCenterAction.ToggleRecord
+            }
+            // Unreleased: the card closes first, so the screenshot is the Space without the card.
+            ControlItem.Screenshot -> {
+                close()
+                ControlCenterAction.TakeScreenshot
             }
             ControlItem.Keyboard -> {
                 close()

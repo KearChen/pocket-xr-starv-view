@@ -1413,4 +1413,6 @@
     <string name="sao_boot_skip">輕觸跳過</string>
     <string name="pad_sao_boot_animation">SAO 開機動畫</string>
     <string name="pad_sao_boot_animation_subtitle">開啟 App 時播放「LINK START」開場動畫。</string>
+    <string name="space_screenshot_saved">截圖已儲存到相冊</string>
+    <string name="space_screenshot_failed">截圖失敗</string>
 </resources>
