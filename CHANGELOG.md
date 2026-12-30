@@ -2,6 +2,17 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **A wallpaper should show as soon as you pick it.** Every scene but Studio took 10 to 30 seconds to appear on a Galaxy
+  S20, because the phone makes the sharp moving scene itself, a little at a time so the windows stay smooth. A ready-made
+  picture of the scene now shows until then. The app is about 2 MB larger for it. Asked for by a tester with a VITURE
+  Luma. Not tried on a phone yet.
+- **The helper setup says when a pairing code closed before it was typed.** Android closes the code as soon as you leave
+  its page in Settings, and going back to Pocket XR does that. The setup now says so, and asks you to keep the code open
+  and type it into the notification. Found in logs from a Galaxy S23 Ultra, where ten codes closed unused. Not tried on a
+  phone yet.
+
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
 - **Head tracking should work on an XREAL One that starts with its USB network off.** The windows turned with your head,
