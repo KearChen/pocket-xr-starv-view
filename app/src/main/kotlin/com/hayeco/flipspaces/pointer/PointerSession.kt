@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import com.hayeco.flipspaces.Log
 import com.hayeco.flipspaces.GlassesHomeActivity
 import com.hayeco.flipspaces.R
@@ -35,6 +36,7 @@ import com.hayeco.flipspaces.platform.AppLauncher
 import com.hayeco.flipspaces.platform.DisplayMonitor
 import com.hayeco.flipspaces.platform.InstalledApps
 import com.hayeco.flipspaces.platform.WindowingProbe
+import com.hayeco.flipspaces.spatial.PanelHost
 import com.hayeco.flipspaces.spatial.SpaceSession
 import kotlin.math.roundToInt
 
@@ -181,6 +183,7 @@ class PointerSession(private val context: Context) {
         SpaceSession.dexListeners -= dexListener
         runCatching { context.getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) }
         main.removeCallbacksAndMessages(null)
+        touch?.let { touchTo(MotionEvent.ACTION_UP, it.last) }
         glasses = null
         controller = null
         dock = emptyList()
@@ -218,9 +221,9 @@ class PointerSession(private val context: Context) {
                     if ((SpaceSession.protectedOver != null || SpaceSession.filmBeside != null) && !action.pressed) main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)
                 }
                 is PointerAction.Tap -> tap(action)
-                is PointerAction.DragStart -> AddonLink.call(Unit) { it.dragStart(displayId, action.at.x, action.at.y) }
-                is PointerAction.DragTo -> AddonLink.call(Unit) { it.dragTo(action.at.x, action.at.y) }
-                is PointerAction.DragEnd -> AddonLink.call(Unit) { it.dragEnd(action.at.x, action.at.y) }
+                is PointerAction.DragStart -> if (!touchStart(displayId, action.at)) AddonLink.call(Unit) { it.dragStart(displayId, action.at.x, action.at.y) }
+                is PointerAction.DragTo -> if (!touchTo(MotionEvent.ACTION_MOVE, action.at)) AddonLink.call(Unit) { it.dragTo(action.at.x, action.at.y) }
+                is PointerAction.DragEnd -> if (!touchTo(MotionEvent.ACTION_UP, action.at)) AddonLink.call(Unit) { it.dragEnd(action.at.x, action.at.y) }
                 is PointerAction.Preview -> AddonLink.call(Unit) { it.preview(true, action.bounds.left, action.bounds.top, action.bounds.right, action.bounds.bottom) }
                 PointerAction.ClearPreview -> AddonLink.call(Unit) { it.preview(false, 0, 0, 0, 0) }
                 is PointerAction.Commit -> {
@@ -242,6 +245,42 @@ class PointerSession(private val context: Context) {
             }
         }
     }
+
+    /** The touch the panel service holds down for a drag, null while there is none or the add-on makes it. */
+    private class Touch(val displayId: Int, val downMs: Long, var last: Point)
+    private var touch: Touch? = null
+
+    /** The panel service refused a touch on the glasses' display: the add-on makes the drags again. */
+    @Volatile private var touchRefused = false
+
+    /**
+     * A drag over an app that has the glasses' pointer (Netflix), as one touch from the panel service, as in the Space's
+     * own windows. The add-on makes a drag of many short gestures joined up, which Android kept cancelling as Netflix was
+     * scrolled, each time with a message over the film (Mike, 30 December 2026). False: the add-on makes it, as before.
+     */
+    private fun touchStart(displayId: Int, at: Point): Boolean {
+        touch?.let { touchTo(MotionEvent.ACTION_UP, it.last) }
+        if (touchRefused || !PanelHost.ready || (SpaceSession.protectedOver == null && SpaceSession.dexWindowOver == null)) return false
+        val t = Touch(displayId, SystemClock.uptimeMillis(), at)
+        touch = t
+        send(t, MotionEvent.ACTION_DOWN, at)
+        return true
+    }
+
+    private fun touchTo(action: Int, at: Point): Boolean {
+        val t = touch ?: return false
+        if (action == MotionEvent.ACTION_UP) touch = null
+        t.last = at
+        send(t, action, at)
+        return true
+    }
+
+    private fun send(t: Touch, action: Int, at: Point) =
+        PanelHost.touches(t.displayId, action, intArrayOf(0), floatArrayOf(at.x), floatArrayOf(at.y), t.downMs) { why ->
+            if (!touchRefused) Log.w(TAG, "The panel service's touch on display ${t.displayId} was refused ($why): the add-on makes the drags again")
+            touchRefused = true
+            if (touch === t) touch = null
+        }
 
     private fun tap(action: PointerAction.Tap) {
         val displayId = glasses?.id ?: return
