@@ -2,6 +2,48 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.9.11: Windows that hold still after a replug, and side cameras for hands on the Luma Ultra
+
+- **Windows should no longer shake violently after you unplug the glasses and plug them in again.** Pocket XR could be left
+  reading the glasses' head movement twice, and each window jumped between the two. The old reader now always stops. Found
+  on an XREAL Aura with a Galaxy Z Flip 7, where the window stayed still after replugging in a test build. Not tried on
+  other glasses.
+- **Hands can use a side camera on the VITURE Luma Ultra.** The Hands screen lets you choose the normal, left or right
+  camera. A side camera may see your hands better in some places. It needs
+  [Pocket XR Glasses Bridge 0.3.0](https://github.com/pocket-xr/pocket-xr/releases/tag/bridge-v0.3.0), and the choice shows
+  only with that installed and the glasses plugged in. Touch with your finger stays off with a side camera. Suggested by a
+  tester with a Luma Ultra and a Galaxy S23 Ultra, who tried both side cameras in test builds. The choice is in English
+  only for now.
+- **Letting go of a hand scroll should throw the page to the top or bottom less often.** Pocket XR could misread how fast
+  your hand was moving as your fingers opened. The same tester found scrolling a bit steadier in a test build, but still
+  jerky with a few jumps, so there is more to do. This is for every camera.
+
+## 1.9.10: Wallpapers that are kept, and PC screens that stay open
+
+- **Going back to a wallpaper you just had should be instant.** Every scene started over each time you switched to it. A
+  finished one is now kept for 5 minutes. To save memory a phone sold with 8 GB keeps one moving scene or four still ones,
+  one with 6 GB keeps two still ones and smaller phones keep none. Asked for by a tester with a Galaxy S20 and a VITURE
+  Luma. Not tried on a phone yet.
+- **You can see that a wallpaper is still being made.** A line under the view says how far it has got. Asked for by the same
+  tester. Not tried on glasses yet.
+- **A PC screen should stay open when its window changes size.** On phones that lock when a window changes size, Pocket XR
+  gives the window a new display instead. Since 1.9.4 a PC screen closed itself when that happened. Found in logs from a
+  vivo phone. Not tried on that phone yet.
+
+## 1.9.9: Wallpapers that show at once
+
+- **A wallpaper should show as soon as you pick it.** Every scene but Studio took 10 to 30 seconds to appear on a Galaxy
+  S20, because the phone makes the sharp moving scene itself, a little at a time so the windows stay smooth. A ready-made
+  picture of the scene now shows until then. The app is about 2 MB larger for it. Asked for by a tester with a VITURE
+  Luma. Not tried on a phone yet.
+- **The helper setup says when a pairing code closed before it was typed.** Android closes the code as soon as you leave
+  its page in Settings, and going back to Pocket XR does that. The setup now says so, and asks you to keep the code open
+  and type it into the notification. Found in logs from a Galaxy S23 Ultra, where ten codes closed unused. Not tried on a
+  phone yet.
+- **Black video in Disney+ or Plex: phones with Samsung DeX are told to turn DeX on.** While the glasses only mirrored the
+  phone, Pocket XR said the phone can't show protected video on them. With DeX on, it opens these apps full screen on
+  the glasses instead. Reported from a Galaxy S24+. Not tried on that phone yet.
+
 ## 1.9.8: Head tracking on an XREAL One with its USB network off
 
 - **Head tracking should work on an XREAL One that starts with its USB network off.** The windows turned with your head,
@@ -102,6 +144,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   asked the phone for its chip's name in a way Android 11 doesn't have. Reported by John Davis on a Galaxy S20 FE 5G. Not
   tried on a phone yet.
 - **PC screens and the phone screen window open only from Pocket XR.** They work as before in the Space.
+  Found and reported by Jinx-IV
+  ([advisory GHSA-f52h-5w94-2mrx](https://github.com/pocket-xr/pocket-xr/security/advisories/GHSA-f52h-5w94-2mrx)).
 
 ## 1.9.1: A keyboard under any window, and Send logs opens your email app again
 
