@@ -14,8 +14,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   left. Pocket XR now notices and brings the Space forward again. Tried on the same Aura and phone: DeX took the Space back
   twice in a short test, and the picture returned within about two seconds both times.
 - **Ready for phones with 16 KB memory pages.** One library, used to pair Pocket XR's helper with your phone, could crash on
-  them. It is now a newer version that is built for them. Starting the helper with it worked on a Galaxy Z Flip 7.
-  Pairing a phone for the first time with it is not confirmed yet.
+  them. It is now a newer version that is built for them. Pairing again and starting the helper
+  worked on a Galaxy Z Flip 7.
 
 ## 1.9.12: Netflix on the XREAL Aura, and wallpapers saved for next time
 
