@@ -782,6 +782,7 @@ class SpaceActivity : Activity() {
         // One film at a time: another app's window would stay in front at the same place.
         SpaceSession.filmBeside?.takeIf { it.packageName != app.packageName }?.let { PanelHost.closeApp(openedOn, it.packageName, "${app.label} takes its place") {} }
         SpaceSession.filmOpened++
+        SpaceSession.filmClosingMs = 0L
         filmCanvas = canvasW to canvasH
         filmSize = 0
         val box = if (filled) com.hayeco.flipspaces.core.spatial.FilmBeside.filled(canvasW, canvasH) else com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
@@ -805,7 +806,7 @@ class SpaceActivity : Activity() {
             }
             override fun fill() { main.post { fillWithFilm() } }
             override fun resize(bigger: Boolean) { main.post { filmResize(bigger) } }
-            override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "its X or Close on the trackpad") { main.post(filmCheck) } } } }
+            override fun close() { SpaceSession.filmClosingMs = SystemClock.uptimeMillis() + FILM_CLOSING_MS; main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "its X or Close on the trackpad") { main.post(filmCheck) } } } }
         }
         Log.i(MODE_TAG, "${app.label} opens in a window beside the Space's, at $box on display $openedOn")
         PanelHost.filmWindow(openedOn, app.packageName, app.activityName, box, start = true) { reply ->
@@ -2413,6 +2414,7 @@ class SpaceActivity : Activity() {
         private const val WIDE_AFTER_MS = 1_000L
         private const val FILM_CHECK_MS = 2_000L
         private const val FILM_RAISES = 3
+        private const val FILM_CLOSING_MS = 3_000L
         private const val PROTECTED_FAST_CHECK_MS = 200L
 
         /** Unreleased: checks in a row that find the protected app's task hidden before it is taken as behind the Space. */

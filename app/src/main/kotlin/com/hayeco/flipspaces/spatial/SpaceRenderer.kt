@@ -4764,7 +4764,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** The film's window has its X out: not over the whole view, nor out of the way of the launcher. */
     private fun filmWithClose(): com.hayeco.flipspaces.core.spatial.FilmBeside.Box? =
-        if (!ultrawide || SpaceSession.filmBeside == null || SpaceSession.filmFilled || launcher.isOpen || controls.isOpen) null else SpaceSession.filmNow
+        if (!ultrawide || SpaceSession.filmBeside == null || SpaceSession.filmFilled || launcher.isOpen || controls.isOpen || SystemClock.uptimeMillis() < SpaceSession.filmClosingMs) null else SpaceSession.filmNow
 
     private fun onFilmClose(ray: com.hayeco.flipspaces.core.spatial.Ray): Boolean {
         val film = filmWithClose() ?: return false
@@ -4818,7 +4818,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (!ultrawide || SpaceSession.filmBeside == null || SpaceSession.filmFilled || SpaceSession.protectedOver != null) return null
         if (pointer.busy || launcher.isOpen || controls.isOpen || !com.hayeco.flipspaces.pointer.PointerHub.connected.value) return null
         if (com.hayeco.flipspaces.pointer.MouseRoute.leads()) return null
-        val film = SpaceSession.filmNow ?: return null
+        val film = SpaceSession.filmNow?.takeIf { SystemClock.uptimeMillis() > SpaceSession.filmClosingMs } ?: return null
         if (hand != null && (pointer.handsSetAside || pointer.busy(hand))) return null
         val ray = (hand?.takeIf { pointer.settings.handsSteer }?.let { pointer.ray(head, it) ?: return null }) ?: pointer.ray(head)
         return pointer.displayPixel(head, ray)?.takeIf { com.hayeco.flipspaces.core.spatial.FilmCrossing.enters(it, film) }
@@ -7251,7 +7251,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             val (gazeYaw, pitch) = gaze()
             fun placed(l: com.hayeco.flipspaces.core.spatial.SpaceLayout, yaw: Float) =
-                if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.beside(l, yaw, viewW, viewport.surfaceWidth, com.hayeco.flipspaces.core.spatial.FilmBeside.gapDeg(l, viewW, frustum.verticalFovDeg, steadyGap)) else l
+                if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.beside(l, yaw, viewW, viewport.surfaceWidth, com.hayeco.flipspaces.core.spatial.SteadyArrange.gapDeg(steadyGap)) else l
             // A film's window came, went or was asked for again: the same windows at the same size, moved along only.
             if (steadyMove && !steadyRearrange && saved != null && steadyCount == layout.panels.size) {
                 steadyMove = false
@@ -7279,7 +7279,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             steadyArrangedGap = steadyGap
             steadyCount = layout.panels.size
-            Log.i(PANEL_TAG, "Steady mode: $steadyCount windows arranged on the canvas${if (gapOnly) " again" else ""}, screen gap %.2f".format(java.util.Locale.ROOT, steadyGap))
+            Log.i(PANEL_TAG, "Steady mode: $steadyCount windows arranged on the canvas${if (gapOnly) " again" else ""}, screen gap %.2f, gaps ${layout.panels.zipWithNext { a, b -> "%.1f".format(java.util.Locale.ROOT, com.hayeco.flipspaces.core.spatial.wrapDegrees(b.yawDeg - a.yawDeg) - (a.widthDeg + b.widthDeg) / 2f) }} deg".format(java.util.Locale.ROOT, steadyGap))
         } else if (saved != null && (GlassesDisplayControl.ultrawideRead == 0 || (GlassesDisplayControl.ultrawideRead == null && !StereoLayout.isSbsMode(viewport.surfaceWidth, viewport.surfaceHeight)))) {
             setLayout(com.hayeco.flipspaces.core.spatial.SteadyArrange.restored(layout, com.hayeco.flipspaces.core.spatial.LayoutCodec.decode(saved)), commit = true)
             store.steadyLayout = null

@@ -408,6 +408,10 @@ object SpaceSession {
     @Volatile var filmTouchedMs = 0L
         internal set
 
+    /** Until when (uptime) [filmBeside]'s window is closing: the cursor does not cross onto what is no longer there. */
+    @Volatile var filmClosingMs = 0L
+        internal set
+
     /** Where the cursor left [filmBeside]'s window, display pixels, for the Space to put its own; taken once. */
     @Volatile var pointerAt: com.hayeco.flipspaces.core.pointer.Point? = null
         internal set
