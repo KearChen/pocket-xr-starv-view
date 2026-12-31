@@ -224,6 +224,7 @@ open class TrackpadActivity : Activity(), PadHost {
         addContentView(pointerCard, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
         pcVrCard.bringToFront()
         showSaoBootAnimationIfNeeded(savedInstanceState)
+        com.hayeco.flipspaces.spatial.PhoneScreenOff.attach(phoneDarkener)
         com.hayeco.flipspaces.pointer.PointerSetupNeed.listeners += pointerNeedChanged
         // The phone's own keyboard opens over the trackpad: say where typing goes. 0.5.96 (open source audit): our own words.
         screen.setOnApplyWindowInsetsListener { v, insets ->
@@ -651,6 +652,10 @@ open class TrackpadActivity : Activity(), PadHost {
     }
 
     override fun onDestroy() {
+        com.hayeco.flipspaces.spatial.PhoneScreenOff.detach(phoneDarkener)
+        if (isFinishing && com.hayeco.flipspaces.spatial.PhoneScreenOff.isOn) {
+            com.hayeco.flipspaces.spatial.PhoneScreenOff.stop("the trackpad closed")
+        }
         com.hayeco.flipspaces.pcvr.PcVrSession.changed -= pcVrChanged
         com.hayeco.flipspaces.pointer.PointerSetupNeed.listeners -= pointerNeedChanged
         keySink.hide()
@@ -706,6 +711,42 @@ open class TrackpadActivity : Activity(), PadHost {
 
     /** Unreleased: a touch that only lit the dark phone panel does not also reach the trackpad. */
     private var swallowWakeTouch = false
+
+    /** Unreleased Screen off playback: a black cover over the trackpad (the display's power mode stays ON, so touches still wake it). */
+    private var phoneBlackout: View? = null
+    private var phoneBlackoutShown = false
+    private val phoneDarkener: (Boolean) -> Unit = { dark -> setPhoneBlackout(dark) }
+
+    /**
+     * Unreleased (v1.9.8-starv-view.10): blacks the phone while Screen off playback runs without turning the display's
+     * power mode off (SurfaceControl's power off also stopped touch input on SO-53B). The trackpad is hidden so it stops
+     * drawing, the window brightness drops to its lowest; a touch still reaches [dispatchTouchEvent] and wakes it.
+     */
+    private fun setPhoneBlackout(dark: Boolean) {
+        if (isDestroyed) return
+        val overlay = phoneBlackout ?: View(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = View.GONE
+        }.also {
+            addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            phoneBlackout = it
+        }
+        if (phoneBlackoutShown == dark) return
+        phoneBlackoutShown = dark
+        overlay.visibility = if (dark) View.VISIBLE else View.GONE
+        // The activity still receives touches; only the trackpad's drawing stops while the screen is black.
+        frame.visibility = if (dark) View.INVISIBLE else View.VISIBLE
+        val attrs = window.attributes
+        val want = if (dark) 0f else -1f
+        if (attrs.screenBrightness != want) {
+            attrs.screenBrightness = want
+            window.attributes = attrs
+        }
+        Log.i(TAG, "phone screen blackout ${if (dark) "on" else "off"}")
+    }
 
     // While PC VR is on the glasses its card takes every touch, so nothing moves the Space's pointer underneath.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
