@@ -92,12 +92,12 @@
     <string name="whats_new_netflix_aura_title">Netflix работает на XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Откройте его из лаунчера. Он откроется рядом с другими окнами в режиме Steady или заполнит экран очков. Чтобы нажимать внутри него, включите службу указателя Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Проверено на XREAL Aura с Galaxy Z Flip 7. Disney+, Plex, мышь, другие телефоны и очки не проверялись.</string>
-    <string name="whats_new_wallpaper_saved_title">Обои готовы после перезапуска</string>
+    <string name="whats_new_wallpaper_saved_title">Обои должны быть готовы после перезапуска</string>
     <string name="whats_new_wallpaper_saved_body">Сцена, которую телефон создаёт дольше 3 секунд, сохраняется. В следующий раз она загружается, а не создаётся заново.</string>
-    <string name="whats_new_wallpaper_saved_tried">Об этом просил тестировщик с VITURE Luma и Galaxy S20. На телефоне ещё не проверено.</string>
+    <string name="whats_new_wallpaper_saved_tried">Об этом просил тестировщик с VITURE Luma и Galaxy S20. На телефоне ещё не подтверждено.</string>
     <string name="whats_new_launcher_jump_title">Приложения в лаунчере больше не должны скакать в размере</string>
     <string name="whats_new_launcher_jump_body">Когда курсор стоял между двумя приложениями, они по очереди росли и уменьшались. Теперь одно удерживает курсор, пока вы явно не перейдёте к другому.</string>
-    <string name="whats_new_launcher_jump_tried">Заметил тестировщик с VITURE Luma и Galaxy S20. На очках ещё не проверено.</string>
+    <string name="whats_new_launcher_jump_tried">Заметил тестировщик с VITURE Luma и Galaxy S20. На очках ещё не подтверждено.</string>
     <string name="whats_new_plug_in_stick_title">Окна больше не должны прилипать к голове после подключения</string>
     <string name="whats_new_plug_in_stick_body">Теперь Pocket XR ждёт 5 секунд, прежде чем связаться с очками XREAL: слишком ранняя связь могла оставить окна привязанными к голове.</string>
     <string name="whats_new_plug_in_stick_tried">Работало в тестовых сборках на XREAL Aura с Galaxy Z Flip 7. На XREAL One не проверялось.</string>

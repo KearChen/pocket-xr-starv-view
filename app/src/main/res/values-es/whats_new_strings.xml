@@ -92,12 +92,12 @@
     <string name="whats_new_netflix_aura_title">Netflix se ve en las XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Ábrelo desde el launcher. Se abre junto a tus otras ventanas en modo Steady o llena la pantalla de las gafas. Para pulsar dentro de él, activa el servicio de puntero de Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Probado en unas XREAL Aura con un Galaxy Z Flip 7. No se han probado Disney+, Plex, un ratón ni otros teléfonos y gafas.</string>
-    <string name="whats_new_wallpaper_saved_title">Los fondos están listos tras reiniciar</string>
+    <string name="whats_new_wallpaper_saved_title">Los fondos deberían estar listos tras reiniciar</string>
     <string name="whats_new_wallpaper_saved_body">Una escena que tu teléfono tarda más de 3 segundos en crear se guarda. La próxima vez se carga en lugar de crearse de nuevo.</string>
-    <string name="whats_new_wallpaper_saved_tried">Pedido por un tester con VITURE Luma y un Galaxy S20. Aún no se ha probado en un teléfono.</string>
+    <string name="whats_new_wallpaper_saved_tried">Pedido por un tester con VITURE Luma y un Galaxy S20. Aún no se ha confirmado en un teléfono.</string>
     <string name="whats_new_launcher_jump_title">Las apps del launcher ya no deberían cambiar de tamaño a saltos</string>
     <string name="whats_new_launcher_jump_body">Con el cursor entre dos apps, crecían y encogían por turnos. Ahora una conserva el cursor hasta que pasas claramente a la siguiente.</string>
-    <string name="whats_new_launcher_jump_tried">Visto por un tester con VITURE Luma y un Galaxy S20. Aún no se ha probado en unas gafas.</string>
+    <string name="whats_new_launcher_jump_tried">Visto por un tester con VITURE Luma y un Galaxy S20. Aún no se ha confirmado en unas gafas.</string>
     <string name="whats_new_plug_in_stick_title">Las ventanas ya no deberían quedarse pegadas a tu cabeza al conectar</string>
     <string name="whats_new_plug_in_stick_body">Pocket XR espera ahora 5 segundos antes de comunicarse con las gafas XREAL, porque hacerlo demasiado pronto podía dejar las ventanas pegadas a tu cabeza.</string>
     <string name="whats_new_plug_in_stick_tried">Funcionó en versiones de prueba en unas XREAL Aura con un Galaxy Z Flip 7. No se ha probado en unas XREAL One.</string>

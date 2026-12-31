@@ -92,12 +92,12 @@
     <string name="whats_new_netflix_aura_title">Netflix fonctionne sur les XREAL Aura</string>
     <string name="whats_new_netflix_aura_body">Ouvrez-le depuis le lanceur. Il s\'ouvre à côté de vos autres fenêtres en mode Steady, ou remplit l\'écran des lunettes. Pour appuyer dedans, activez le service de pointeur Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Essayé sur des XREAL Aura avec un Galaxy Z Flip 7. Disney+, Plex, une souris et d\'autres téléphones et lunettes n\'ont pas été essayés.</string>
-    <string name="whats_new_wallpaper_saved_title">Les fonds sont prêts après un redémarrage</string>
+    <string name="whats_new_wallpaper_saved_title">Les fonds devraient être prêts après un redémarrage</string>
     <string name="whats_new_wallpaper_saved_body">Une scène que votre téléphone met plus de 3 secondes à créer est enregistrée. La fois suivante, elle est relue au lieu d\'être recréée.</string>
-    <string name="whats_new_wallpaper_saved_tried">Demandé par un testeur avec des VITURE Luma et un Galaxy S20. Pas encore essayé sur un téléphone.</string>
+    <string name="whats_new_wallpaper_saved_tried">Demandé par un testeur avec des VITURE Luma et un Galaxy S20. Pas encore confirmé sur un téléphone.</string>
     <string name="whats_new_launcher_jump_title">Les apps du lanceur ne devraient plus changer de taille par à-coups</string>
     <string name="whats_new_launcher_jump_body">Un curseur posé entre deux apps les faisait grandir et rétrécir tour à tour. L\'une garde maintenant le curseur jusqu\'à ce que vous passiez nettement à la suivante.</string>
-    <string name="whats_new_launcher_jump_tried">Vu par un testeur avec des VITURE Luma et un Galaxy S20. Pas encore essayé sur des lunettes.</string>
+    <string name="whats_new_launcher_jump_tried">Vu par un testeur avec des VITURE Luma et un Galaxy S20. Pas encore confirmé sur des lunettes.</string>
     <string name="whats_new_plug_in_stick_title">Les fenêtres ne devraient plus rester collées à votre tête après le branchement</string>
     <string name="whats_new_plug_in_stick_body">Pocket XR attend maintenant 5 secondes avant de communiquer avec les lunettes XREAL, car le faire trop tôt pouvait laisser les fenêtres collées à votre tête.</string>
     <string name="whats_new_plug_in_stick_tried">A fonctionné dans des versions de test sur des XREAL Aura avec un Galaxy Z Flip 7. Pas essayé sur des XREAL One.</string>
