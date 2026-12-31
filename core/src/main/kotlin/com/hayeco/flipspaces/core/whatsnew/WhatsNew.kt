@@ -132,8 +132,8 @@ object WhatsNew {
             "1.9.12",
             listOf(
                 Note(Topic.NETFLIX_AURA, Kind.NEW, Tried.ON_GLASSES),
-                Note(Topic.WALLPAPER_SAVED, Kind.BETTER, Tried.ON_GLASSES),
-                Note(Topic.LAUNCHER_JUMP, Kind.FIXED, Tried.ON_GLASSES),
+                Note(Topic.WALLPAPER_SAVED, Kind.BETTER, Tried.NOT_YET),
+                Note(Topic.LAUNCHER_JUMP, Kind.FIXED, Tried.NOT_YET),
                 Note(Topic.PLUG_IN_STICK, Kind.FIXED, Tried.ON_GLASSES),
                 Note(Topic.STEADY_SOUND, Kind.BETTER, Tried.ON_GLASSES),
             ),
