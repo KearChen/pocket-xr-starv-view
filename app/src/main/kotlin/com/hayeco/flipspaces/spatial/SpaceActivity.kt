@@ -914,7 +914,11 @@ class SpaceActivity : Activity() {
                         }
                     } else if (mine != null && (filmSeen || ++filmMisses >= 3)) {
                         filmGone("it has no task left on display $openedOn")
-                        if (SpaceSession.steadyForFilm && SpaceSession.wideFor == null) leaveSteadyForFilm("${film.label} closed")
+                        if (SpaceSession.steadyHint && GlassesDisplayControl.steadyActive) {
+                            SpaceSession.steadyHint = false
+                            Log.i(MODE_TAG, "Steady mode, which came on for ${film.label}, stays on until the user turns it off")
+                            renderer.say(getString(com.hayeco.flipspaces.R.string.film_steady_stays, getString(com.hayeco.flipspaces.R.string.pad_steady_mode)), FILM_SAY_MS, middle = true)
+                        }
                         return@post
                     }
                     main.removeCallbacks(this)
@@ -967,7 +971,14 @@ class SpaceActivity : Activity() {
         SpaceSession.steadyFilmSeenMs = SystemClock.elapsedRealtime()
         Log.i(MODE_TAG, "${w.app.label}, $since ms after Steady mode was wanted for it: $next (Ultrawide ${if (ultrawide) "up" else "not up"}, panel service and pointer ${if (ready) "ready" else "not ready"})")
         when (next) {
-            com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.OPEN -> renderer.openProtectedBeside(w.app)
+            com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.OPEN -> {
+                if (SpaceSession.steadyForFilm) {
+                    steadyIsForFilm(false)
+                    SpaceStore(this).steadyRemembered = true
+                    SpaceSession.steadyHint = true
+                }
+                renderer.openProtectedBeside(w.app)
+            }
             com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.FULL_SCREEN -> {
                 SpaceSession.filmSteadyRefused = !ultrawide
                 // Through 2D, whatever the glasses show now, so that the view's own 3D is asked for again after the app.
@@ -977,7 +988,7 @@ class SpaceActivity : Activity() {
         }
     }
 
-    /** Looked at with the Space's settings: Steady mode that came on for a protected app goes off once the app is gone. */
+    /** Looked at with the Space's settings: Steady mode that came on for a protected app that did not open in it goes off. */
     internal fun checkSteadyForFilm() {
         if (!SpaceSession.steadyForFilm) return
         val now = SystemClock.elapsedRealtime()

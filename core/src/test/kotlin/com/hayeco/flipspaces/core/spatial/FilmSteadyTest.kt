@@ -38,7 +38,7 @@ class FilmSteadyTest {
 
     @Test fun longAfterItIsNotOpenedAtAll() = assertEquals(Wait.DROP, wait(61_000, ultrawide = true, active = true))
 
-    @Test fun steadyModeGoesWithTheApp() {
+    @Test fun steadyModeThatWasNeverUsedGoes() {
         assertEquals(After.STAY, FilmSteady.after(open = true, active = true, changing = false, awayMs = 0))
         assertEquals(After.STAY, FilmSteady.after(open = false, active = true, changing = false, awayMs = 1_000))
         assertEquals(After.STAY, FilmSteady.after(open = false, active = true, changing = true, awayMs = 9_000))

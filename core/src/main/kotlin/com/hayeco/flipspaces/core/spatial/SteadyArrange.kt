@@ -35,7 +35,14 @@ object SteadyArrange {
      * keep a screen's shape in the middle of their wide cells, and 1 or less between more (Mike, 31 December 2026: "when i
      * added added more apps, the spacing gaps didnt stay gapped the same").
      */
-    fun gapDeg(gapShare: Float): Float = PanelPlacement.GAP_DEG * clampGap(gapShare) / GAP_SHARE
+    fun gapDeg(gapShare: Float): Float = GAP_DEG * clampGap(gapShare) / GAP_SHARE
+
+    /**
+     * At the setting's default. The Space's own 2 degrees is too little here: the log had two windows 2.0 degrees apart when
+     * they were seen as touching (Mike, 31 December 2026), the focused one's glow taking 0.7 of it. 4 was the gap before a
+     * film's window in the builds where it was seen as one.
+     */
+    const val GAP_DEG = 4f
 
     /** A wide Screen gap never takes more than this of the row's narrowest cell, so many windows stay usable. */
     private const val GAP_MOST = 0.35f

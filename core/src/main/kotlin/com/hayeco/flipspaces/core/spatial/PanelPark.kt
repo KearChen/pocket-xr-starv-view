@@ -4,7 +4,7 @@ package com.hayeco.flipspaces.core.spatial
  * Windows kept through a change of the glasses' view. Turning Steady mode or 3D on or off takes the glasses' display away
  * for a moment, and the Space with it. The windows' displays went too, so each app's screen was ended and started again,
  * twice when Steady mode comes on for a film alone ([FilmSteady]): a video lost its place (Mike's Flip 7 logs, December
- * 2026). Their displays now wait, with no picture, for the Space that comes back.
+ * 2026). Their displays now wait, still on, for the Space that comes back.
  */
 class PanelPark {
     /** The display [displayId] of the window [panelId], left at [sinceMs] on the panel service's connection [generation]. */

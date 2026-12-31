@@ -21,4 +21,5 @@
     <string name="film_opening">%1$s si apre accanto alle tue finestre. L\'immagine si oscura per un momento.</string>
     <string name="film_space_back">Ritorno al tuo Space. L\'immagine si oscura per un momento.</string>
     <string name="film_prompt_phone">Google chiede di un accesso. La domanda è sul telefono.</string>
+    <string name="film_steady_stays">%1$s è ancora attiva. Premi %1$s sul trackpad per tornare al tuo Space.</string>
 </resources>

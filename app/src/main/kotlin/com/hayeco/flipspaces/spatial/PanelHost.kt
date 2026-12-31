@@ -623,12 +623,33 @@ object PanelHost {
     /** Windows' displays waiting for the Space to come back from a change of the glasses' view ([PanelPark]). */
     private val park = com.hayeco.flipspaces.core.spatial.PanelPark()
 
-    /** The display of the window [panelId] waits, with no picture, for the next Space. Any thread. */
-    fun parkDisplay(panelId: Int, activityName: String, displayId: Int) {
+    /** What the waiting displays draw into, thrown away as it comes, by display. */
+    private val standIns = java.util.concurrent.ConcurrentHashMap<Int, android.media.ImageReader>()
+
+    /**
+     * A display with no surface is off to Android, which put the window's app to sleep until the Space was back (YouTube on
+     * Mike's Flip 7, 31 December 2026: stopped for 2 to 3 seconds at each change). So it draws where nobody looks.
+     */
+    private fun standIn(displayId: Int, width: Int, height: Int): Surface? = runCatching {
+        val reader = android.media.ImageReader.newInstance(width, height, android.graphics.ImageFormat.PRIVATE, 3, android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
+        reader.setOnImageAvailableListener({ r -> runCatching { r.acquireLatestImage()?.close() } }, main)
+        standIns.put(displayId, reader)?.close()
+        reader.surface
+    }.onFailure { Log.w(PANEL_TAG, "display $displayId sleeps while it waits: ${it.message}") }.getOrNull()
+
+    private fun closeStandIn(displayId: Int) {
+        val reader = standIns.remove(displayId) ?: return
+        main.post { reader.close() }
+    }
+
+    /** The display of the window [panelId] waits, seen by nobody but still on, for the next Space. Any thread. */
+    fun parkDisplay(panelId: Int, activityName: String, displayId: Int, width: Int, height: Int) {
         val now = android.os.SystemClock.uptimeMillis()
         park.park(com.hayeco.flipspaces.core.spatial.PanelPark.Parked(panelId, activityName, displayId, generation, now))?.let { release(it) }
         Log.i(PANEL_TAG, "panel $panelId: display $displayId waits for the Space to come back, its app still open")
-        clearSurface(displayId) { err -> if (err != null) Log.w(PANEL_TAG, "display $displayId not paused: $err") }
+        val surface = standIn(displayId, width, height)
+        val waits: (String?) -> Unit = { err -> if (err != null) Log.w(PANEL_TAG, "display $displayId not set to wait: $err") }
+        if (surface != null) setSurface(displayId, surface, waits) else clearSurface(displayId, waits)
         main.postDelayed({
             park.left(android.os.SystemClock.uptimeMillis()).forEach {
                 Log.i(PANEL_TAG, "display $it: no window came back for it")
@@ -650,6 +671,7 @@ object PanelHost {
                 if (tasksOn(h, listOf(displayId)).isNullOrEmpty()) "no app left on it"
                 else h.resizeDisplay(displayId, width, height, dpi) ?: h.setDisplaySurface(displayId, surface)
             }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            if (error == null) closeStandIn(displayId)
             done(error, gen)
         }
     }
@@ -675,12 +697,14 @@ object PanelHost {
         val h = host
         calls.execute {
             if (h == null) {
+                closeStandIn(displayId)
                 Log.i(PANEL_TAG, "release display $displayId: no service, already gone")
                 return@execute
             }
             runCatching { h.releaseDisplay(displayId) }
                 .onSuccess { Log.i(PANEL_TAG, "released display $displayId") }
                 .onFailure { Log.w(PANEL_TAG, "release display $displayId failed: ${it.javaClass.simpleName}: ${it.message}") }
+            closeStandIn(displayId)
         }
     }
 

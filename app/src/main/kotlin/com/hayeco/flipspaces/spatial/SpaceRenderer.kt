@@ -5706,7 +5706,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             for (p in panels.values.toList()) {
                 val id = p.displayId ?: continue
                 if (!p.panel.isApp || p.panel.packageName == context.packageName || p.handingOff || p.moving || p.removed || id !in openDisplays) continue
-                PanelHost.parkDisplay(p.panel.id, p.panel.activityName, id)
+                PanelHost.parkDisplay(p.panel.id, p.panel.activityName, id, p.width, p.height)
                 openDisplays -= id
             }
         }.onFailure { Log.w(PANEL_TAG, "windows not kept through the change: ${it.javaClass.simpleName}: ${it.message}") }
@@ -7067,6 +7067,9 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     /** Settings' Screen gap for Steady mode ([com.hayeco.flipspaces.core.spatial.SteadyArrange.clampGap]), read again on [SpaceCommand.SettingsChanged]. */
     private var steadyGap = store.steadyScreenGap
 
+    /** When (frame clock) the arranged windows' places are logged, 0 for not. */
+    private var steadyLogMs = 0L
+
     /** The Screen gap changed in Steady mode: the windows are arranged again around [steadyCentre]. */
     private var steadyRearrange = false
 
@@ -7080,6 +7083,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
      */
     private fun steadyWindows() {
         val saved = store.steadyLayout
+        // Where the windows really are a moment after they were arranged: "touching" could not be told from the log before.
+        if (steadyLogMs in 1..frameClockMs) {
+            steadyLogMs = 0L
+            Log.i(PANEL_TAG, "Steady mode, a moment later: " + layout.panels.joinToString { "%s at %.1f deg, %.1f by %.1f deg".format(java.util.Locale.ROOT, it.label, it.yawDeg, it.widthDeg, it.heightDeg) })
+        }
         // A film's window takes the right half of the canvas, or gives it back: the windows move along for it.
         val film = ultrawide && SpaceSession.filmBeside != null
         if (film != steadyFilm || film && SpaceSession.filmOpened != steadyFilmOpened) {
@@ -7128,6 +7136,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             steadyArrangedGap = steadyGap
             steadyCount = layout.panels.size
+            steadyLogMs = frameClockMs + STEADY_LOG_MS
             Log.i(PANEL_TAG, "Steady mode: $steadyCount windows arranged on the canvas${if (gapOnly) " again" else ""}, screen gap %.2f, gaps ${layout.panels.zipWithNext { a, b -> "%.1f".format(java.util.Locale.ROOT, com.hayeco.flipspaces.core.spatial.wrapDegrees(b.yawDeg - a.yawDeg) - (a.widthDeg + b.widthDeg) / 2f) }} deg".format(java.util.Locale.ROOT, steadyGap))
         } else if (saved != null && (GlassesDisplayControl.ultrawideRead == 0 || (GlassesDisplayControl.ultrawideRead == null && !StereoLayout.isSbsMode(viewport.surfaceWidth, viewport.surfaceHeight)))) {
             setLayout(com.hayeco.flipspaces.core.spatial.SteadyArrange.restored(layout, com.hayeco.flipspaces.core.spatial.LayoutCodec.decode(saved)), commit = true)
@@ -7698,6 +7707,7 @@ private const val RIM_PER_M = 0.0007f
 /** 0.5.69: the focused window's glow, metres wide per metre away (about 0.7 deg), and its strength. */
 private const val HALO_PER_M = 0.012f
 private const val HALO_ALPHA = 0.32f
+private const val STEADY_LOG_MS = 1_500L
 
 /** 0.5.75: the grab band's frame line, metres wide per metre away (about 3 of the glasses' pixels), and its spot's size. */
 private const val FRAME_LINE_PER_M = 0.001f

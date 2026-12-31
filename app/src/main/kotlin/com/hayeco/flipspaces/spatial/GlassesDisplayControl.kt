@@ -488,6 +488,7 @@ object GlassesDisplayControl {
         // Steady mode that came on for a protected app is the user's own from here.
         SpaceSession.steadyForFilm = false
         SpaceStore(context).steadyForFilm = false
+        SpaceSession.steadyHint = false
         if (on) SpaceSession.filmSteadyRefused = false else SpaceSession.wideFor = null
         Log.i(TAG, "Steady mode ${if (on) "on" else "off"} by the user ($from): remembered for the next start")
         // 1.6.65: the user's own press tries the wide picture again from a fresh watch.

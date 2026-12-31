@@ -22,4 +22,5 @@
     <string name="film_opening">%1$s is opening beside your windows. The picture goes dark for a moment.</string>
     <string name="film_space_back">Going back to your Space. The picture goes dark for a moment.</string>
     <string name="film_prompt_phone">Google asks about a sign-in. The question is on your phone.</string>
+    <string name="film_steady_stays">%1$s is still on. Press %1$s on the trackpad to go back to your Space.</string>
 </resources>

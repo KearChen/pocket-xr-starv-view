@@ -3,8 +3,9 @@ package com.hayeco.flipspaces.core.spatial
 /**
  * An app that protects its video, opened from the normal Space (Mike, 31 December 2026: users "would expect the netflix
  * window to open in Space along with their other windows"). Android only shows such a picture on the glasses' own display,
- * which can sit beside the Space's windows in Steady mode alone ([FilmBeside]). So Steady mode comes on for the app and goes
- * off again when it closes. It is not the user's choice of Steady mode, so it is never remembered as that.
+ * which can sit beside the Space's windows in Steady mode alone ([FilmBeside]). So Steady mode comes on for the app. Once
+ * the app is open there it is the user's own: it stays when the app closes, until they press Steady mode, "so they arent
+ * shocked that the mode switched again" (Mike, the same day), and the next plug-in starts in it as after any other use.
  */
 object FilmSteady {
     /** What the choice depends on as the app is opened. */
@@ -39,8 +40,8 @@ object FilmSteady {
     enum class After { STAY, LEAVE, FORGET }
 
     /**
-     * Steady mode that came on for an app, with that app [open] or not for [awayMs]: left once the app is gone, forgotten
-     * when the glasses left it some other way.
+     * Steady mode that came on for an app which then never opened beside the windows, with that app [open] some other way or
+     * not for [awayMs]: left once the app is gone, forgotten when the glasses left it some other way.
      */
     fun after(open: Boolean, active: Boolean, changing: Boolean, awayMs: Long): After = when {
         open || changing || awayMs < AWAY_MS -> After.STAY

@@ -384,14 +384,19 @@ object SpaceSession {
     const val WIDE_WAIT_MS = 30_000L
 
     /**
-     * Steady mode came on by itself for a protected app opened from the normal Space, so it goes with the app
-     * ([com.hayeco.flipspaces.core.spatial.FilmSteady]). The user's own Steady mode key takes it over.
+     * Steady mode is coming on by itself for a protected app opened from the normal Space
+     * ([com.hayeco.flipspaces.core.spatial.FilmSteady]). Over once the app opens beside the windows, or with the user's own
+     * Steady mode key: Steady mode is then theirs. An app that did not open there takes it with it.
      */
     @Volatile var steadyForFilm = false
         internal set
 
     /** When (elapsedRealtime) the app [steadyForFilm] is on for was last there. */
     @Volatile var steadyFilmSeenMs = 0L
+        internal set
+
+    /** Steady mode came on by itself for [filmBeside]: once that closes, the user is told how to leave it. */
+    @Volatile var steadyHint = false
         internal set
 
     /** The wide picture did not come up for an app in this run, so the next one opens full screen at once. */

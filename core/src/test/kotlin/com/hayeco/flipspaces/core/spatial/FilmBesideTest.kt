@@ -55,7 +55,7 @@ class FilmBesideTest {
         val one = SpaceLayout().add("A", "a.b", "a.b.C")!!.first.panels[0]
         for ((viewW, viewH) in listOf(79f to 26f, 100f to 36f)) for (n in 1..5) {
             val gap = SteadyArrange.gapDeg(SteadyArrange.GAP_SHARE)
-            assertEquals(PanelPlacement.GAP_DEG, gap, 0f)
+            assertEquals(4f, gap, 0f)
             val row = FilmBeside.beside(SteadyArrange.arrange(SpaceLayout(panels = List(n) { one.copy(id = it + 1) }), 170f, 0f, viewW, viewH), 170f, viewW, 3840, gap).panels
             val edges = row.map { wrapDegrees(it.yawDeg - 170f).let { at -> at - it.widthDeg / 2f to at + it.widthDeg / 2f } }
             edges.zipWithNext { a, b -> assertEquals("$n windows", gap, wrapDegrees(b.first - a.second), 0.02f) }
