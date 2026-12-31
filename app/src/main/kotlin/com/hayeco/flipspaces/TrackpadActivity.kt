@@ -724,19 +724,23 @@ open class TrackpadActivity : Activity(), PadHost {
      */
     private fun setPhoneBlackout(dark: Boolean) {
         if (isDestroyed) return
-        val overlay = phoneBlackout ?: View(this).apply {
-            setBackgroundColor(android.graphics.Color.BLACK)
-            isClickable = false
-            isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            visibility = View.GONE
-        }.also {
-            addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            phoneBlackout = it
-        }
         if (phoneBlackoutShown == dark) return
         phoneBlackoutShown = dark
-        overlay.visibility = if (dark) View.VISIBLE else View.GONE
+        if (dark) {
+            // Add the cover only when the mode is first used: at startup the activity must stay untouched.
+            val overlay = phoneBlackout ?: View(this).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }.also {
+                addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                phoneBlackout = it
+            }
+            overlay.visibility = View.VISIBLE
+        } else {
+            phoneBlackout?.visibility = View.GONE
+        }
         // The activity still receives touches; only the trackpad's drawing stops while the screen is black.
         frame.visibility = if (dark) View.INVISIBLE else View.VISIBLE
         val attrs = window.attributes

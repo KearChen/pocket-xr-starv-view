@@ -61,6 +61,7 @@ class SaoBootAnimationView(
     private var startMs = 0L
     private var running = false
     private var finished = false
+    private var finishPosted = false
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null)
@@ -102,7 +103,13 @@ class SaoBootAnimationView(
         if (!running) return
         val elapsed = SystemClock.uptimeMillis() - startMs
         if (elapsed >= DURATION_MS) {
-            finish()
+            // Removing the view from inside onDraw (while ViewGroup is walking its children to build display
+            // lists) crashed on Android 13 with a null child in ViewGroup.dispatchGetDisplayList; remove it on
+            // the next loop turn instead.
+            if (!finishPosted) {
+                finishPosted = true
+                post { finish() }
+            }
             return
         }
         drawFrame(canvas, elapsed)

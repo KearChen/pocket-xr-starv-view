@@ -64,9 +64,9 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
 - **`PocketXR-StarvView-1.9.8.apk`**（79.68 MiB；上游 1.9.4–1.9.8 更新；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：手机全黑幕（保持触摸可唤醒，触摸亮 8 秒）、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `377`，minSdk 30 / targetSdk 36
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.8`，versionCode `378`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`D2FEDD60D36FF29C3CF897C1037789912A61E23C1EED853DDEB703694D99F8D3`
+- SHA-256：`4BCA5E272720CB8B349452C975E9288463227DE21DD582ED6752F25FE10E690C`
 
 安装：
 
@@ -414,6 +414,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
 - SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
+- 启动闪退修复（v1.9.8-starv-view.11）：v10 在索尼 SO-53B（Android 13）上启动约 2.6 秒后崩溃（`ViewGroup.dispatchGetDisplayList` 空指针）。根因是 `SaoBootAnimationView.onDraw` 到时长后直接调用 `finish()` → `removeView(boot)`，在 `ViewGroup` 遍历子视图生成显示列表的途中移除自身；现改为 `post { finish() }` 到下一轮消息循环再移除（`finishPosted` 防止重复投递）。同时 `TrackpadActivity.setPhoneBlackout` 改为只有真正进入熄屏时才创建并 `addContentView` 黑色遮罩，启动时不再往视图树里多挂一个 GONE 视图。已在 SO-53B 真机用 debug 版验证：启动 9 秒不崩、`PHONE_SCREEN` 广播后黑幕生效、`input tap` 触摸亮屏 8 秒并自动复黑，整链日志正常。
 - 熄屏播放触摸唤醒修复（v1.9.8-starv-view.10）：旧实现用 `SurfaceControl.setDisplayPowerMode(0)` 关内置屏电源，在索尼 SO-53B 上会同时断掉触摸输入，`TrackpadActivity.dispatchTouchEvent` 收不到触摸、`wakeTemporarily` 永不触发导致黑屏后无法唤醒。改为屏幕电源保持 ON：`PhoneScreenOff` 新增 `attach/detach` 监听，`set(true)` 通知已附加的 `TrackpadActivity` 显示全屏纯黑遮罩、隐藏 trackpad 绘制并把窗口 `screenBrightness` 设为 0；触摸仍会送达 `dispatchTouchEvent` 并唤醒 8 秒（隐藏黑幕、恢复默认亮度 `-1`、显示触控板），8 秒后重新盖黑；关闭模式 / 退出 Space / 拔眼镜 / Activity 销毁时恢复。无监听时（调试广播等）仍回退 `PanelHost.phonePanel` 旧路径；新增 Robolectric 单测 `PhoneScreenOffTest`（开黑幕、触摸亮 8 秒、亮屏期间触摸透传、8 秒后复黑、关模式恢复）
 - 截图（v1.9.8-starv-view.9）：`ControlCenter` 新增 `ControlItem.Screenshot` / `ControlCenterAction.TakeScreenshot`，标题栏键盘图标右侧增加取景框按钮，点击时先 `close()` 把控制中心排除在画面外；`SpaceCapture` 扩展为支持 `request()` 按需截图，复用 `GLES30.glReadPixels` 读回成品帧，通过 MediaStore 写入 `Pictures/Pocket XR/PocketXR_yyyyMMdd_HHmmss.png`（Android 10+ 无需存储权限），3D 左右分屏时裁出左眼，完成后经 `SpaceSession.screenshotSaved` 在眼镜底部显示「截图已保存到相册 / 截图失败」；保留 adb flag 调试截图（仍保存双眼）；补充 `ScreenshotTest` 与控制中心离线预览
 - 熄屏播放控制中心自动关闭（v1.9.8-starv-view.8）：`SpaceRenderer.controlPress` 处理 `TogglePhoneScreenOff` 时，若切换后 `PhoneScreenOff.isOn`（面板确实熄灭）则调用 `controls.close()` 收起控制中心，并记录 `Screen off mode on: Control Center closed`；关闭熄屏播放时保持控制中心打开
@@ -430,7 +431,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 小米 MIUI / HyperOS 默认把外接屏刷新率锁在 60 Hz，需按上文小米章节开启 120 Hz；索尼 Xperia 默认外接输出策略也会停在 60 Hz，需按索尼章节设置「优先刷新率」并重新插拔线缆。
 - 已在小米 25098PN5AC（Android 17）与索尼 SO-53B（Android 13）+ StarV View（XGG010C）上完成真机验证；其他机型 / 系统未测试。
 - 空间键盘中文输入的隐形输入法服务已在小米 17 Pro 上验证注册与绑定，离线词库也已在 APK 内通过单测与加载验证；但眼镜内候选条显示 / 点选和跨窗口提交尚未在 StarV View 上实拍验证；中文输入依赖面板服务的 Shizuku / root shell 权限切换默认输入法。
-- 熄屏播放是「手机全屏黑幕 + 窗口亮度 0 + 保持系统唤醒」，不是 Android 真正锁屏 / Doze，也不是物理关闭面板电源：显示驱动仍在刷新，省电幅度弱于真关屏（在索尼 SO-53B 上关面板电源会同时断掉触摸，所以必须保持电源 ON 才能触摸唤醒）。`PhoneScreenOffTest` 已覆盖黑幕 / 8 秒唤醒 / 复黑 / 透传 / 退出恢复，但本轮修复后尚未在 StarV View 眼镜和手机上实拍验证整链（当时手机 ADB 不可达）。
+- 熄屏播放是「手机全屏黑幕 + 窗口亮度 0 + 保持系统唤醒」，不是 Android 真正锁屏 / Doze，也不是物理关闭面板电源：显示驱动仍在刷新，省电幅度弱于真关屏（在索尼 SO-53B 上关面板电源会同时断掉触摸，所以必须保持电源 ON 才能触摸唤醒）。`PhoneScreenOffTest` 已覆盖黑幕 / 8 秒唤醒 / 复黑 / 透传 / 退出恢复；已在索尼 SO-53B 真机上用 debug 广播 `PHONE_SCREEN` 验证「黑幕 → 触摸亮 8 秒 → 8 秒后自动复黑」整链（未接眼镜，控制中心按钮在眼镜里的实际点击仍待接眼镜时确认）。
 - 固定屏幕模式已通过 `FixedModeTest`、`FixedModeHeadTrackerTest`（验证线程停止 / acquire 不重启 / 退出恢复）与 `ControlCenterShotsTest` 离线预览；测试时 StarV View 未连接，尚未在眼镜上实拍「窗口锁死 + 不再读取 IMU」的整链效果。
 - 截图功能已通过 `ScreenshotTest`（按钮布局 / 点击关闭控制中心）与 `ControlCenterShotsTest` 离线预览；测试时手机 ADB 未连接，尚未真机安装验证「按按钮 → 保存相册 → 底部提示」整链效果。
 
