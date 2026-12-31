@@ -778,7 +778,7 @@ class PanelHostService : IPanelHost.Stub() {
             if (!made.startsWith("failed")) {
                 Thread.sleep(SLIDE_SETTLE_MS)
                 elsewhere = layerElsewhere(displayId, pkg)
-                if (elsewhere == null && !notDrawn(displayId, pkg)) return made + if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}"
+                if (elsewhere == null && !notDrawn(displayId, pkg)) return made + othersBehind(displayId) + if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}"
             }
             tries += if (made.startsWith("failed")) made else "in it, but ${elsewhere ?: "not drawn"}; ${dropSlide(displayId)}"
             logW("film window slides, try ${tries.size}: ${tries.last()}")
@@ -794,6 +794,30 @@ class PanelHostService : IPanelHost.Stub() {
         }
         return "failed: ${tries.joinToString()}; the film is ${if (notDrawn(displayId, pkg)) "not drawn" else "drawn"} on its own"
     }
+
+    /**
+     * What stands between the Space and the film goes behind the Space. DeX opens the film in its Desk and brings the whole
+     * Desk forward for it, with any window left there: a Google sign-in question from an hour before came up over Steady
+     * mode's windows and stayed (Mike, 31 December 2026). Its task stays open, and its notification on the phone.
+     */
+    private fun othersBehind(displayId: Int): String = runCatching {
+        val space = holders[displayId] ?: return ""
+        val film = filmSlide[displayId]?.token ?: return ""
+        val spaceId = rootTaskInfo(space)?.let { taskField(it, "taskId") } ?: return ""
+        val front = rootTaskInfos(displayId).orEmpty().filterNotNull()
+        if (front.none { taskField(it, "taskId") == spaceId }) return ""
+        val over = front.takeWhile { taskField(it, "taskId") != spaceId }
+            .filter { taskField(it, "taskId") != filmSlide[displayId]?.id && taskField(it, "isVisible") as? Boolean != false }
+        if (over.isEmpty()) return ""
+        val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+        val reorder = method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }
+        reorder.invoke(wct, space, true)
+        reorder.invoke(wct, film, true)
+        keepInFront(wct, film)
+        method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+        filmSlide[displayId]?.leash?.takeIf { it.isValid }?.let { SurfaceControl.Transaction().setLayer(it, FILM_LAYER).apply() }
+        "; root task ${over.joinToString { "${taskField(it, "taskId")}" }} was over the Space and went behind it, z order now ${zOrder(displayId)}".also { logI("film window$it") }
+    }.getOrElse { "; windows over the Space not put behind it: ${describe(it)}".also { why -> logW("film window$why") } }
 
     /** True only when the film's window is within the display and SurfaceFlinger composes nothing of it, seen twice. */
     private fun notDrawn(displayId: Int, pkg: String): Boolean {
@@ -813,7 +837,7 @@ class PanelHostService : IPanelHost.Stub() {
     private fun mendSlide(displayId: Int, pkg: String): String {
         val slide = filmSlide[displayId] ?: return ""
         val elsewhere = layerElsewhere(displayId, pkg)
-        if (elsewhere == null && !notDrawn(displayId, pkg)) return ""
+        if (elsewhere == null && !notDrawn(displayId, pkg)) return othersBehind(displayId)
         val dropped = dropSlide(displayId)
         val again = slideDrawn(displayId, pkg, slide.dx)
         return "; ${elsewhere ?: "it was not drawn"} ($dropped), " + (if (again.startsWith("failed")) "${com.hayeco.flipspaces.core.spatial.FilmBeside.SLIDE_LOST}: " else "slides again: ") + again

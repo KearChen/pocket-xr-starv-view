@@ -82,9 +82,9 @@ object PanelHost {
     // 1.6.45: 18, removeTasks; and every service started since 1.2.3 had kept 17 though 1.6.16 to 1.6.44 added calls.
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
-    // Unreleased: 25, filmWindow, filmSlides and slideFilm (a protected app in a window beside the Space's, in Steady mode);
-    // 21 to 24 were test builds.
-    private const val SERVICE_VERSION = 25
+    // Unreleased: 26, filmWindow, filmSlides and slideFilm (a protected app in a window beside the Space's, in Steady mode);
+    // 21 to 25 were test builds.
+    private const val SERVICE_VERSION = 26
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
