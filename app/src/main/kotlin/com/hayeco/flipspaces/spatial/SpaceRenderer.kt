@@ -5216,7 +5216,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     private fun scrollHead(live: com.hayeco.flipspaces.core.spatial.Quat?, nowMs: Long) {
         val dtS = if (headScrollLastMs == 0L) 0f else (nowMs - headScrollLastMs) / 1000f
         headScrollLastMs = nowMs
-        val rel = if (!headScrollOn || live == null || !headScrollApplies() || pointer.busy || launcher.isOpen || controls.isOpen || immersive.active || filmHoldsScroll()) null
+        val rel = if (!headScrollOn || live == null || !HeadTracker.fresh || !headScrollApplies() || pointer.busy || launcher.isOpen || controls.isOpen || immersive.active || filmHoldsScroll()) null
         else if (ultrawide) canvasPose?.let { (it.conjugate() * live).normalized() }
         else follow.relative(live)
         if (rel == null) {
@@ -5240,6 +5240,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     private fun recentre() {
         headScroll.stop()
+        if (ultrawide && canvasPose != null && !HeadTracker.fresh) {
+            // The canvas hangs on the glasses' own anchor; the head's last pose says nothing now. The windows' middle comes
+            // to the canvas's and the canvas in front, with nothing taken from the head.
+            manualYaw = com.hayeco.flipspaces.core.spatial.wrapDegrees(manualYaw + com.hayeco.flipspaces.core.spatial.wrapDegrees(com.hayeco.flipspaces.core.spatial.RecentreContent.yaw(layout.panels, focusedPanelId, immersive.heroId.takeIf { immersive.active }) - gaze().first))
+            GlassesDisplayControl.recenter()
+            if (steadyFilm) steadyMove = true
+            pointer.centre()
+            Log.i(PANEL_TAG, "recentre: the glasses send no head movement, so only the canvas and the windows' middle come in front (view turned %.1f deg)".format(java.util.Locale.ROOT, manualYaw))
+            return
+        }
         // Unreleased (GlassesHold): while the glasses hold the windows, their own recenter brings the picture in front.
         if (GlassesDisplayControl.holdHeadLocked && !ultrawide) {
             GlassesDisplayControl.recenter()
@@ -7069,6 +7079,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
 
     /** When (frame clock) the arranged windows' places are logged, 0 for not. */
     private var steadyLogMs = 0L
+    private var steadyLoggedYaw = 0f
+    private var steadyLoggedMs = 0L
 
     /** The Screen gap changed in Steady mode: the windows are arranged again around [steadyCentre]. */
     private var steadyRearrange = false
@@ -7087,6 +7099,16 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (steadyLogMs in 1..frameClockMs) {
             steadyLogMs = 0L
             Log.i(PANEL_TAG, "Steady mode, a moment later: " + layout.panels.joinToString { "%s at %.1f deg, %.1f by %.1f deg".format(java.util.Locale.ROOT, it.label, it.yawDeg, it.widthDeg, it.heightDeg) })
+        }
+        // What moved the windows, when they are seen to move: once a second while Head scroll or a recentre turns the view.
+        if (ultrawide && kotlin.math.abs(manualYaw - steadyLoggedYaw) > 1f && frameClockMs - steadyLoggedMs > 1_000L) {
+            Log.i(PANEL_TAG, "Steady mode: the view turned from %.1f to %.1f deg, Head scroll %.1f deg/s, head %s; windows at %s".format(
+                java.util.Locale.ROOT, steadyLoggedYaw, manualYaw, headScroll.speedDegS,
+                if (HeadTracker.fresh) "sending" else "silent",
+                layout.panels.joinToString { "%.1f".format(java.util.Locale.ROOT, com.hayeco.flipspaces.core.spatial.wrapDegrees(it.yawDeg - gaze().first)) },
+            ))
+            steadyLoggedYaw = manualYaw
+            steadyLoggedMs = frameClockMs
         }
         // A film's window takes the right half of the canvas, or gives it back: the windows move along for it.
         val film = ultrawide && SpaceSession.filmBeside != null

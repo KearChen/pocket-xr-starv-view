@@ -33,6 +33,9 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   glasses while they were still starting up, and they then sent no head movement until they were plugged in again. It now
   waits 5 seconds first, so the windows follow your head for that long. On an Aura with a Galaxy Z Flip 7 all 5 plug-ins
   with a picture worked in test builds. Not tried on a One yet.
+- **Windows should no longer drift out of view when the glasses stop sending head movement.** Head scroll and Recentre used the
+  last head position they had. The glasses now also show a message to unplug them and plug them back in when they accept a
+  connection but send nothing. Why an XREAL Aura stopped isn't known. Not tried yet.
 - **3D on the XREAL Aura is asked for a little later after plugging in,** because the glasses could drop it or lose their
   picture when it came too soon. Expect it about 8 seconds after the picture. Tried in the same test builds.
 - **The phone says what to do when XREAL glasses get no picture.** Unplug them, wait 5 seconds, then plug them in again.
