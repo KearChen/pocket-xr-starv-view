@@ -767,6 +767,10 @@ class PanelHostService : IPanelHost.Stub() {
      * scroll"). Moving the task itself takes Android most of a second, so the task goes into a root task of this service's
      * own, whose layer it may move: only what is drawn slides, and the app never knows.
      */
+    // Its layer is put over the Space's here too ([FILM_LAYER]), not left to Android. Android gives a new root task its place
+    // among the layers only as a transition runs, and none does once the app is up: Netflix was in front in the task list
+    // and drawn behind the Space, gone a second after it opened (Mike, 31 December 2026). Android's own order, when it
+    // comes, has it in front as well ([keepInFront]).
     private class FilmSlide(val token: Any, val id: Int?, val leash: SurfaceControl, @Volatile var dx: Float)
     private val filmSlide = ConcurrentHashMap<Int, FilmSlide>()
 
@@ -901,10 +905,11 @@ class PanelHostService : IPanelHost.Stub() {
         }
         method(wct, "reorder") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, holder, true)
         keepInFront(wct, holder)
-        SurfaceControl.Transaction().setPosition(leash, dx, 0f).setVisibility(leash, true).setAlpha(leash, 1f).apply()
+        SurfaceControl.Transaction().setPosition(leash, dx, 0f).setLayer(leash, FILM_LAYER).setVisibility(leash, true).setAlpha(leash, 1f).apply()
         method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
         val until = SystemClock.uptimeMillis() + HOLD_WAIT_MS
         while (childTasks(holder).none { taskField(it, "taskId") == id } && SystemClock.uptimeMillis() < until) Thread.sleep(40)
+        SurfaceControl.Transaction().setLayer(leash, FILM_LAYER).apply()
         Thread.sleep(200)
         val now = childTasks(holder).firstOrNull { taskField(it, "taskId") == id }
         val space = holders[displayId]?.let { rootTaskInfo(it) }
@@ -950,7 +955,7 @@ class PanelHostService : IPanelHost.Stub() {
             val slide = filmSlide[displayId] ?: return@guard
             if (dx.isFinite()) slide.dx = dx
             val leash = slide.leash
-            if (leash.isValid && dx.isFinite()) SurfaceControl.Transaction().setPosition(leash, dx, 0f).apply()
+            if (leash.isValid && dx.isFinite()) SurfaceControl.Transaction().setPosition(leash, dx, 0f).setLayer(leash, FILM_LAYER).apply()
         }
     }
 
@@ -2010,6 +2015,7 @@ class PanelHostService : IPanelHost.Stub() {
         private val FILM_SETTLE_MS = longArrayOf(200L, 500L)
         const val HOLD_WAIT_MS = 2_000L
         /** Between a film window's changes and a look at what is drawn, and how often its slide is tried. */
+        private const val FILM_LAYER = 10_000
         private const val SLIDE_SETTLE_MS = 400L
         private const val SLIDE_TRIES = 3
         const val PHONE_DISPLAY = 0
