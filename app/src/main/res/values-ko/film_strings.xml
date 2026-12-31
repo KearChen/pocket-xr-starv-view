@@ -22,4 +22,5 @@
     <string name="film_space_back">Space로 돌아갑니다. 화면이 잠시 어두워집니다.</string>
     <string name="film_prompt_phone">Google에서 로그인을 확인하고 있습니다. 휴대전화 화면에서 확인하세요.</string>
     <string name="film_steady_stays">%1$s이(가) 켜져 있습니다. Space로 돌아가려면 트랙패드에서 %1$s을(를) 누르세요.</string>
+    <string name="glasses_sound_pause">화면이 바뀌는 동안 소리를 일시정지합니다</string>
 </resources>

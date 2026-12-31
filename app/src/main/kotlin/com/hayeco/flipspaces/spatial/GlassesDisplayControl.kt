@@ -475,6 +475,12 @@ object GlassesDisplayControl {
     /** The wide picture (3D or Ultrawide) was missed on this plug-in, or given up on in this run. */
     val wideMissed: Boolean get() = missedOnce || stereoGivenUp
 
+    /** A change of view is wanted and not done yet ([GlassesSoundHold]). */
+    val viewWanted: Boolean get() = steadyWant != null || stereoWant != null
+
+    /** The Space has been on the glasses' display for [ms]. */
+    fun backFor(ms: Long): Boolean = spaceUp && SystemClock.elapsedRealtime() - displayUpMs >= ms
+
     /** 1.4.3: a Steady mode change is under way. */
     val steadyChanging: Boolean get() = steadyWant != null
 
@@ -972,6 +978,12 @@ object GlassesDisplayControl {
                             else if (commands.spatialAnchor == 1 && !headTracking && auraOn()) Log.i(TAG, "Spatial Anchor left on: Head tracking is off, so the glasses' anchor holds the Space (6DoF)")
                         }
                         steadyWant?.let { on ->
+                            // Sound going to the glasses stops first; the change's own clocks start once it has.
+                            if (app?.let { GlassesSoundHold.mayChange(it) } == false) {
+                                steadyStartedMs = now
+                                if (lastPutBackMs != null) lastPutBackMs = now
+                                return@let
+                            }
                             val step = commands.steady(on, now, steadySixDof, steadyAppAnchor)
                             // 1.6.65: Ultrawide is watched until the glasses show it, as a 3D ask is.
                             if (on && step == com.hayeco.flipspaces.core.spatial.SteadyMode.Step.ULTRAWIDE_ON) notShown.sent(now, com.hayeco.flipspaces.core.spatial.StereoNotShown.Ask.ULTRAWIDE)
@@ -1089,6 +1101,7 @@ object GlassesDisplayControl {
                                     Log.i(TAG, "the glasses stayed in state $now3d after $STEREO_TRIES asks; not asking again until the view changes")
                                 }
                                 sbs && now < stereoNotBeforeMs -> Unit
+                                app?.let { GlassesSoundHold.mayChange(it) } == false -> Unit
                                 else -> if (commands.setStereo(sbs, now)) {
                                     stereoTries++
                                     stereoSentMs = now

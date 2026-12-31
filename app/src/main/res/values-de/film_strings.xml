@@ -22,4 +22,5 @@
     <string name="film_space_back">Zurück zu deinem Space. Das Bild wird kurz dunkel.</string>
     <string name="film_prompt_phone">Google fragt nach einer Anmeldung. Die Frage ist auf deinem Handy.</string>
     <string name="film_steady_stays">%1$s ist noch an. Tippe auf dem Trackpad auf %1$s, um zu deinem Space zurückzukehren.</string>
+    <string name="glasses_sound_pause">Der Ton pausiert, während die Ansicht wechselt</string>
 </resources>

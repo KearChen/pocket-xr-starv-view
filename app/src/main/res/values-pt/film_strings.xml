@@ -22,4 +22,5 @@
     <string name="film_space_back">Voltando ao seu Space. A imagem escurece por um momento.</string>
     <string name="film_prompt_phone">O Google pergunta sobre um login. A pergunta está no celular.</string>
     <string name="film_steady_stays">%1$s continua ligado. Toque em %1$s no trackpad para voltar ao seu Space.</string>
+    <string name="glasses_sound_pause">O som fica em pausa enquanto a visualização muda</string>
 </resources>

@@ -22,4 +22,5 @@
     <string name="film_space_back">Spaceに戻ります。画面が一瞬暗くなります。</string>
     <string name="film_prompt_phone">Google からログインの確認が届いています。スマホの画面で確認してください。</string>
     <string name="film_steady_stays">%1$sはオンのままです。Spaceに戻るには、トラックパッドの%1$sを押してください。</string>
+    <string name="glasses_sound_pause">表示の切り替え中は音声を一時停止します</string>
 </resources>

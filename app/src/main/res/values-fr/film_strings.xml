@@ -22,4 +22,5 @@
     <string name="film_space_back">Retour à ton Space. L\'image devient noire un instant.</string>
     <string name="film_prompt_phone">Google vous interroge sur une connexion. La question est sur votre téléphone.</string>
     <string name="film_steady_stays">%1$s est toujours activé. Appuyez sur %1$s sur le pavé tactile pour revenir à votre Space.</string>
+    <string name="glasses_sound_pause">Le son est mis en pause pendant le changement de vue</string>
 </resources>

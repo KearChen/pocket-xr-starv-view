@@ -22,4 +22,5 @@
     <string name="film_space_back">Volviendo a tu Space. La imagen se oscurece un momento.</string>
     <string name="film_prompt_phone">Google pregunta por un inicio de sesión. La pregunta está en tu teléfono.</string>
     <string name="film_steady_stays">%1$s sigue activado. Pulsa %1$s en el panel táctil para volver a tu Space.</string>
+    <string name="glasses_sound_pause">El sonido se pausa mientras cambia la vista</string>
 </resources>

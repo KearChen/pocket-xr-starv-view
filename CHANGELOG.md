@@ -21,8 +21,10 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 - **Google's "Are you trying to sign in?" question should move to your phone's screen if it opens on the glasses.** Pocket XR
   never answers or closes it. Not tried on glasses yet.
 - **Apps in your windows should stay open when Steady mode or 3D turns on or off.** Android started them again each time, so
-  a video could lose its place. On a Galaxy Z Flip 7 YouTube stayed open. They should now also stay awake meanwhile, so a
-  video may play on. That part has not been tried yet.
+  a video could lose its place. On a Galaxy Z Flip 7 YouTube stayed open.
+- **Sound pauses for a few seconds while Steady mode or 3D turns on or off.** With YouTube playing through an XREAL Aura,
+  turning on Steady mode went wrong twice out of two: the glasses stopped sending head movement, then lost their picture.
+  With nothing playing it was fine. The sound should go on by itself afterwards. Not tried yet.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
   narrow between three. The gap is now easier to see too. Settings has the Screen gap as before. Not tried on glasses yet.
 - **The add-on installs from the phone while an app is full screen on the glasses.** Android's install page opened on the

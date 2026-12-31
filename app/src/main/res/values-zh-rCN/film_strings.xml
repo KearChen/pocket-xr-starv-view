@@ -22,4 +22,5 @@
     <string name="film_space_back">正在返回你的 Space。画面会短暂变黑。</string>
     <string name="film_prompt_phone">Google 正在询问一次登录。请在手机上查看。</string>
     <string name="film_steady_stays">%1$s仍处于开启状态。在触控板上按%1$s即可返回你的 Space。</string>
+    <string name="glasses_sound_pause">切换视图时会暂停声音</string>
 </resources>
