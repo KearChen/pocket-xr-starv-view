@@ -787,6 +787,27 @@ class PanelHostService : IPanelHost.Stub() {
     }
 
     /**
+     * [token]'s task no longer kept in front, before it moves to another root task. Android moves the task but leaves its
+     * layer behind while it is (Task.reparentSurfaceControl returns early when isAlwaysOnTop): Netflix was in our root task
+     * and drawn in DeX's Desk, so Head scroll moved the windows and not the film (Mike, 31 December 2026).
+     */
+    private fun letItMove(token: Any) {
+        runCatching {
+            val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+            method(wct, "setAlwaysOnTop") { it.parameterTypes.size == 2 && it.parameterTypes[1] == Boolean::class.javaPrimitiveType }.invoke(wct, token, false)
+            method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+        }.onFailure { logW("film window: its layer may stay behind as it moves: ${describe(it)}") }
+    }
+
+    /** Where the film's layer is when it is not in the root task that slides, from SurfaceFlinger; null when it is, or can't be told. */
+    private fun layerElsewhere(displayId: Int, pkg: String): String? {
+        val slide = filmSlide[displayId]?.id ?: return null
+        val id = leafTask(displayId, pkg)?.let { taskField(it, "taskId") as? Int } ?: return null
+        val above = runCatching { SurfaceFlingerLayers.taskAbove(dumpsys("SurfaceFlinger"), id) }.getOrNull() ?: return null
+        return if (above == slide) null else "its layer is in ${if (above == SurfaceFlingerLayers.NO_TASK) "no task" else "task $above"}, not $slide"
+    }
+
+    /**
      * [makeSlide], and the picture looked at. Android said Netflix's task was in it and in front while the task's layer had
      * stayed where it was, behind the Space, so nothing was seen (Mike, 30 December 2026: "it immediately disappeared"). The
      * task had just opened, and a transition still running may put its layer back. Then it is taken out and tried again.
@@ -796,13 +817,23 @@ class PanelHostService : IPanelHost.Stub() {
         val tries = ArrayList<String>()
         repeat(SLIDE_TRIES) {
             val made = makeSlide(displayId, pkg, dx)
+            var elsewhere: String? = null
             if (!made.startsWith("failed")) {
                 Thread.sleep(SLIDE_SETTLE_MS)
-                if (!notDrawn(displayId, pkg)) return made + if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}"
+                elsewhere = layerElsewhere(displayId, pkg)
+                if (elsewhere == null && !notDrawn(displayId, pkg)) return made + if (tries.isEmpty()) "" else "; tries: ${tries.joinToString()}"
             }
-            tries += if (made.startsWith("failed")) made else "in it, but not drawn; ${dropSlide(displayId)}"
+            tries += if (made.startsWith("failed")) made else "in it, but ${elsewhere ?: "not drawn"}; ${dropSlide(displayId)}"
             logW("film window slides, try ${tries.size}: ${tries.last()}")
             Thread.sleep(SLIDE_SETTLE_MS * tries.size)
+        }
+        // On its own again, it is kept over the Space itself.
+        leafTask(displayId, pkg)?.let { field(it, "token") }?.let { token ->
+            runCatching {
+                val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
+                keepInFront(wct, token)
+                method(windowOrganizer, "applyTransaction") { it.parameterTypes.size == 1 }.invoke(windowOrganizer, wct)
+            }
         }
         return "failed: ${tries.joinToString()}; the film is ${if (notDrawn(displayId, pkg)) "not drawn" else "drawn"} on its own"
     }
@@ -824,10 +855,11 @@ class PanelHostService : IPanelHost.Stub() {
     /** The film, in its place for Android, is drawn too; else what came of putting that right. Empty when all is well. */
     private fun mendSlide(displayId: Int, pkg: String): String {
         val slide = filmSlide[displayId] ?: return ""
-        if (!notDrawn(displayId, pkg)) return ""
+        val elsewhere = layerElsewhere(displayId, pkg)
+        if (elsewhere == null && !notDrawn(displayId, pkg)) return ""
         val dropped = dropSlide(displayId)
         val again = slideDrawn(displayId, pkg, slide.dx)
-        return "; it was not drawn ($dropped), " + (if (again.startsWith("failed")) "${com.hayeco.flipspaces.core.spatial.FilmBeside.SLIDE_LOST}: " else "slides again: ") + again
+        return "; ${elsewhere ?: "it was not drawn"} ($dropped), " + (if (again.startsWith("failed")) "${com.hayeco.flipspaces.core.spatial.FilmBeside.SLIDE_LOST}: " else "slides again: ") + again
     }
 
     private val BOUNDS_NUMBERS = Regex("-?\\d+")
@@ -855,6 +887,7 @@ class PanelHostService : IPanelHost.Stub() {
         val slide = FilmSlide(holder, taskField(task, "taskId") as? Int, leash, dx)
         slide.id?.let { created += it }
         filmSlide[displayId] = slide
+        letItMove(token)
         val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
         // One line short of the display: a root task as large as it would count as covering the Space, which would then stop.
         method(wct, "setBounds") { it.parameterTypes.size == 2 && it.parameterTypes[1] == android.graphics.Rect::class.java }
@@ -985,6 +1018,7 @@ class PanelHostService : IPanelHost.Stub() {
             val token = field(task, "token") ?: error("its task has no token")
             val wct = Class.forName("android.window.WindowContainerTransaction").getConstructor().newInstance()
             val slide = filmSlide[displayId]?.token?.takeIf { root != null && it == field(root, "token") }
+            if (root != null && !inDesk && slide == null) letItMove(token)
             if (root != null && !inDesk && slide == null) {
                 method(wct, "reparent") { it.parameterTypes.size == 3 && it.parameterTypes[2] == Boolean::class.javaPrimitiveType }.invoke(wct, token, null, true)
             }

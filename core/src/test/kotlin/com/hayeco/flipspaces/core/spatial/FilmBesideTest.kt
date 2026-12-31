@@ -98,4 +98,30 @@ class FilmBesideTest {
         assertEquals(false, SurfaceFlingerLayers.composes(dump("SurfaceView[x]#2") + "buffer com.film.app/a.b#1\n", "com.film.app"))
         assertEquals(null, SurfaceFlingerLayers.composes("nothing", "com.film.app"))
     }
+
+    /** The Flip 7's dump of 31 December 2026: the task list had Netflix in root task 23656, its layer was in DeX's Desk. */
+    @Test
+    fun theTaskAFilmIsDrawnInIsReadFromTheLayerTree() {
+        val dump = """
+Layer [47556] Task=23655#47556
+Layer Hierarchy
+ ROOT
+ ├─ Display 668 name="Glasses"#47445 pid=5a0 uid=3e8  [flags(0x2)]
+ │  ├─ DefaultTaskDisplayArea_d668#47437 pid=5a0 uid=3e8  [flags(0x0)]
+ │  │  ├─ Task=23656(FlipSpaces Space)#47590 pid=5a0 uid=3e8  [flags(0x0)]
+ │  │  ├─ Task=23653(FlipSpaces Space)#47506 pid=5a0 uid=3e8  [flags(0x4000)]
+ │  │  │  └─ Task=23652#47501 pid=5a0 uid=3e8  [flags(0x0)]
+ │  │  ├─ Task=23650(Desk)#47457 pid=5a0 uid=3e8  [flags(0x0)]
+ │  │  │  └─ Task=23655#47556 pid=5a0 uid=3e8  [flags(0x0)]
+ │  │  │     ├─ Freeform Outline of Task=23655#47578 pid=996 uid=2748  [flags(0x0)]
+Offscreen Hierarchy
+ ROOT
+ ├─ Task=23631(FlipSpaces Space)#47069 pid=5a0 uid=3e8  [flags(0x1)]
+"""
+        assertEquals(23650, SurfaceFlingerLayers.taskAbove(dump, 23655))
+        assertEquals(23653, SurfaceFlingerLayers.taskAbove(dump, 23652))
+        assertEquals(SurfaceFlingerLayers.NO_TASK, SurfaceFlingerLayers.taskAbove(dump, 23656))
+        assertEquals("not drawn anywhere", null, SurfaceFlingerLayers.taskAbove(dump, 23631))
+        assertEquals(null, SurfaceFlingerLayers.taskAbove("nothing", 23655))
+    }
 }

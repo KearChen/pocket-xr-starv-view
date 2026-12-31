@@ -137,6 +137,34 @@ object SurfaceFlingerLayers {
         }
     }
 
+    /**
+     * The task whose layer holds task [taskId]'s in the dump's "Layer Hierarchy" (`│  └─ Task=23655#47556 pid=...`, three
+     * characters a level); [NO_TASK] when it is in none, null when the tree or the task is not there. Android's task list
+     * can name another one (Mike's Netflix, 31 December 2026).
+     */
+    fun taskAbove(dump: String, taskId: Int): Int? {
+        val above = ArrayList<Pair<Int, Int>>()
+        var inTree = false
+        for (line in dump.lineSequence()) {
+            if (!inTree) {
+                inTree = line.trim() == "Layer Hierarchy"
+                continue
+            }
+            // The next heading: the layers after it are drawn nowhere.
+            if (line.isNotEmpty() && line[0] != ' ') return null
+            val task = TREE_TASK.find(line) ?: continue
+            val depth = task.groupValues[1].length
+            val id = task.groupValues[2].toInt()
+            while (above.isNotEmpty() && above.last().first >= depth) above.removeAt(above.lastIndex)
+            if (id == taskId) return above.lastOrNull()?.second ?: NO_TASK
+            above += depth to id
+        }
+        return null
+    }
+
+    const val NO_TASK = -1
+    private val TREE_TASK = Regex("""^([ │]*[├└]─ )Task=(\d+)(?=[(#])""")
+
     /** 0.5.10: the HWC tables, else CompositionEngine's output lists; empty when the dump has neither. */
     fun composedLayers(dump: String): Map<String, List<String>> = hwcLayers(dump).ifEmpty { outputLayers(dump) }
 
