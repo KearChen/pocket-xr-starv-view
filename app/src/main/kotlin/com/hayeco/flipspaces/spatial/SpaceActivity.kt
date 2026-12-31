@@ -787,6 +787,7 @@ class SpaceActivity : Activity() {
         val box = if (filled) com.hayeco.flipspaces.core.spatial.FilmBeside.filled(canvasW, canvasH) else com.hayeco.flipspaces.core.spatial.FilmBeside.box(canvasW, canvasH)
         filmBox = box
         SpaceSession.filmPlace = null
+        SpaceSession.filmShift = 0f
         SpaceSession.filmFilled = filled
         filmSeen = false
         filmMisses = 0
@@ -794,7 +795,14 @@ class SpaceActivity : Activity() {
         SpaceSession.filmLeft = null
         SpaceSession.filmBeside = app
         SpaceSession.filmButtons = object : SpaceSession.FilmButtons {
-            override fun pointer(toFilm: Boolean) { main.post { filmPointer(toFilm) } }
+            override fun pointer(toFilm: Boolean, at: com.hayeco.flipspaces.core.pointer.Point?, then: List<com.hayeco.flipspaces.core.pointer.PointerSignal>) {
+                val turn = Runnable {
+                    filmPointer(toFilm, at)
+                    if (SpaceSession.filmHasPointer) then.forEach { com.hayeco.flipspaces.pointer.PointerHub.submit(it, com.hayeco.flipspaces.core.hands.HandProviderKind.TRACKPAD) }
+                }
+                // At once from the pointer session, which is on this thread: its next signal is the Space's already.
+                if (android.os.Looper.myLooper() == main.looper) turn.run() else main.post(turn)
+            }
             override fun fill() { main.post { fillWithFilm() } }
             override fun resize(bigger: Boolean) { main.post { filmResize(bigger) } }
             override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "Close on the trackpad") { main.post(filmCheck) } } } }
@@ -826,10 +834,14 @@ class SpaceActivity : Activity() {
         }
     }
 
-    /** The pointer to the app's window or back to the Space. */
-    private fun filmPointer(toFilm: Boolean) {
+    /** The pointer to the app's window or back to the Space, its cursor at [at] where it crossed the window's edge. */
+    private fun filmPointer(toFilm: Boolean, at: com.hayeco.flipspaces.core.pointer.Point? = null) {
         val film = SpaceSession.filmBeside ?: return
+        if (at != null && toFilm == SpaceSession.filmHasPointer) return
+        if (at != null) Log.i(MODE_TAG, "the cursor crossed ${if (toFilm) "into" else "out of"} ${film.label}'s window at ${at.x.toInt()},${at.y.toInt()} (${SpaceSession.filmNow})")
+        SpaceSession.pointerAt = at.takeIf { !toFilm }
         if (toFilm) {
+            com.hayeco.flipspaces.pointer.PointerHub.cursorOntoFilm(at)
             com.hayeco.flipspaces.pointer.MouseRoute.release(view)
             handPointerToDexWindow(film.packageName, film.label)
         } else {
@@ -859,6 +871,8 @@ class SpaceActivity : Activity() {
         SpaceSession.filmFilled = !SpaceSession.filmFilled
         Log.i(MODE_TAG, "${film.label}'s window ${if (SpaceSession.filmFilled) "fills the view" else "goes back beside the Space's"}")
         moveFilm(film)
+        // Over the Space's windows it is all there is to click.
+        if (SpaceSession.filmFilled && !SpaceSession.filmHasPointer) filmPointer(toFilm = true)
     }
 
     private fun moveFilm(film: com.hayeco.flipspaces.core.AppEntry) {

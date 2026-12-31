@@ -39,7 +39,7 @@ class FilmBesideTest {
             val arranged = SteadyArrange.arrange(layout, 170f, 0f, 100f, 36f)
             val beside = FilmBeside.beside(arranged, 170f, 100f, 3840)
             val right = beside.panels.maxOf { wrapDegrees(it.yawDeg - 170f) + it.widthDeg / 2f }
-            assertEquals(filmLeft - 1f, right, 0.01f)
+            assertEquals(filmLeft - FilmBeside.MIN_GAP_DEG, right, 0.01f)
             // Every window keeps its size and its place in the row.
             assertEquals(arranged.panels.map { it.widthDeg to it.heightDeg }, beside.panels.map { it.widthDeg to it.heightDeg })
             val back = FilmBeside.centred(beside, 170f)
@@ -47,6 +47,23 @@ class FilmBesideTest {
         }
         assertEquals(SpaceLayout(), FilmBeside.beside(SpaceLayout(), 0f, 100f, 3840))
         assertTrue(FilmBeside.launcherYaw(0f, 100f, 3840) in -30f..-25f)
+    }
+
+    @Test
+    fun theFilmGetsTheGapWindowsHave() {
+        val one = SpaceLayout().add("A", "a.b", "a.b.C")!!.first
+        val two = one.add("B", "a.c", "a.c.C")!!.first
+        val (a, b) = SteadyArrange.arrange(two, 0f, 0f, 100f, 36f).panels
+        val between = (b.yawDeg - b.widthDeg / 2f) - (a.yawDeg + a.widthDeg / 2f)
+        assertEquals(between.coerceAtMost(FilmBeside.MAX_GAP_DEG), FilmBeside.gapDeg(one, 100f, 36f, SteadyArrange.GAP_SHARE), 0.01f)
+        val arranged = SteadyArrange.arrange(one, 0f, 0f, 100f, 36f)
+        val gap = FilmBeside.gapDeg(arranged, 100f, 36f, SteadyArrange.GAP_SHARE)
+        val beside = FilmBeside.beside(arranged, 0f, 100f, 3840, gap).panels.single()
+        assertEquals(FilmBeside.leftEdgeDeg(100f, 3840) - gap, beside.yawDeg + beside.widthDeg / 2f, 0.01f)
+        for (n in 0..6) {
+            val l = SpaceLayout(panels = List(n) { one.panels[0].copy(id = it + 1) })
+            for (share in listOf(0f, 0.04f, 0.1f)) assertTrue(FilmBeside.gapDeg(l, 100f, 36f, share) in FilmBeside.MIN_GAP_DEG..FilmBeside.MAX_GAP_DEG)
+        }
     }
 
     @Test

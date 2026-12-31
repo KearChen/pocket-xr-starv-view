@@ -15,6 +15,9 @@ import kotlin.math.atan
 object FilmBeside {
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
         val width: Int get() = right - left
+
+        /** Slid [dx] pixels along the canvas. */
+        fun slid(dx: Float): Box = Math.round(dx).let { copy(left = left + it, right = right + it) }
     }
 
     /** How much of the canvas the glasses show at once: the Aura's 1920 pixels a line at size 1.2. */
@@ -84,9 +87,9 @@ object FilmBeside {
      * on [yawDeg]. Made to fit the view beside the app, a window lost almost half its width (Mike, 30 December 2026: "it
      * makes the youtube window next to it much smaller"); what is past the view is a turn of Head scroll away.
      */
-    fun beside(layout: SpaceLayout, yawDeg: Float, viewWDeg: Float, width: Int): SpaceLayout {
+    fun beside(layout: SpaceLayout, yawDeg: Float, viewWDeg: Float, width: Int, gapDeg: Float = MIN_GAP_DEG): SpaceLayout {
         val (_, right) = ends(layout, yawDeg) ?: return layout
-        return turned(layout, leftEdgeDeg(viewWDeg, width) - GAP_DEG - right)
+        return turned(layout, leftEdgeDeg(viewWDeg, width) - gapDeg - right)
     }
 
     /** The app gone: the windows as they are, their middle at [yawDeg] again. */
@@ -107,8 +110,21 @@ object FilmBeside {
     private fun turned(layout: SpaceLayout, deg: Float): SpaceLayout =
         layout.copy(panels = layout.panels.map { it.copy(yawDeg = wrapDegrees(it.yawDeg + deg)) })
 
-    /** Between the last window and the app. */
-    private const val GAP_DEG = 1f
+    /**
+     * The gap between the last window and the app: what Steady mode leaves between two windows of a row, the app counted as
+     * one more, at the Screen gap setting's [gapShare]. It was 1 degree, which looked like none (Mike, 31 December 2026:
+     * "didnt put space gap"). Never less than the Space keeps round a new window, nor so much that the window beside the
+     * app is pushed out of view.
+     */
+    fun gapDeg(layout: SpaceLayout, viewWDeg: Float, viewHDeg: Float, gapShare: Float): Float {
+        val one = layout.panels.firstOrNull() ?: return MIN_GAP_DEG
+        val row = SpaceLayout(panels = List(layout.panels.size + 1) { one.copy(id = it + 1) })
+        val (a, b) = SteadyArrange.arrange(row, 0f, 0f, viewWDeg, viewHDeg, gapShare).panels
+        return (b.yawDeg - b.widthDeg / 2f - a.yawDeg - a.widthDeg / 2f).coerceIn(MIN_GAP_DEG, MAX_GAP_DEG)
+    }
+
+    const val MIN_GAP_DEG = PanelPlacement.GAP_DEG
+    const val MAX_GAP_DEG = 4f
 
     /** Where the launcher opens meanwhile: the middle of all the canvas left of the app. */
     fun launcherYaw(yawDeg: Float, viewWDeg: Float, width: Int): Float = yawDeg + (leftEdgeDeg(viewWDeg, width) - viewWDeg / 2f) / 2f

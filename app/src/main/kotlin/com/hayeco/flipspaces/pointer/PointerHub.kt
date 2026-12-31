@@ -71,8 +71,19 @@ object PointerHub {
                 if (signal is PointerSignal.Down || (signal as? PointerSignal.ForHand)?.signal is PointerSignal.Down) report(FlipSpacesApp.text(R.string.sys_pointer_install_addon))
                 return@post
             }
-            s.onSignal(signal, source)
+            // Handed back to the Space while this waited: the cursor crossed out of the film's window.
+            if (SpaceSession.filmBeside != null && SpaceSession.routesToSpace) SpaceSession.submit(signal) else s.onSignal(signal, source)
         }
+    }
+
+    /** The add-on's cursor onto a film's window beside the Space's, at [at] or wherever it is over it. Main thread. */
+    fun cursorOntoFilm(at: com.hayeco.flipspaces.core.pointer.Point?) {
+        session?.cursorOntoFilm(at)
+    }
+
+    /** The film's window slid by [dx] pixels: its cursor goes along. Any thread. */
+    fun cursorSlides(dx: Float) {
+        main.post { if (SpaceSession.filmHasPointer) session?.cursorSlides(dx) }
     }
 
     fun handStatus(status: HandStatus?, source: HandProviderKind) {

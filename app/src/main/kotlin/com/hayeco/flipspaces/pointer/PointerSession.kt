@@ -28,6 +28,7 @@ import com.hayeco.flipspaces.core.pointer.PointerAction
 import com.hayeco.flipspaces.core.pointer.PointerController
 import com.hayeco.flipspaces.core.pointer.PointerSignal
 import com.hayeco.flipspaces.core.pointer.PressKind
+import com.hayeco.flipspaces.core.spatial.FilmCrossing
 import com.hayeco.flipspaces.core.windows.WindowChrome
 import com.hayeco.flipspaces.core.windows.WindowFrame
 import com.hayeco.flipspaces.core.windows.WindowLimits
@@ -117,6 +118,7 @@ class PointerSession(private val context: Context) {
      */
     private val hideIdleCursor = Runnable {
         val over = SpaceSession.protectedOver ?: SpaceSession.filmBeside?.packageName?.takeIf { it == SpaceSession.dexWindowOver } ?: return@Runnable
+        ringShown = false
         AddonLink.call(Unit) { it.cursor(OFF_SCREEN, OFF_SCREEN, -1, false) }
         Log.i(TAG, "Cursor hidden over $over: no pointer move for $CURSOR_IDLE_MS ms")
     }
@@ -196,6 +198,12 @@ class PointerSession(private val context: Context) {
             return
         }
         source = from
+        // The cursor is over the Space's own windows (the film slid from under it): what begins there is the Space's.
+        if (FilmCrossing.begins(signal) && leavesFilm(c)) {
+            SpaceSession.filmButtons?.pointer(false, c.cursor)
+            SpaceSession.submit(signal)
+            return
+        }
         val actions = c.handle(signal, SystemClock.uptimeMillis(), windows())
         if (quietCursor && movesCursor(signal)) quietCursor = false
         perform(if (quietCursor) actions.filterNot { it is PointerAction.Cursor } else actions)
@@ -203,6 +211,37 @@ class PointerSession(private val context: Context) {
             main.removeCallbacks(ticker)
             main.postDelayed(ticker, TICK_MS)
         }
+        if (FilmCrossing.moves(signal) && leavesFilm(c)) SpaceSession.filmButtons?.pointer(false, c.cursor)
+    }
+
+    /** The cursor is out of the film's window beside the Space's, with nothing held: the Space takes it on from there. */
+    private fun leavesFilm(c: PointerController): Boolean {
+        if (c.busy || !SpaceSession.filmHasPointer || SpaceSession.filmFilled || !SpaceSession.active) return false
+        return SpaceSession.filmNow?.let { FilmCrossing.leaves(c.cursor, it) } == true
+    }
+
+    /** The cursor over the film's window, at [at]; without it where it is, or the middle when it is not over the window. */
+    fun cursorOntoFilm(at: Point?) {
+        val c = controller ?: return
+        val film = SpaceSession.filmNow ?: return
+        val to = at ?: c.cursor.takeIf { FilmCrossing.enters(it, film) } ?: Point((film.left + film.right) / 2f, (film.top + film.bottom) / 2f)
+        if (c.place(to)) drawResting(c)
+    }
+
+    /** As the Space's own cursor held in the room goes along with its windows. A cursor hidden at rest stays hidden. */
+    fun cursorSlides(dx: Float) {
+        val c = controller ?: return
+        if (!c.place(c.cursor + Point(dx, 0f)) || !ringShown) return
+        AddonLink.call(Unit) { it.cursor(c.cursor.x, c.cursor.y, -1, false) }
+    }
+
+    private var ringShown = false
+
+    private fun drawResting(c: PointerController) {
+        ringShown = true
+        AddonLink.call(Unit) { it.cursor(c.cursor.x, c.cursor.y, -1, false) }
+        main.removeCallbacks(hideIdleCursor)
+        main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)
     }
 
     fun onHandStatus(status: HandStatus?, from: HandProviderKind) {
@@ -220,6 +259,7 @@ class PointerSession(private val context: Context) {
             if (film && (action is PointerAction.Preview || action is PointerAction.Commit)) continue
             when (action) {
                 is PointerAction.Cursor -> {
+                    ringShown = true
                     AddonLink.call(Unit) { it.cursor(action.at.x, action.at.y, action.hover?.zone?.ordinal ?: -1, action.pressed) }
                     main.removeCallbacks(hideIdleCursor)
                     if ((SpaceSession.protectedOver != null || SpaceSession.filmBeside != null) && !action.pressed) main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)

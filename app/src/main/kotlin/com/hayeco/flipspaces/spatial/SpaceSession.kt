@@ -394,6 +394,20 @@ object SpaceSession {
     @Volatile var filmPlace: com.hayeco.flipspaces.core.spatial.FilmBeside.Box? = null
         internal set
 
+    /** How far, pixels, [filmBeside]'s window is slid from [filmPlace] now. */
+    @Volatile var filmShift = 0f
+        internal set
+
+    /** Where [filmBeside]'s window is on the glasses now; null until it is up. */
+    val filmNow: com.hayeco.flipspaces.core.spatial.FilmBeside.Box? get() = filmPlace?.slid(filmShift)
+
+    /** [filmBeside]'s window has the pointer, not the Space. */
+    val filmHasPointer: Boolean get() = filmBeside?.packageName.let { it != null && it == dexWindowOver }
+
+    /** Where the cursor left [filmBeside]'s window, display pixels, for the Space to put its own; taken once. */
+    @Volatile var pointerAt: com.hayeco.flipspaces.core.pointer.Point? = null
+        internal set
+
     /** Counts the windows opened for [filmBeside]: the same app opened again is another window. */
     @Volatile var filmOpened = 0
         internal set
@@ -407,7 +421,7 @@ object SpaceSession {
         internal set
 
     /** The trackpad bar's buttons for [filmBeside], set by the Space; null without one. */
-    interface FilmButtons { fun pointer(toFilm: Boolean); fun fill(); fun resize(bigger: Boolean); fun close() }
+    interface FilmButtons { fun pointer(toFilm: Boolean, at: com.hayeco.flipspaces.core.pointer.Point? = null, then: List<PointerSignal> = emptyList()); fun fill(); fun resize(bigger: Boolean); fun close() }
     @Volatile var filmButtons: FilmButtons? = null
         internal set
 

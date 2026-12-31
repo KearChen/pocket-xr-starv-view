@@ -1503,9 +1503,23 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             incoming += s
         }
         val refreshNs = displayPeriodNs.takeIf { it > 0L } ?: (pacer.snapped() * 1e6).toLong()
+        cursorFromFilm(head)
+        var toFilm: MutableList<com.hayeco.flipspaces.core.pointer.PointerSignal>? = null
         for (s in moveSpreader.take(incoming, start, refreshNs)) {
+            // The cursor went over a film's window beside these: that window has it, and what comes after is for it.
+            val crossed = toFilm
+            if (crossed != null && com.hayeco.flipspaces.core.spatial.FilmCrossing.follows(s)) {
+                crossed += s
+                continue
+            }
+            if (com.hayeco.flipspaces.core.spatial.FilmCrossing.begins(s) && overFilm(head) != null) {
+                toFilm = mutableListOf(s)
+                continue
+            }
             apply(pointer.handle(s, head, layout, { id -> panels[id]?.let { it.width to it.height } ?: (1280 to 720) }, headAt))
+            if (com.hayeco.flipspaces.core.spatial.FilmCrossing.moves(s) && overFilm(head) != null) toFilm = mutableListOf()
         }
+        toFilm?.let { SpaceSession.filmButtons?.pointer(true, pointer.displayPixel(head), it) }
         // 0.5.0: a hand that left the camera lets go of what it held and its cursor goes.
         val handsSeen = SpaceSession.hands
         for (side in pointer.activeHands) if (handsSeen[side]?.present != true) apply(pointer.dropHand(side, head, layout))
@@ -4723,6 +4737,41 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     @Volatile private var filmSlides = FilmSlides.NOT_ASKED
     private var filmSlidFor = 0
     private var filmSlid = 0f
+        set(value) {
+            field = value
+            SpaceSession.filmShift = value
+        }
+
+    /** The film's window had the pointer at the last frame ([cursorFromFilm]). */
+    private var filmHadPointer = false
+
+    /**
+     * Where the Space's cursor is, when that is over a film's window beside the Space's ([com.hayeco.flipspaces.core.spatial.FilmCrossing]),
+     * with nothing held and nothing of the Space's open over it; null otherwise. A mouse keeps to the button: Android moves
+     * its own arrow over the film, from wherever it was last.
+     */
+    private fun overFilm(head: Quat): com.hayeco.flipspaces.core.pointer.Point? {
+        if (!ultrawide || SpaceSession.filmBeside == null || SpaceSession.filmFilled || SpaceSession.protectedOver != null) return null
+        if (pointer.busy || launcher.isOpen || controls.isOpen || !com.hayeco.flipspaces.pointer.PointerHub.connected.value) return null
+        if (com.hayeco.flipspaces.pointer.MouseRoute.leads()) return null
+        val film = SpaceSession.filmNow ?: return null
+        return pointer.displayPixel(head)?.takeIf { com.hayeco.flipspaces.core.spatial.FilmCrossing.enters(it, film) }
+    }
+
+    /** The pointer back from a film's window: the cursor goes on where it left it, or, by the button, just left of it. */
+    private fun cursorFromFilm(head: Quat) {
+        val has = SpaceSession.filmHasPointer
+        val had = filmHadPointer
+        filmHadPointer = has
+        if (has) return
+        val at = SpaceSession.pointerAt
+        SpaceSession.pointerAt = null
+        if (at != null) pointer.placeAt(at, head)
+        else if (had) overFilm(head)?.let { p ->
+            val left = SpaceSession.filmNow?.left ?: return
+            pointer.placeAt(p.copy(x = left - com.hayeco.flipspaces.core.spatial.FilmCrossing.BESIDE_PX), head)
+        }
+    }
 
     /** Each frame: a film's window slides on the canvas as the Space's windows beside it do, by Head scroll or the trackpad. */
     private fun slideFilm() {
@@ -4767,6 +4816,8 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 }
             }
             FilmSlides.READY -> if (kotlin.math.abs(to - filmSlid) >= 0.5f) {
+                // Cursor follows head off: the cursor stays on what it is over, the film's window as the Space's own.
+                if (SpaceSession.filmHasPointer && !pointer.cursorFollowsHead) com.hayeco.flipspaces.pointer.PointerHub.cursorSlides(to - filmSlid)
                 filmSlid = to
                 PanelHost.slideFilm(spaceDisplayId, to)
             }
@@ -7129,7 +7180,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             val (gazeYaw, pitch) = gaze()
             fun placed(l: com.hayeco.flipspaces.core.spatial.SpaceLayout, yaw: Float) =
-                if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.beside(l, yaw, viewW, viewport.surfaceWidth) else l
+                if (film) com.hayeco.flipspaces.core.spatial.FilmBeside.beside(l, yaw, viewW, viewport.surfaceWidth, com.hayeco.flipspaces.core.spatial.FilmBeside.gapDeg(l, viewW, frustum.verticalFovDeg, steadyGap)) else l
             // A film's window came, went or was asked for again: the same windows at the same size, moved along only.
             if (steadyMove && !steadyRearrange && saved != null && steadyCount == layout.panels.size) {
                 steadyMove = false
@@ -7182,6 +7233,11 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // 0.5.17: the touch ray reticle hides while the trackpad holds a window.
             if (pointer.heldPanelId != null) {
                 if (eyePass == 0) pointer.hoverSuspended = false
+                return
+            }
+            // Over a film's window beside the Space's the add-on draws the cursor: one at a time.
+            if (SpaceSession.filmHasPointer) {
+                if (eyePass == 0) pointer.hoverSuspended = true
                 return
             }
             // 0.5.32 (Mike: the dot always showing even when not used): auto hide, always or off (the Menu's Head cursor).
