@@ -5623,19 +5623,19 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             // 0.5.13: 60 Hz for the panel in focus (or the first), 30 Hz for the others.
             val rate = ThermalGuard.requestedFps(thermalStatus, focused = focusedPanelId == null || focusedPanelId == p.panel.id)
             val openDpi = p.dpi
-            PanelHost.open(p.panel.label, p.panel.packageName, p.panel.activityName, p.width, p.height, p.surface, attempt, rate, openDpi) { id, error, gen ->
+            val opened = opened@{ id: Int?, error: String?, gen: Int ->
                 if (id != null) askedRates[id] = rate
                 if (p.removed || p.state != PanelState.Opening(attempt)) {
                     // A panel closed or reset (service lost) meanwhile: its late display goes.
                     if (id != null) PanelHost.release(id)
-                    return@open
+                    return@opened
                 }
                 if (gen != generation) {
                     // The call ran on a newer connection than it was queued for: start it over there.
                     if (id != null) PanelHost.release(id)
                     p.surfaceFresh = false
                     p.state = PanelState.Waiting(str(R.string.space_service_reconnected))
-                    return@open
+                    return@opened
                 }
                 if (id == null) {
                     val err = error ?: str(R.string.space_unknown_error)
@@ -5644,7 +5644,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                     p.state = PanelRecovery.afterFailure(attempt, err, SystemClock.uptimeMillis(), permanent = PanelHost.lastFailurePermanent)
                     Log.w(PANEL_TAG, "panel ${p.panel.id} ${p.panel.label}: ${p.status}")
                     problem = err
-                    return@open
+                    return@opened
                 }
                 openDisplays += id
                 liveGeneration = gen
@@ -5663,6 +5663,23 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
                 }
                 if (error != null) problem = error
             }
+            // Kept through a change of the glasses' view, its app still open ([com.hayeco.flipspaces.core.spatial.PanelPark]).
+            val waited = PanelHost.parkedDisplay(p.panel.id, p.panel.activityName)
+            if (waited != null) {
+                PanelHost.unpark(waited, p.width, p.height, openDpi, p.surface) { error, gen ->
+                    Log.i(PANEL_TAG, "panel ${p.panel.id} ${p.panel.label}: " + if (error == null) "back on display $waited, its app still open" else "display $waited did not come back ($error); its app starts again")
+                    if (error == null) opened(waited, null, gen)
+                    else {
+                        PanelHost.release(waited)
+                        if (!p.removed && p.state == PanelState.Opening(attempt)) {
+                            p.surfaceFresh = false
+                            p.state = PanelState.Waiting(str(R.string.space_starting_service))
+                        }
+                    }
+                }
+                continue
+            }
+            PanelHost.open(p.panel.label, p.panel.packageName, p.panel.activityName, p.width, p.height, p.surface, attempt, rate, openDpi, opened)
         }
     }
 
@@ -5684,6 +5701,14 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         shutDown = true
         // 0.5.55: the render thread's hint session ends with the Space.
         boost?.closeSession()
+        if (PanelHost.ready && GlassesDisplayControl.viewChanging) runCatching {
+            for (p in panels.values.toList()) {
+                val id = p.displayId ?: continue
+                if (!p.panel.isApp || p.panel.packageName == context.packageName || p.handingOff || p.moving || p.removed || id !in openDisplays) continue
+                PanelHost.parkDisplay(p.panel.id, p.panel.activityName, id)
+                openDisplays -= id
+            }
+        }.onFailure { Log.w(PANEL_TAG, "windows not kept through the change: ${it.javaClass.simpleName}: ${it.message}") }
         openDisplays.toList().forEach { PanelHost.release(it) }
         openDisplays.clear()
         // 0.5.22: every app's own orientation override state back as the Space ends (the panel service stays

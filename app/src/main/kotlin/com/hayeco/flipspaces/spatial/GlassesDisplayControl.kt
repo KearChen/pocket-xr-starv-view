@@ -464,6 +464,14 @@ object GlassesDisplayControl {
     /** 1.4.3: Steady mode is on, or on its way, through a re-plug too (for PC VR, which needs 3D). */
     val steadyActive: Boolean get() = steadyWant == true || (steadyWant == null && (steadyHeld || (link != null && commands.ultrawide == 1)))
 
+    /** The glasses' display went, or is about to, for a view Pocket XR asked for (Steady mode, 2D or 3D): it comes back. */
+    val viewChanging: Boolean
+        get() {
+            val now = SystemClock.elapsedRealtime()
+            fun just(ms: Long) = now - ms < com.hayeco.flipspaces.core.spatial.PanelPark.CHANGE_MS
+            return steadyWant != null || just(stereoSentMs) || (steadyStartedMs > 0L && just(steadyStartedMs))
+        }
+
     /** The wide picture (3D or Ultrawide) was missed on this plug-in, or given up on in this run. */
     val wideMissed: Boolean get() = missedOnce || stereoGivenUp
 

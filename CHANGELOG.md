@@ -15,6 +15,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   them, and goes back to the normal Space, with every window where it was, when you close it. The picture goes dark for a
   moment each time, and there is no 3D depth while Netflix is open. Where Steady mode can't be used, Netflix fills the
   glasses' screen as described above. Not tried on glasses yet.
+- **Apps in your windows should stay open when Steady mode or 3D turns on or off.** Android started them again each time, so
+  a video could lose its place. Not tried on a phone yet.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
   narrow between three. Settings has the Screen gap as before. Not tried on glasses yet.
 - **The add-on installs from the phone while an app is full screen on the glasses.** Android's install page opened on the

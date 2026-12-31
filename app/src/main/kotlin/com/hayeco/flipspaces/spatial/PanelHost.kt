@@ -387,8 +387,9 @@ object PanelHost {
         cancelRetry()
         retry.connected()
         val h = host
-        val left = panelDisplayIds.toList()
-        panelDisplayIds.clear()
+        val waiting = if (h != null) park.displays else emptySet()
+        val left = panelDisplayIds.toList() - waiting
+        panelDisplayIds.retainAll(waiting)
         // On the calls thread, after any release the Space queued before closing.
         calls.execute {
             if (h != null) for (id in left) {
@@ -407,6 +408,7 @@ object PanelHost {
             val sinceRelease = android.os.SystemClock.uptimeMillis() - lastSpaceReleaseMs
             val checks = sinceRelease < com.hayeco.flipspaces.core.SpaceTasks.LAYER_HOLD_MS
             val keep = if (!checks) KEEP_BOUND_MS else maxOf(KEEP_BOUND_MS, com.hayeco.flipspaces.core.SpaceTasks.LAYER_HOLD_MS - sinceRelease)
+                .let { if (waiting.isEmpty()) it else maxOf(it, com.hayeco.flipspaces.core.spatial.PanelPark.KEEP_MS + 1_000L) }
             main.postDelayed(stopRunnable, keep)
             setState(State.Off, "the Space closed; the panel service stays bound ${keep / 1000} s for a Space that comes straight back${if (checks) " and for the released Space's layer checks" else ""}")
         } else {
@@ -418,6 +420,7 @@ object PanelHost {
     /** 0.5.21: the unbind after [KEEP_BOUND_MS] with no Space back. Main thread. */
     private val stopRunnable = Runnable {
         if (wanted) return@Runnable
+        park.left(android.os.SystemClock.uptimeMillis(), all = true).forEach { release(it) }
         val a = appContext
         val shell = bound
         val had = host != null
@@ -614,6 +617,40 @@ object PanelHost {
             val h = host ?: return@execute
             val err = runCatching { h.setPhonePanel(on) }.getOrElse { it.message }
             Log.i(PANEL_TAG, "phone panel ${if (on) "on" else "off"}: ${err ?: "done"}")
+        }
+    }
+
+    /** Windows' displays waiting for the Space to come back from a change of the glasses' view ([PanelPark]). */
+    private val park = com.hayeco.flipspaces.core.spatial.PanelPark()
+
+    /** The display of the window [panelId] waits, with no picture, for the next Space. Any thread. */
+    fun parkDisplay(panelId: Int, activityName: String, displayId: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        park.park(com.hayeco.flipspaces.core.spatial.PanelPark.Parked(panelId, activityName, displayId, generation, now))?.let { release(it) }
+        Log.i(PANEL_TAG, "panel $panelId: display $displayId waits for the Space to come back, its app still open")
+        clearSurface(displayId) { err -> if (err != null) Log.w(PANEL_TAG, "display $displayId not paused: $err") }
+        main.postDelayed({
+            park.left(android.os.SystemClock.uptimeMillis()).forEach {
+                Log.i(PANEL_TAG, "display $it: no window came back for it")
+                release(it)
+            }
+        }, com.hayeco.flipspaces.core.spatial.PanelPark.KEEP_MS + 100L)
+    }
+
+    /** The display waiting for the window [panelId], or null. */
+    fun parkedDisplay(panelId: Int, activityName: String): Int? =
+        park.take(panelId, activityName, generation, android.os.SystemClock.uptimeMillis())?.displayId
+
+    /** [displayId], which waited, shown on [surface] at the window's size now; [done] gets why not, when its app is gone. */
+    fun unpark(displayId: Int, width: Int, height: Int, dpi: Int, surface: Surface, done: (error: String?, generation: Int) -> Unit) {
+        calls.execute {
+            val gen = generation
+            val h = host ?: return@execute done(notConnected(), gen)
+            val error = runCatching {
+                if (tasksOn(h, listOf(displayId)).isNullOrEmpty()) "no app left on it"
+                else h.resizeDisplay(displayId, width, height, dpi) ?: h.setDisplaySurface(displayId, surface)
+            }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+            done(error, gen)
         }
     }
 
