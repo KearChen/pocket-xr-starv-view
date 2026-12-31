@@ -24,9 +24,11 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   a video could lose its place. On a Galaxy Z Flip 7 YouTube stayed open.
 - **Sound pauses for a few seconds while Steady mode or 3D turns on or off.** With YouTube playing through an XREAL Aura,
   turning on Steady mode went wrong twice out of two: the glasses stopped sending head movement, then lost their picture.
-  With nothing playing it was fine. The sound should go on by itself afterwards. Not tried yet.
+  With nothing playing it was fine. The sound should go on by itself afterwards. Opening Netflix with sound playing worked
+  the one time it was tried on that Aura with a Galaxy Z Flip 7. Turning Steady mode off with sound playing isn't confirmed.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
-  narrow between three. The gap is now easier to see too. Settings has the Screen gap as before. Not tried on glasses yet.
+  narrow between three. The gap is now easier to see too. Settings has the Screen gap as before. Tried on the Aura with two
+  windows, not yet with more.
 - **The add-on installs from the phone while an app is full screen on the glasses.** Android's install page opened on the
   glasses, where nothing could press it.
 - **The trackpad's Steady mode button shows what the glasses are doing after plugging in,** and one missed 3D picture no
