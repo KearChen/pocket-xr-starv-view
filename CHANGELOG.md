@@ -46,6 +46,13 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   Why it happens isn't known. The message has not been seen in use yet.
 - **Windows close properly when Pocket XR is force stopped.** The helper kept them open on displays nobody could see. Not
   tried on a phone yet.
+- **Apps in the launcher should no longer jump in size.** With "Cursor follows head" off, the cursor could rest exactly
+  between two apps, and they grew and shrank in turn. The one you are on now keeps the cursor until you clearly move to the
+  next. Seen in a recording from a tester with a Galaxy S20 and a VITURE Luma. Not tried on glasses yet.
+- **Wallpapers are saved once your phone has made them.** A scene that takes your phone more than 3 seconds to make goes to
+  storage, about 12 to 14 MB for the two we measured, and is read back from there the next time, also after a restart. It is
+  made again after an update that changes it, or if you or Android clear Pocket XR's cache. Asked for by the same tester.
+  Not tried on a phone yet.
 
 ## 1.9.11: Windows that hold still after a replug, and side cameras for hands on the Luma Ultra
 
