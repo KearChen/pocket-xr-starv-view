@@ -2,20 +2,21 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.9.12: Netflix on the XREAL Aura, and wallpapers that are ready after a restart
 
 - **Netflix plays on the XREAL Aura.** Open it from the launcher and it fills the glasses' screen in full HD, held in place
   by the glasses' own anchor. The trackpad has Bigger, Smaller, Closer, Further, Bring here and Ultrawide, and Home takes
   you back to your Space. The film can't be curved. Tried on an Aura with a Galaxy Z Flip 7. Other glasses, other phones
-  and other apps that protect their video, such as Disney+, have not been tried.
+  and other apps that protect their video, such as Disney+ and Plex, have not been tried.
 - **Netflix next to your other windows in Steady mode.** It opens beside them, moves with Head scroll, and the cursor
   crosses between them by itself. Close it with the X above it, or make it bigger or fill the screen from the trackpad. A
-  mouse still needs the button on the trackpad to cross. Needs the Pocket XR add-on. Tried on the same Aura and phone.
+  mouse still needs the button on the trackpad to cross, and has not been tried. Needs the Pocket XR add-on. Tried on the
+  same Aura and phone.
 - **Opening Netflix no longer hides your other windows.** Pocket XR turns Steady mode on by itself, so Netflix opens beside
   them. Steady mode stays on after you close Netflix, until you press Steady mode, and your windows then go back where they
   were. The picture goes dark for a moment at each change, and there is no 3D depth in Steady mode. Where it can't be used,
-  Netflix fills the glasses' screen as described above. Opening Netflix this way worked on an Aura with a Galaxy Z Flip 7.
-  Steady mode staying on has not been tried yet.
+  Netflix fills the glasses' screen as described above. Opening Netflix this way, and Steady mode staying on after closing
+  it with the X, worked on an Aura with a Galaxy Z Flip 7.
 - **A window left open by another app no longer comes up in front of your windows when Netflix opens in Steady mode.** An old
   Google sign-in question did. Not tried on glasses yet.
 - **Google's "Are you trying to sign in?" question should move to your phone's screen if it opens on the glasses.** Pocket XR
@@ -25,7 +26,7 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 - **Sound pauses for a few seconds while Steady mode or 3D turns on or off.** With YouTube playing through an XREAL Aura,
   turning on Steady mode went wrong twice out of two: the glasses stopped sending head movement, then lost their picture.
   With nothing playing it was fine. The sound should go on by itself afterwards. Opening Netflix with sound playing worked
-  the one time it was tried on that Aura with a Galaxy Z Flip 7. Turning Steady mode off with sound playing isn't confirmed.
+  the one time it was tried on that Aura with a Galaxy Z Flip 7, and so did going back from Steady mode with YouTube playing.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
   narrow between three. The gap is now easier to see too. Settings has the Screen gap as before. Tried on the Aura with two
   windows, not yet with more.
@@ -35,7 +36,7 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   longer turns 3D off for good. Tried on an Aura; what causes the missed picture isn't known.
 - **XREAL Aura and One windows should no longer stick to your head after plugging in.** Pocket XR started talking to the
   glasses while they were still starting up, and they then sent no head movement until they were plugged in again. It now
-  waits 5 seconds first, so the windows follow your head for that long. On an Aura with a Galaxy Z Flip 7 all 5 plug-ins
+  waits 5 seconds first, and the windows stay fixed in your view until then. On an Aura with a Galaxy Z Flip 7 all 5 plug-ins
   with a picture worked in test builds. Not tried on a One yet.
 - **Windows should no longer drift out of view when the glasses stop sending head movement.** Head scroll and Recentre used the
   last head position they had. The glasses now also show a message to unplug them and plug them back in when they accept a
@@ -48,11 +49,13 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   tried on a phone yet.
 - **Apps in the launcher should no longer jump in size.** With "Cursor follows head" off, the cursor could rest exactly
   between two apps, and they grew and shrank in turn. The one you are on now keeps the cursor until you clearly move to the
-  next. Seen in a recording from a tester with a Galaxy S20 and a VITURE Luma. Not tried on glasses yet.
+  next. Seen in a recording from a tester with a Galaxy S20 and a VITURE Luma. No jumping was seen with a test build on a
+  Galaxy Z Flip 7. Not tried on the tester's phone and glasses yet.
 - **Wallpapers are saved once your phone has made them.** A scene that takes your phone more than 3 seconds to make goes to
   storage, about 12 to 14 MB for the two we measured, and is read back from there the next time, also after a restart. It is
   made again after an update that changes it, or if you or Android clear Pocket XR's cache. Asked for by the same tester.
-  Not tried on a phone yet.
+  Wallpapers came back after a restart, and switching between scenes worked, in a test build on a Galaxy Z Flip 7. Not tried
+  on the tester's Galaxy S20 yet.
 
 ## 1.9.11: Windows that hold still after a replug, and side cameras for hands on the Luma Ultra
 
