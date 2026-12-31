@@ -2,6 +2,15 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **Pocket XR should no longer close by itself on some Snapdragon phones while the Space is open.** Google Play's crash
+  reports show it on recent Samsung phones with Android 17, such as the Galaxy S26 Ultra and Z Fold8. The graphics driver
+  crashed while Pocket XR asked it when a frame was finished. Pocket XR now asks Android instead. The crash was not seen
+  happening here, and the change has not been tried on a phone or glasses yet.
+- **Ready for phones with 16 KB memory pages.** One library, used to pair Pocket XR's helper with your phone, could crash on
+  them. It is now a newer version that is built for them. Pairing with it has not been tried on a phone yet.
+
 ## 1.9.12: Netflix on the XREAL Aura, and wallpapers saved for next time
 
 - **Netflix plays on the XREAL Aura.** Open it from the launcher and it fills the glasses' screen in full HD, held in place
