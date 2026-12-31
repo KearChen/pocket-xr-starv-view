@@ -20,4 +20,5 @@
     <string name="film_cinema">Modo cinema: %1$s\nPressione Início para voltar ao seu Space.</string>
     <string name="film_opening">%1$s abre ao lado das suas janelas. A imagem escurece por um momento.</string>
     <string name="film_space_back">Voltando ao seu Space. A imagem escurece por um momento.</string>
+    <string name="film_prompt_phone">O Google pergunta sobre um login. A pergunta está no celular.</string>
 </resources>

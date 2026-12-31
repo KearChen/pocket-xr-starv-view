@@ -20,4 +20,5 @@
     <string name="film_cinema">Режим кино: %1$s\nНажмите «Домой», чтобы вернуться в Space.</string>
     <string name="film_opening">%1$s откроется рядом с вашими окнами. Изображение ненадолго погаснет.</string>
     <string name="film_space_back">Возврат в Space. Изображение ненадолго погаснет.</string>
+    <string name="film_prompt_phone">Google спрашивает о входе в аккаунт. Вопрос на экране телефона.</string>
 </resources>

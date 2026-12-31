@@ -727,6 +727,32 @@ class PanelHostService : IPanelHost.Stub() {
     private class FilmSlide(val token: Any, val id: Int?, val leash: SurfaceControl, @Volatile var dx: Float)
     private val filmSlide = ConcurrentHashMap<Int, FilmSlide>()
 
+    /** Sign-in questions already tried: one the user takes back to the glasses stays there. */
+    private val promptsTried = mutableSetOf<Int>()
+
+    override fun promptToPhone(displayId: Int): String = try {
+        val prompt = rootTasks(displayId)
+            .flatMap { root -> (field(root, "token")?.let { childTasks(it) }.orEmpty()).ifEmpty { listOf(root) } }
+            .firstOrNull { t ->
+                fun name(f: String) = (taskField(t, f) as? android.content.ComponentName)?.className
+                com.hayeco.flipspaces.core.spatial.AccountPrompt.isOne(name("baseActivity"), name("topActivity")) && taskField(t, "taskId") !in promptsTried
+            }
+        val id = prompt?.let { taskField(it, "taskId") as? Int }
+        if (id == null) "" else {
+            promptsTried += id
+            // A task inside DeX's Desk isn't a root task, so moveTaskToDisplay can't take it; Android's Recents way can.
+            val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0)
+            val result = method(taskManager, "startActivityFromRecents") { it.parameterTypes.size == 2 && it.parameterTypes[0] == Int::class.javaPrimitiveType }
+                .invoke(taskManager, id, options.toBundle())
+            Thread.sleep(PROMPT_SETTLE_MS)
+            val there = rootTasks(0).any { r -> taskField(r, "taskId") == id || field(r, "token")?.let { childTasks(it) }.orEmpty().any { taskField(it, "taskId") == id } }
+            ("${if (there) "moved" else "failed"}: Google's sign-in question, task $id, from display $displayId to the phone's screen " +
+                "(startActivityFromRecents returned $result); display $displayId's z order now ${zOrder(displayId)}").also { logI(it) }
+        }
+    } catch (e: Throwable) {
+        "failed: ${describe(e)}".also { error = it; logW(it) }
+    }
+
     override fun filmSlides(displayId: Int, packageName: String, on: Boolean): String = try {
         if (on) slideDrawn(displayId, packageName, 0f) else dropSlide(displayId)
     } catch (e: Throwable) {
@@ -1992,6 +2018,7 @@ class PanelHostService : IPanelHost.Stub() {
         private val FILM_SETTLE_MS = longArrayOf(200L, 500L)
         const val HOLD_WAIT_MS = 2_000L
         /** Between a film window's changes and a look at what is drawn, and how often its slide is tried. */
+        private const val PROMPT_SETTLE_MS = 300L
         private const val FILM_LAYER = 10_000
         private const val SLIDE_SETTLE_MS = 400L
         private const val SLIDE_TRIES = 3

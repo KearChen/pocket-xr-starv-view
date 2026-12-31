@@ -1564,6 +1564,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             steadyWindows()
             if (SpaceSession.wideFor != null) (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.openWaitingWide(ultrawide) } }
             if (SpaceSession.steadyForFilm) (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.checkSteadyForFilm() } }
+            (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.promptsToPhone() } }
             val trayButtons = com.hayeco.flipspaces.core.spatial.LauncherButton.values().filter {
                 when (it) {
                     com.hayeco.flipspaces.core.spatial.LauncherButton.STEADY -> com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(store.model)

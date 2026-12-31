@@ -20,4 +20,5 @@
     <string name="film_cinema">Mode cinéma : %1$s\nAppuie sur Accueil pour revenir à ton Space.</string>
     <string name="film_opening">%1$s s\'ouvre à côté de tes fenêtres. L\'image devient noire un instant.</string>
     <string name="film_space_back">Retour à ton Space. L\'image devient noire un instant.</string>
+    <string name="film_prompt_phone">Google vous interroge sur une connexion. La question est sur votre téléphone.</string>
 </resources>

@@ -83,8 +83,8 @@ object PanelHost {
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
     // Unreleased: 26, filmWindow, filmSlides and slideFilm (a protected app in a window beside the Space's, in Steady mode);
-    // 21 to 25 were test builds.
-    private const val SERVICE_VERSION = 26
+    // 21 to 26 were test builds. 27, promptToPhone.
+    private const val SERVICE_VERSION = 27
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -944,6 +944,16 @@ object PanelHost {
             val reply = runCatching { h.filmSlides(displayId, packageName, on) }.getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
             Log.i(PANEL_TAG, "film window slides${if (on) "" else " no more"}: $reply")
             done(reply)
+        }
+    }
+
+    /** [IPanelHost.promptToPhone]; [moved] runs, off the main thread, when a sign-in question went to the phone's screen. */
+    fun promptToPhone(displayId: Int, moved: () -> Unit) {
+        calls.execute {
+            val reply = runCatching { host?.promptToPhone(displayId) }.getOrElse { "failed: ${it.javaClass.simpleName}: ${it.message}" }
+            if (reply.isNullOrEmpty()) return@execute
+            Log.i(PANEL_TAG, "sign-in question: $reply")
+            if (reply.startsWith("moved")) moved()
         }
     }
 

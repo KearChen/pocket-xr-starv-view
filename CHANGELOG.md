@@ -17,6 +17,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   glasses' screen as described above. Not tried on glasses yet.
 - **A window left open by another app no longer comes up in front of your windows when Netflix opens in Steady mode.** An old
   Google sign-in question did. Not tried on glasses yet.
+- **Google's "Are you trying to sign in?" question should move to your phone's screen if it opens on the glasses.** Pocket XR
+  never answers or closes it. Not tried on glasses yet.
 - **Apps in your windows should stay open when Steady mode or 3D turns on or off.** Android started them again each time, so
   a video could lose its place. Not tried on a phone yet.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and

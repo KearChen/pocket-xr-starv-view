@@ -990,6 +990,19 @@ class SpaceActivity : Activity() {
         }
     }
 
+    private var promptLookMs = 0L
+
+    /** Google's sign-in question on the glasses goes to the phone's screen, where it can be read and answered. */
+    internal fun promptsToPhone() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - promptLookMs < com.hayeco.flipspaces.core.spatial.AccountPrompt.EVERY_MS) return
+        promptLookMs = now
+        if (!openedOffPhone || presented || isFinishing || protectedOver != null || !PanelHost.ready) return
+        PanelHost.promptToPhone(openedOn) {
+            main.post { if (!isDestroyed) renderer.say(getString(com.hayeco.flipspaces.R.string.film_prompt_phone), FILM_SAY_MS, middle = true) }
+        }
+    }
+
     /** Saved too: the glasses can stay in Ultrawide when Pocket XR is stopped with the app open. */
     private fun steadyIsForFilm(on: Boolean) {
         SpaceSession.steadyForFilm = on

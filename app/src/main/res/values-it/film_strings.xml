@@ -20,4 +20,5 @@
     <string name="film_cinema">Modalità cinema: %1$s\nPremi Home per tornare al tuo Space.</string>
     <string name="film_opening">%1$s si apre accanto alle tue finestre. L\'immagine si oscura per un momento.</string>
     <string name="film_space_back">Ritorno al tuo Space. L\'immagine si oscura per un momento.</string>
+    <string name="film_prompt_phone">Google chiede di un accesso. La domanda è sul telefono.</string>
 </resources>

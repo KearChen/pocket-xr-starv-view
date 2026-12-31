@@ -20,4 +20,5 @@
     <string name="film_cinema">시네마 모드: %1$s\n홈을 누르면 Space로 돌아갑니다.</string>
     <string name="film_opening">%1$s이(가) 다른 창 옆에 열립니다. 화면이 잠시 어두워집니다.</string>
     <string name="film_space_back">Space로 돌아갑니다. 화면이 잠시 어두워집니다.</string>
+    <string name="film_prompt_phone">Google에서 로그인을 확인하고 있습니다. 휴대전화 화면에서 확인하세요.</string>
 </resources>

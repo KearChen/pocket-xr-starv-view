@@ -253,4 +253,11 @@ interface IPanelHost {
 
     /** That window drawn [dx] pixels right of where it is, for Head scroll. One way: sent as frames are drawn. */
     oneway void slideFilm(int displayId, float dx) = 52;
+
+    /**
+     * Google's own sign-in question ([com.hayeco.flipspaces.core.spatial.AccountPrompt]) on [displayId], moved to the
+     * phone's screen as it is, never answered or closed. The reply says what came of it, "moved" first when it is there
+     * now, "failed" first when it could not be; empty when there was none. A task is tried once.
+     */
+    String promptToPhone(int displayId) = 53;
 }

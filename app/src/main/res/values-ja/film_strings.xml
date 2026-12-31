@@ -20,4 +20,5 @@
     <string name="film_cinema">シネマモード: %1$s\nホームを押すと Space に戻ります。</string>
     <string name="film_opening">%1$sをウィンドウの横に開きます。画面が一瞬暗くなります。</string>
     <string name="film_space_back">Spaceに戻ります。画面が一瞬暗くなります。</string>
+    <string name="film_prompt_phone">Google からログインの確認が届いています。スマホの画面で確認してください。</string>
 </resources>

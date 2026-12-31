@@ -20,4 +20,5 @@
     <string name="film_cinema">影院模式：%1$s\n按主屏幕键返回你的 Space。</string>
     <string name="film_opening">%1$s 将在你的窗口旁打开。画面会短暂变黑。</string>
     <string name="film_space_back">正在返回你的 Space。画面会短暂变黑。</string>
+    <string name="film_prompt_phone">Google 正在询问一次登录。请在手机上查看。</string>
 </resources>
