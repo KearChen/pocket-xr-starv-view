@@ -1563,6 +1563,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
             }
             steadyWindows()
             if (SpaceSession.wideFor != null) (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.openWaitingWide(ultrawide) } }
+            if (SpaceSession.steadyForFilm) (context as? SpaceActivity)?.let { a -> a.runOnUiThread { a.checkSteadyForFilm() } }
             val trayButtons = com.hayeco.flipspaces.core.spatial.LauncherButton.values().filter {
                 when (it) {
                     com.hayeco.flipspaces.core.spatial.LauncherButton.STEADY -> com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(store.model)
@@ -4671,6 +4672,45 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
     }
 
     /**
+     * [app], which protects its video: in Steady mode in a window beside the Space's own; from the normal Space, Steady mode
+     * comes on for it first ([SpaceActivity.steadyForFilm]); else full screen.
+     */
+    private fun openProtected(app: AppEntry, why: String) {
+        val space = context as? SpaceActivity
+        val ready = PanelHost.ready && com.hayeco.flipspaces.pointer.PointerHub.connected.value
+        if (space != null && SpaceSession.wideFor?.beside == true) return space.runOnUiThread { space.steadyForFilm(app) }
+        if (space != null && ultrawide && ready) return openProtectedBeside(app)
+        val now = com.hayeco.flipspaces.core.spatial.FilmSteady.Now(
+            offered = com.hayeco.flipspaces.core.spatial.SteadyMode.offeredOn(store.model) && store.autoGlassesView,
+            ready = ready,
+            steady = ultrawide || GlassesDisplayControl.steadyActive || GlassesDisplayControl.steadyChanging,
+            refused = SpaceSession.filmSteadyRefused || GlassesDisplayControl.wideMissed,
+        )
+        if (space != null && com.hayeco.flipspaces.core.spatial.FilmSteady.comesOn(now)) return space.runOnUiThread { space.steadyForFilm(app) }
+        Log.i(PANEL_TAG, "${app.label}: no window beside the others ($now)")
+        openProtectedFullScreen(app, why)
+    }
+
+    /** Steady mode: [app] to the right of the Space's own windows, on the canvas the glasses hold. Any thread. */
+    fun openProtectedBeside(app: AppEntry) {
+        val space = context as? SpaceActivity ?: return
+        val (canvasW, canvasH) = viewport.surfaceWidth to viewport.surfaceHeight
+        val fresh = {
+            // On the phone's own screen too: Android moved the Netflix left there over instead of a fresh start, as it
+            // was, and its picture stayed behind the Space (30 December 2026).
+            PanelHost.closeApp(android.view.Display.DEFAULT_DISPLAY, app.packageName, "a fresh start of ${app.label} on the glasses") {}
+            PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
+                space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
+            }
+        }
+        // Open already: brought back in front of the view where it is, playing on, as any other window is.
+        if (SpaceSession.filmBeside?.packageName == app.packageName && SpaceSession.filmPlace != null) {
+            steadyMove = true
+            space.runOnUiThread { space.showFilm(fresh) }
+        } else fresh()
+    }
+
+    /**
      * The trackpad's Ultrawide: [app] opens on the canvas filling the view, in the window a film gets in Steady mode, which
      * can then go beside the Space's own. Full screen as before when it can't have one. UI thread.
      */
@@ -4923,7 +4963,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         if (protectedApps.remember(app.packageName)) store.protectedApps = protectedApps.encode()
         if (activity is SpaceActivity) {
             removePanel(p.panel.id)
-            openProtectedFullScreen(app, "its window turned black (protected content)")
+            openProtected(app, "its window turned black (protected content)")
             return
         }
         Log.i(PANEL_TAG, "panel ${p.panel.id} ${app.label}: open as a DeX window on display $display (protected content)")
@@ -5352,26 +5392,7 @@ class SpaceRenderer(private val context: Context) : GLSurfaceView.Renderer {
         // Unreleased: not in Presentation mode, where Android opens no app on the glasses' display; there it gets a window.
         if (!cannotOpenFullScreen() && protectedApps.isProtected(app.packageName) && com.hayeco.flipspaces.pcscreen.PcScreenSlots.slotOf(app.activityName) < 0) {
             launcher.clearSearch()
-            val space = context as? SpaceActivity
-            if (space != null && ultrawide && PanelHost.ready && com.hayeco.flipspaces.pointer.PointerHub.connected.value) {
-                // Steady mode: to the right of the Space's own windows, on the canvas the glasses hold.
-                val (canvasW, canvasH) = viewport.surfaceWidth to viewport.surfaceHeight
-                val fresh = {
-                    // On the phone's own screen too: Android moved the Netflix left there over instead of a fresh start, as it
-                    // was, and its picture stayed behind the Space (30 December 2026).
-                    PanelHost.closeApp(android.view.Display.DEFAULT_DISPLAY, app.packageName, "a fresh start of ${app.label} on the glasses") {}
-                    PanelHost.closeApp(spaceDisplayId, app.packageName, "a fresh start of ${app.label}") { _ ->
-                        space.runOnUiThread { space.openFilmBeside(app, canvasW, canvasH) { openProtectedFullScreen(app, "its window beside the others did not open") } }
-                    }
-                }
-                // Open already: brought back in front of the view where it is, playing on, as any other window is.
-                if (SpaceSession.filmBeside?.packageName == app.packageName && SpaceSession.filmPlace != null) {
-                    steadyMove = true
-                    space.runOnUiThread { space.showFilm(fresh) }
-                } else fresh()
-                return
-            }
-            openProtectedFullScreen(app, "opened from the launcher")
+            openProtected(app, "opened from the launcher")
             return
         }
         // 0.5.25 (Mike: the Android XR launcher): from the launcher, where the launcher was ([at]), fading in.

@@ -464,6 +464,9 @@ object GlassesDisplayControl {
     /** 1.4.3: Steady mode is on, or on its way, through a re-plug too (for PC VR, which needs 3D). */
     val steadyActive: Boolean get() = steadyWant == true || (steadyWant == null && (steadyHeld || (link != null && commands.ultrawide == 1)))
 
+    /** The wide picture (3D or Ultrawide) was missed on this plug-in, or given up on in this run. */
+    val wideMissed: Boolean get() = missedOnce || stereoGivenUp
+
     /** 1.4.3: a Steady mode change is under way. */
     val steadyChanging: Boolean get() = steadyWant != null
 
@@ -474,6 +477,10 @@ object GlassesDisplayControl {
      */
     fun userSteady(context: Context, on: Boolean, from: String) {
         SpaceStore(context).steadyRemembered = on
+        // Steady mode that came on for a protected app is the user's own from here.
+        SpaceSession.steadyForFilm = false
+        SpaceStore(context).steadyForFilm = false
+        if (on) SpaceSession.filmSteadyRefused = false else SpaceSession.wideFor = null
         Log.i(TAG, "Steady mode ${if (on) "on" else "off"} by the user ($from): remembered for the next start")
         // 1.6.65: the user's own press tries the wide picture again from a fresh watch.
         if (on) synchronized(lock) { notShown.userAsked() }

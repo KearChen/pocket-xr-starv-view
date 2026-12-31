@@ -18,4 +18,6 @@
     <string name="film_further">Weiter weg</string>
     <string name="film_here">Hierher</string>
     <string name="film_cinema">Kinomodus: %1$s\nDrücke Home, um zu deinem Space zurückzukehren.</string>
+    <string name="film_opening">%1$s öffnet sich neben deinen Fenstern. Das Bild wird kurz dunkel.</string>
+    <string name="film_space_back">Zurück zu deinem Space. Das Bild wird kurz dunkel.</string>
 </resources>

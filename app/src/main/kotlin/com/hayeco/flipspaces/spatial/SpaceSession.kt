@@ -377,11 +377,26 @@ object SpaceSession {
      * Cinema mode's Ultrawide button: the app closed for the change, to open again once Steady mode is up. Kept here, as the
      * glasses' display goes and comes back on the way and the Space with it.
      */
-    data class WideFor(val app: AppEntry, val sinceMs: Long)
+    data class WideFor(val app: AppEntry, val sinceMs: Long, val beside: Boolean = false)
     @Volatile var wideFor: WideFor? = null
         internal set
     val wideWaiting: Boolean get() = wideFor?.let { android.os.SystemClock.elapsedRealtime() - it.sinceMs < WIDE_WAIT_MS } == true
     const val WIDE_WAIT_MS = 30_000L
+
+    /**
+     * Steady mode came on by itself for a protected app opened from the normal Space, so it goes with the app
+     * ([com.hayeco.flipspaces.core.spatial.FilmSteady]). The user's own Steady mode key takes it over.
+     */
+    @Volatile var steadyForFilm = false
+        internal set
+
+    /** When (elapsedRealtime) the app [steadyForFilm] is on for was last there. */
+    @Volatile var steadyFilmSeenMs = 0L
+        internal set
+
+    /** The wide picture did not come up for an app in this run, so the next one opens full screen at once. */
+    @Volatile var filmSteadyRefused = false
+        internal set
 
     /**
      * A protected app in a window of its own beside the Space's, in Steady mode ([com.hayeco.flipspaces.core.spatial.FilmBeside]),

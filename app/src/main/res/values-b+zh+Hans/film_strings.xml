@@ -18,4 +18,6 @@
     <string name="film_further">推远</string>
     <string name="film_here">移到这里</string>
     <string name="film_cinema">影院模式：%1$s\n按主屏幕键返回你的 Space。</string>
+    <string name="film_opening">%1$s 将在你的窗口旁打开。画面会短暂变黑。</string>
+    <string name="film_space_back">正在返回你的 Space。画面会短暂变黑。</string>
 </resources>

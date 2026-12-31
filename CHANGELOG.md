@@ -11,6 +11,10 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 - **Netflix next to your other windows in Steady mode.** It opens beside them, moves with Head scroll, and the cursor
   crosses between them by itself. Close it with the X above it, or make it bigger or fill the screen from the trackpad. A
   mouse still needs the button on the trackpad to cross. Needs the Pocket XR add-on. Tried on the same Aura and phone.
+- **Opening Netflix no longer hides your other windows.** Pocket XR turns Steady mode on by itself, so Netflix opens beside
+  them, and goes back to the normal Space, with every window where it was, when you close it. The picture goes dark for a
+  moment each time, and there is no 3D depth while Netflix is open. Where Steady mode can't be used, Netflix fills the
+  glasses' screen as described above. Not tried on glasses yet.
 - **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
   narrow between three. Settings has the Screen gap as before. Not tried on glasses yet.
 - **The add-on installs from the phone while an app is full screen on the glasses.** Android's install page opened on the

@@ -18,4 +18,6 @@
     <string name="film_further">推遠</string>
     <string name="film_here">移到這裡</string>
     <string name="film_cinema">劇院模式：%1$s\n按主畫面鍵返回你的 Space。</string>
+    <string name="film_opening">%1$s 將在你的視窗旁開啟。畫面會短暫變黑。</string>
+    <string name="film_space_back">正在返回你的 Space。畫面會短暫變黑。</string>
 </resources>

@@ -190,6 +190,10 @@ class SpaceActivity : Activity() {
 
     /** The glasses went and came back during a film: the new Space opens in front of the app, once the panel service is there. */
     private val closeFilmLeft: () -> Unit = {
+        if (!SpaceSession.steadyForFilm && SpaceStore(this).steadyForFilm) {
+            SpaceSession.steadyForFilm = true
+            SpaceSession.steadyFilmSeenMs = SystemClock.elapsedRealtime()
+        }
         main.post {
             val pkg = SpaceSession.filmLeft
             if (pkg != null && !isFinishing && protectedOver == null) {
@@ -910,6 +914,7 @@ class SpaceActivity : Activity() {
                         }
                     } else if (mine != null && (filmSeen || ++filmMisses >= 3)) {
                         filmGone("it has no task left on display $openedOn")
+                        if (SpaceSession.steadyForFilm && SpaceSession.wideFor == null) leaveSteadyForFilm("${film.label} closed")
                         return@post
                     }
                     main.removeCallbacks(this)
@@ -922,6 +927,7 @@ class SpaceActivity : Activity() {
     /** Looked at with the Space's settings: the app waiting for Ultrawide opens once Steady mode is up, or is given up. */
     internal fun openWaitingWide(ultrawide: Boolean) {
         val w = SpaceSession.wideFor ?: return
+        if (w.beside) return openWaitingBeside(w, ultrawide)
         if (!SpaceSession.wideWaiting) {
             SpaceSession.wideFor = null
             Log.i(MODE_TAG, "cinema mode: Ultrawide did not come up in time; ${w.app.label} is not opened again")
@@ -931,6 +937,70 @@ class SpaceActivity : Activity() {
             Log.i(MODE_TAG, "cinema mode: Ultrawide is up; ${w.app.label} opens again")
             renderer.openProtectedWide(w.app)
         }
+    }
+
+    /**
+     * [app], which protects its video, was opened in the normal Space: Steady mode comes on for it, so that it opens beside
+     * the user's windows ([com.hayeco.flipspaces.core.spatial.FilmSteady]). The message is read before the glasses' picture
+     * goes for the change. UI thread.
+     */
+    fun steadyForFilm(app: com.hayeco.flipspaces.core.AppEntry) {
+        val waiting = SpaceSession.wideFor
+        SpaceSession.wideFor = SpaceSession.WideFor(app, waiting?.takeIf { it.beside }?.sinceMs ?: SystemClock.elapsedRealtime(), beside = true)
+        renderer.say(getString(com.hayeco.flipspaces.R.string.film_opening, app.label), FILM_SAY_MS, middle = true)
+        if (waiting?.beside == true) return
+        Log.i(MODE_TAG, "${app.label} protects its video: Steady mode comes on for it, so it opens beside the Space's windows")
+        main.postDelayed({
+            if (SpaceSession.wideFor?.beside != true) return@postDelayed
+            steadyIsForFilm(true)
+            SpaceSession.steadyFilmSeenMs = SystemClock.elapsedRealtime()
+            GlassesDisplayControl.steady(applicationContext, true)
+        }, com.hayeco.flipspaces.core.spatial.FilmSteady.READ_MS)
+    }
+
+    private fun openWaitingBeside(w: SpaceSession.WideFor, ultrawide: Boolean) {
+        val since = SystemClock.elapsedRealtime() - w.sinceMs
+        val ready = PanelHost.ready && com.hayeco.flipspaces.pointer.PointerHub.connected.value
+        val next = com.hayeco.flipspaces.core.spatial.FilmSteady.waiting(ultrawide, GlassesDisplayControl.steadyActive, GlassesDisplayControl.steadyChanging, ready, since)
+        if (next == com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.STAY) return
+        SpaceSession.wideFor = null
+        SpaceSession.steadyFilmSeenMs = SystemClock.elapsedRealtime()
+        Log.i(MODE_TAG, "${w.app.label}, $since ms after Steady mode was wanted for it: $next (Ultrawide ${if (ultrawide) "up" else "not up"}, panel service and pointer ${if (ready) "ready" else "not ready"})")
+        when (next) {
+            com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.OPEN -> renderer.openProtectedBeside(w.app)
+            com.hayeco.flipspaces.core.spatial.FilmSteady.Wait.FULL_SCREEN -> {
+                SpaceSession.filmSteadyRefused = !ultrawide
+                // Through 2D, whatever the glasses show now, so that the view's own 3D is asked for again after the app.
+                if (ultrawide || GlassesDisplayControl.wideMissed) renderer.openProtectedNow(w.app, "Steady mode did not settle for it") else flatForProtected(w.app, "Steady mode did not come up for it")
+            }
+            else -> askForStereoMode()
+        }
+    }
+
+    /** Looked at with the Space's settings: Steady mode that came on for a protected app goes off once the app is gone. */
+    internal fun checkSteadyForFilm() {
+        if (!SpaceSession.steadyForFilm) return
+        val now = SystemClock.elapsedRealtime()
+        val open = SpaceSession.wideFor != null || SpaceSession.filmBeside != null || protectedOver != null
+        if (open) SpaceSession.steadyFilmSeenMs = now
+        when (com.hayeco.flipspaces.core.spatial.FilmSteady.after(open, GlassesDisplayControl.steadyActive, GlassesDisplayControl.steadyChanging || GlassesDisplayControl.ultrawideRead == null, now - SpaceSession.steadyFilmSeenMs)) {
+            com.hayeco.flipspaces.core.spatial.FilmSteady.After.LEAVE -> leaveSteadyForFilm("the app it came on for is gone")
+            com.hayeco.flipspaces.core.spatial.FilmSteady.After.FORGET -> steadyIsForFilm(false)
+            com.hayeco.flipspaces.core.spatial.FilmSteady.After.STAY -> Unit
+        }
+    }
+
+    /** Saved too: the glasses can stay in Ultrawide when Pocket XR is stopped with the app open. */
+    private fun steadyIsForFilm(on: Boolean) {
+        SpaceSession.steadyForFilm = on
+        SpaceStore(this).steadyForFilm = on
+    }
+
+    private fun leaveSteadyForFilm(why: String) {
+        steadyIsForFilm(false)
+        Log.i(MODE_TAG, "Steady mode goes off again: $why")
+        renderer.say(getString(com.hayeco.flipspaces.R.string.film_space_back), FILM_SAY_MS, middle = true)
+        GlassesDisplayControl.steady(applicationContext, false)
     }
 
     /**
@@ -2400,6 +2470,7 @@ class SpaceActivity : Activity() {
 
         /** 1.6.33: how often a protected app's task is looked for until it is seen and made full screen. */
         private const val WIDE_AFTER_MS = 1_000L
+        private const val FILM_SAY_MS = 6_000L
         private const val FILM_CHECK_MS = 2_000L
         private const val FILM_RAISES = 3
         private const val FILM_CLOSING_MS = 3_000L

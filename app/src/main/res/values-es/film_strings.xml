@@ -18,4 +18,6 @@
     <string name="film_further">Más lejos</string>
     <string name="film_here">Traer aquí</string>
     <string name="film_cinema">Modo cine: %1$s\nPulsa Inicio para volver a tu Space.</string>
+    <string name="film_opening">%1$s se abre junto a tus ventanas. La imagen se oscurece un momento.</string>
+    <string name="film_space_back">Volviendo a tu Space. La imagen se oscurece un momento.</string>
 </resources>

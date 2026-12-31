@@ -18,4 +18,6 @@
     <string name="film_further">Plus loin</string>
     <string name="film_here">Ramener ici</string>
     <string name="film_cinema">Mode cinéma : %1$s\nAppuie sur Accueil pour revenir à ton Space.</string>
+    <string name="film_opening">%1$s s\'ouvre à côté de tes fenêtres. L\'image devient noire un instant.</string>
+    <string name="film_space_back">Retour à ton Space. L\'image devient noire un instant.</string>
 </resources>
