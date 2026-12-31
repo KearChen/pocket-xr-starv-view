@@ -6,13 +6,16 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
 
 - **Pocket XR should no longer close by itself on some Snapdragon phones while the Space is open.** Google Play's crash
   reports show it on recent Samsung phones with Android 17, such as the Galaxy S26 Ultra and Z Fold8. The graphics driver
-  crashed while Pocket XR asked it when a frame was finished. Pocket XR now asks Android instead. The crash was not seen
-  happening here, and the change has not been tried on a phone or glasses yet.
+  crashed while Pocket XR asked it when a frame was finished. Pocket XR now asks Android instead. It runs as
+  smoothly as before on an XREAL Aura with a Galaxy Z Flip 7, which is not a Snapdragon phone, so the crash itself was not
+  seen happening here.
 - **The picture should no longer go missing when the glasses switch back to 3D.** After Steady mode was turned off on an
   XREAL Aura with a Galaxy Z Flip 7, Samsung DeX took the Space back behind its own desktop and only DeX's background was
-  left. Pocket XR now notices and brings the Space forward again. Not tried on glasses yet.
+  left. Pocket XR now notices and brings the Space forward again. Tried on the same Aura and phone: DeX took the Space back
+  twice in a short test, and the picture returned within about two seconds both times.
 - **Ready for phones with 16 KB memory pages.** One library, used to pair Pocket XR's helper with your phone, could crash on
-  them. It is now a newer version that is built for them. Pairing with it has not been tried on a phone yet.
+  them. It is now a newer version that is built for them. Starting the helper with it worked on a
+  Galaxy Z Flip 7. Pairing again has not been tried yet.
 
 ## 1.9.12: Netflix on the XREAL Aura, and wallpapers saved for next time
 
