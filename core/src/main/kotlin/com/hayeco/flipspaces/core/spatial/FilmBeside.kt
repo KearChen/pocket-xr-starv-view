@@ -3,7 +3,7 @@ package com.hayeco.flipspaces.core.spatial
 import kotlin.math.atan
 
 /**
- * Netflix beside other windows (test build; Mike, 30 December 2026: "users will want to watch netflix while also having
+ * Netflix beside other windows (Mike, 30 December 2026: "users will want to watch netflix while also having
  * other windows open they are working on"). In Steady mode the glasses hold one flat canvas in the room by themselves, so
  * nothing on it is redrawn as the head turns. A protected app can then be an ordinary Android window on the glasses' own
  * display, over the Space, with the Space's windows to the left of it.

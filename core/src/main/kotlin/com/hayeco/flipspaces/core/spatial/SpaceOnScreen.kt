@@ -113,7 +113,7 @@ object SurfaceFlingerLayers {
         return out
     }
 
-    /** Test build: what [dump] says of where [packageName]'s layers are drawn: each name with its table row or display frame. */
+    /** What [dump] says of where [packageName]'s layers are drawn: each name with its table row or display frame. */
     fun rows(dump: String, packageName: String, most: Int = 3): List<String> {
         val lines = dump.lines()
         return lines.indices.asSequence().filter { packageName in lines[it] }.mapNotNull { i ->

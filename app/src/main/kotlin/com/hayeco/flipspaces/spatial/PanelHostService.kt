@@ -116,13 +116,12 @@ class PanelHostService : IPanelHost.Stub() {
     override fun destroy() {
         gamepadClose()
         tokens.keys.toList().forEach { releaseDisplay(it) }
-        dropLayers()
         if (exitOnDestroy) System.exit(0)
         // The helper makes a new panel host on the next ask; this one only stops its Joy-Cons.
         runCatching { joyCons.stop() }
     }
 
-    /** Pocket XR's process ended without letting go: its displays, layers, gamepad and Joy-Cons go with it. */
+    /** Pocket XR's process ended without letting go: its displays, gamepad and Joy-Cons go with it. */
     private fun appGone(of: IPanelEvents) {
         // A newer Pocket XR is connected already: what is here may be its own.
         if (events?.asBinder() != of.asBinder()) return
@@ -130,7 +129,6 @@ class PanelHostService : IPanelHost.Stub() {
         val left = tokens.keys.toList()
         logI("Pocket XR's process ended: releasing displays $left")
         left.forEach { releaseDisplay(it) }
-        dropLayers()
         // The full screen task the Space was held in, or it stays on the glasses' display with nothing in it.
         for (id in holders.keys.toList()) logI("full screen task on display $id: ${holdSpace(id, false, heldClass)}")
         gamepadClose()
@@ -578,51 +576,6 @@ class PanelHostService : IPanelHost.Stub() {
         }
     } catch (e: Throwable) {
         "failed: ${describe(e)}"
-    }
-
-    private val heldLayers = java.util.concurrent.ConcurrentHashMap<Int, Array<SurfaceControl>>()
-
-    override fun holdLayers(displayId: Int, layers: Array<SurfaceControl>?) {
-        val old = if (layers.isNullOrEmpty()) heldLayers.remove(displayId) else heldLayers.put(displayId, layers)
-        synchronized(tilt) { old?.forEach { it.release() } }
-    }
-
-    private fun dropLayers() = heldLayers.keys.toList().forEach { holdLayers(it, null) }
-
-    private val tilt = SurfaceControl.Transaction()
-    private val setMatrix by lazy {
-        val f = Float::class.javaPrimitiveType
-        SurfaceControl.Transaction::class.java.getMethod("setMatrix", SurfaceControl::class.java, f, f, f, f)
-    }
-
-    override fun tiltLayers(displayId: Int, transforms: FloatArray) {
-        guard(Unit) {
-            synchronized(tilt) {
-                heldLayers[displayId]?.forEachIndexed { i, layer ->
-                    val at = i * 6
-                    if (at + 6 > transforms.size || !layer.isValid) return@forEachIndexed
-                    // setMatrix takes (dsdx, dtdx, dtdy, dsdy): x's share of x, x's of y, y's of x, y's of y.
-                    setMatrix.invoke(tilt, layer, transforms[at], transforms[at + 2], transforms[at + 1], transforms[at + 3])
-                    tilt.setPosition(layer, transforms[at + 4], transforms[at + 5])
-                }
-                tilt.apply()
-            }
-        }
-    }
-
-    /**
-     * Test build (protected video in a window): the window manager's live layer of one of Pocket XR's own window displays,
-     * for the Space to put over its surface. Only a layer: whether protected video shows is decided by Android for the
-     * display it ends up on.
-     */
-    override fun mirrorDisplay(displayId: Int): SurfaceControl? = guard(null) {
-        // Test build 13: and the phone's own screen, for the "This phone" window.
-        if (displayId != com.hayeco.flipspaces.core.spatial.PhoneScreenMirror.PHONE_DISPLAY && !tokens.containsKey(displayId)) error("Display $displayId is not one of Pocket XR's panels")
-        val out = SurfaceControl::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
-        val ok = method(windowManager, "mirrorDisplay") { it.parameterTypes.size == 2 && it.parameterTypes[1] == SurfaceControl::class.java }
-            .invoke(windowManager, displayId, out)
-        if (ok == false || !out.isValid) error("Android gave no layer for display $displayId")
-        out
     }
 
     override fun resizeDisplay(displayId: Int, width: Int, height: Int, dpi: Int): String? = guardText {
@@ -1222,7 +1175,7 @@ class PanelHostService : IPanelHost.Stub() {
      */
     override fun closeApp(displayId: Int, packageName: String): String = try {
         // 1.6.43: the app's own root tasks, and its tasks inside another root task (DeX's Desk), never that other root.
-        // Test build: nor the root task a film's window slides in, which names the app as its top one: the app's own inside it.
+        // Nor the root task a film's window slides in, which names the app as its top one: the app's own inside it.
         val slide = filmSlide[displayId]
         val ids = rootTasks(displayId).flatMap { r ->
             if (slide != null && field(r, "token") == slide.token) childTasks(slide.token).mapNotNull { taskField(it, "taskId") as? Int } else appTaskIds(r, packageName)

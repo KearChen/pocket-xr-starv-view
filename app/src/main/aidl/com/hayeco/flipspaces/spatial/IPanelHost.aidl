@@ -1,7 +1,6 @@
 package com.hayeco.flipspaces.spatial;
 
 import android.view.Surface;
-import android.view.SurfaceControl;
 import com.hayeco.flipspaces.spatial.IPanelEvents;
 
 /**
@@ -239,28 +238,19 @@ interface IPanelHost {
      */
     String textField(int displayId, long sinceMs) = 49;
 
-    /** Test build: a live layer of everything on the window's display (IWindowManager.mirrorDisplay), or null ([lastError]). */
-    SurfaceControl mirrorDisplay(int displayId) = 50;
-
-    /** Test build: keeps the layers that tilt a mirrored window (one an eye) for [tiltLayers]; none lets go of them. */
-    void holdLayers(int displayId, in SurfaceControl[] layers) = 51;
-
-    /** Test build: their transforms, six numbers each (a, b, c, d, tx, ty). Android lets an app's own layer only stay upright. */
-    oneway void tiltLayers(int displayId, in float[] transforms) = 52;
-
     /**
-     * Test build: [packageName] as a window of [bounds] (left, top, right, bottom) on [displayId], over the Space's held
+     * [packageName] as a window of [bounds] (left, top, right, bottom) on [displayId], over the Space's held
      * task, which stays in front of everything else. [start]: started first, else only its task put back. The reply says
      * what came of it, "failed" first when it did not.
      */
-    String filmWindow(int displayId, String packageName, String activityName, in int[] bounds, boolean start) = 53;
+    String filmWindow(int displayId, String packageName, String activityName, in int[] bounds, boolean start) = 50;
 
     /**
-     * Test build: gets [packageName]'s window of [filmWindow] ready to be slid by [slideFilm] ([on]), or puts it back as it
+     * Gets [packageName]'s window of [filmWindow] ready to be slid by [slideFilm] ([on]), or puts it back as it
      * was. The reply says what came of it, "failed" first when it can't be slid; the window is then left as it was.
      */
-    String filmSlides(int displayId, String packageName, boolean on) = 54;
+    String filmSlides(int displayId, String packageName, boolean on) = 51;
 
-    /** Test build: that window drawn [dx] pixels right of where it is, for Head scroll. One way: sent as frames are drawn. */
-    oneway void slideFilm(int displayId, float dx) = 55;
+    /** That window drawn [dx] pixels right of where it is, for Head scroll. One way: sent as frames are drawn. */
+    oneway void slideFilm(int displayId, float dx) = 52;
 }

@@ -82,10 +82,9 @@ object PanelHost {
     // 1.6.45: 18, removeTasks; and every service started since 1.2.3 had kept 17 though 1.6.16 to 1.6.44 added calls.
     // Bridge test 11: 19, launchFullScreen.
     // Unreleased: 20, phoneKeyboard and textField (the spatial keyboard).
-    // Test build: 21, mirrorDisplay (protected video in a window).
-    // Test build 3: 22, holdLayers and tiltLayers (that window tilts with the head).
-    // Test build 13: 24, mirrorDisplay takes the phone's own screen too.
-    private const val SERVICE_VERSION = 24
+    // Unreleased: 25, filmWindow, filmSlides and slideFilm (a protected app in a window beside the Space's, in Steady mode);
+    // 21 to 24 were test builds.
+    private const val SERVICE_VERSION = 25
 
     /**
      * 0.5.52: window displays on the shell's virtual device (Developer: "Windows stay awake when the phone sleeps (test)"),
@@ -889,7 +888,7 @@ object PanelHost {
         }
     }
 
-    /** Test build: [IPanelHost.filmWindow]; [done] gets the reply, off the main thread. */
+    /** [IPanelHost.filmWindow]; [done] gets the reply, off the main thread. */
     fun filmWindow(displayId: Int, packageName: String, activityName: String, box: com.hayeco.flipspaces.core.spatial.FilmBeside.Box, start: Boolean, done: (String) -> Unit) {
         calls.execute {
             val h = host ?: return@execute done("failed: ${notConnected()}")
@@ -901,7 +900,7 @@ object PanelHost {
         }
     }
 
-    /** Test build: [IPanelHost.filmSlides]; [done] gets the reply, off the main thread. */
+    /** [IPanelHost.filmSlides]; [done] gets the reply, off the main thread. */
     fun filmSlides(displayId: Int, packageName: String, on: Boolean, done: (String) -> Unit = {}) {
         calls.execute {
             val h = host ?: return@execute done("failed: ${notConnected()}")
@@ -911,7 +910,7 @@ object PanelHost {
         }
     }
 
-    /** Test build: [IPanelHost.slideFilm]; one way, so the render thread never waits. */
+    /** [IPanelHost.slideFilm]; one way, so the render thread never waits. */
     fun slideFilm(displayId: Int, dx: Float) {
         runCatching { host?.slideFilm(displayId, dx) }
     }
@@ -938,33 +937,6 @@ object PanelHost {
             Log.i(PANEL_TAG, "refresh $label on display $displayId: ${err ?: "started anew"}")
             if (err == null) followLanding(landing, displayId, label, gen)
             done(err)
-        }
-    }
-
-    /** Test build: hands the panel service the layers it tilts for a mirrored window; [done] with why not, or null. */
-    fun holdLayers(displayId: Int, layers: List<android.view.SurfaceControl>, done: (String?) -> Unit) {
-        calls.execute {
-            val h = host ?: return@execute done(notConnected())
-            done(runCatching { h.holdLayers(displayId, layers.toTypedArray()) }.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" })
-        }
-    }
-
-    /** Test build: [IPanelHost.tiltLayers]; one way, so the render thread never waits. */
-    fun tiltLayers(displayId: Int, transforms: FloatArray) {
-        runCatching { host?.tiltLayers(displayId, transforms) }
-    }
-
-    /** Test build: [count] live layers of the window's display ([MirrorWindow]), or null and why. */
-    fun mirrorLayers(displayId: Int, count: Int, done: (List<android.view.SurfaceControl>?, String?) -> Unit) {
-        calls.execute {
-            val h = host ?: return@execute done(null, notConnected())
-            val got = ArrayList<android.view.SurfaceControl>()
-            val why = runCatching {
-                repeat(count) { got += h.mirrorDisplay(displayId) ?: error(h.lastError() ?: "no layer") }
-            }.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }
-            if (why == null) return@execute done(got, null)
-            got.forEach { it.release() }
-            done(null, why)
         }
     }
 
