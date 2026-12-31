@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">На сложенном телефоне, который только дублирует экран, открытие приложения больше не возвращает очки к дублированию. Если отслеживанию головы нужен доступ по USB, теперь для этого есть кнопка.</string>
     <string name="whats_new_folded_flip_tried">Сообщил тестер с Galaxy Z Flip 6. На этом телефоне ещё не проверено.</string>
     <string name="whats_new_netflix_aura_title">Netflix работает на XREAL Aura</string>
-    <string name="whats_new_netflix_aura_body">Откройте его из лаунчера. Он откроется рядом с другими окнами в режиме Steady или заполнит экран очков. Чтобы нажимать внутри него, нужно дополнение Pocket XR.</string>
+    <string name="whats_new_netflix_aura_body">Откройте его из лаунчера. Он откроется рядом с другими окнами в режиме Steady или заполнит экран очков. Чтобы нажимать внутри него, включите службу указателя Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Проверено на XREAL Aura с Galaxy Z Flip 7. Disney+, Plex, мышь, другие телефоны и очки не проверялись.</string>
     <string name="whats_new_wallpaper_saved_title">Обои готовы после перезапуска</string>
     <string name="whats_new_wallpaper_saved_body">Сцена, которую телефон создаёт дольше 3 секунд, сохраняется. В следующий раз она загружается, а не создаётся заново.</string>

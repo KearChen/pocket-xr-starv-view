@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">ミラーリングのみのスマホを閉じた状態でアプリを開いても、グラスがミラーリングに戻らなくなりました。ヘッドトラッキングに USB アクセスが必要なときは、専用のボタンが出ます。</string>
     <string name="whats_new_folded_flip_tried">Galaxy Z Flip 6 のテスターからの報告。その機種ではまだ試していません。</string>
     <string name="whats_new_netflix_aura_title">XREAL Aura で Netflix を再生</string>
-    <string name="whats_new_netflix_aura_body">ランチャーから開きます。Steady モードでほかのウィンドウの横に開くか、グラスの画面いっぱいに表示されます。中を操作するには Pocket XR アドオンが必要です。</string>
+    <string name="whats_new_netflix_aura_body">ランチャーから開きます。Steady モードでほかのウィンドウの横に開くか、グラスの画面いっぱいに表示されます。中を操作するには、Pocket XR のポインターサービスをオンにしてください。</string>
     <string name="whats_new_netflix_aura_tried">Galaxy Z Flip 7 と XREAL Aura で試しました。Disney+、Plex、マウス、ほかのスマホやグラスでは試していません。</string>
     <string name="whats_new_wallpaper_saved_title">再起動後も壁紙がすぐ使える</string>
     <string name="whats_new_wallpaper_saved_body">作成に 3 秒以上かかるシーンは保存されます。次からは作り直さずに読み込みます。</string>

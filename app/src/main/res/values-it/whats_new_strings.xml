@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">Su un telefono chiuso che duplica soltanto, aprire un\'app non riporta più gli occhiali alla duplicazione. Se il tracciamento della testa ha bisogno dell\'accesso USB, ora c\'è un pulsante apposito.</string>
     <string name="whats_new_folded_flip_tried">Segnalato da un tester con un Galaxy Z Flip 6. Non ancora provato su quel telefono.</string>
     <string name="whats_new_netflix_aura_title">Netflix funziona sugli XREAL Aura</string>
-    <string name="whats_new_netflix_aura_body">Aprilo dal launcher. Si apre accanto alle altre finestre in modalità Steady, oppure riempie lo schermo degli occhiali. Per premere al suo interno serve il componente aggiuntivo di Pocket XR.</string>
+    <string name="whats_new_netflix_aura_body">Aprilo dal launcher. Si apre accanto alle altre finestre in modalità Steady, oppure riempie lo schermo degli occhiali. Per premere al suo interno, attiva il servizio puntatore di Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Provato su XREAL Aura con un Galaxy Z Flip 7. Disney+, Plex, un mouse e altri telefoni e occhiali non sono stati provati.</string>
     <string name="whats_new_wallpaper_saved_title">Gli sfondi sono pronti dopo un riavvio</string>
     <string name="whats_new_wallpaper_saved_body">Una scena che il telefono impiega più di 3 secondi a creare viene salvata. La volta dopo viene riletta invece di essere ricreata.</string>

@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">En un teléfono plegado que solo duplica, abrir una app ya no devuelve las gafas a la duplicación. Si el seguimiento de cabeza necesita acceso USB, ahora hay un botón para ello.</string>
     <string name="whats_new_folded_flip_tried">Informado por un tester con un Galaxy Z Flip 6. Aún no probado en ese teléfono.</string>
     <string name="whats_new_netflix_aura_title">Netflix se ve en las XREAL Aura</string>
-    <string name="whats_new_netflix_aura_body">Ábrelo desde el launcher. Se abre junto a tus otras ventanas en modo Steady o llena la pantalla de las gafas. Para pulsar dentro de él hace falta el complemento de Pocket XR.</string>
+    <string name="whats_new_netflix_aura_body">Ábrelo desde el launcher. Se abre junto a tus otras ventanas en modo Steady o llena la pantalla de las gafas. Para pulsar dentro de él, activa el servicio de puntero de Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Probado en unas XREAL Aura con un Galaxy Z Flip 7. No se han probado Disney+, Plex, un ratón ni otros teléfonos y gafas.</string>
     <string name="whats_new_wallpaper_saved_title">Los fondos están listos tras reiniciar</string>
     <string name="whats_new_wallpaper_saved_body">Una escena que tu teléfono tarda más de 3 segundos en crear se guarda. La próxima vez se carga en lugar de crearse de nuevo.</string>

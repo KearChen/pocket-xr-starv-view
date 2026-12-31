@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">Em um celular dobrado que só espelha, abrir um app não manda mais os óculos de volta para o espelhamento. Se o rastreamento de cabeça precisar de acesso USB, agora há um botão para isso.</string>
     <string name="whats_new_folded_flip_tried">Relatado por um testador com um Galaxy Z Flip 6. Ainda não testado nesse celular.</string>
     <string name="whats_new_netflix_aura_title">Netflix funciona no XREAL Aura</string>
-    <string name="whats_new_netflix_aura_body">Abra pelo launcher. Ele abre ao lado das suas outras janelas no modo Steady ou preenche a tela dos óculos. Para tocar em algo nele, é preciso ter o complemento do Pocket XR.</string>
+    <string name="whats_new_netflix_aura_body">Abra pelo launcher. Ele abre ao lado das suas outras janelas no modo Steady ou preenche a tela dos óculos. Para tocar em algo nele, ative o serviço de ponteiro do Pocket XR.</string>
     <string name="whats_new_netflix_aura_tried">Testado em um XREAL Aura com um Galaxy Z Flip 7. Disney+, Plex, um mouse e outros celulares e óculos não foram testados.</string>
     <string name="whats_new_wallpaper_saved_title">Papéis de parede prontos após reiniciar</string>
     <string name="whats_new_wallpaper_saved_body">Uma cena que seu celular leva mais de 3 segundos para criar fica salva. Na próxima vez, ela é carregada em vez de criada de novo.</string>

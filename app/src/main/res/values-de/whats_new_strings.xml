@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">Auf einem zugeklappten Handy, das nur spiegelt, schickt das Öffnen einer App die Brille nicht mehr zurück zum Spiegeln. Braucht das Head-Tracking USB-Zugriff, gibt es jetzt eine Taste dafür.</string>
     <string name="whats_new_folded_flip_tried">Gemeldet von einem Tester mit Galaxy Z Flip 6. Auf diesem Handy noch nicht getestet.</string>
     <string name="whats_new_netflix_aura_title">Netflix läuft auf der XREAL Aura</string>
-    <string name="whats_new_netflix_aura_body">Öffne es über den Launcher. Es öffnet sich im Steady-Modus neben deinen anderen Fenstern oder füllt den Bildschirm der Brille. Um darin etwas anzutippen, brauchst du das Pocket XR Add-on.</string>
+    <string name="whats_new_netflix_aura_body">Öffne es über den Launcher. Es öffnet sich im Steady-Modus neben deinen anderen Fenstern oder füllt den Bildschirm der Brille. Um darin etwas anzutippen, schalte den Pocket XR Zeigerdienst ein.</string>
     <string name="whats_new_netflix_aura_tried">Getestet auf einer XREAL Aura mit einem Galaxy Z Flip 7. Disney+, Plex, eine Maus sowie andere Handys und Brillen sind nicht getestet.</string>
     <string name="whats_new_wallpaper_saved_title">Hintergründe sind nach einem Neustart bereit</string>
     <string name="whats_new_wallpaper_saved_body">Eine Szene, für die dein Handy mehr als 3 Sekunden braucht, wird gespeichert. Beim nächsten Mal wird sie geladen statt neu erstellt.</string>

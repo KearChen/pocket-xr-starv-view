@@ -10,8 +10,8 @@ Each release lists what changed for people using Pocket XR. Versions follow [sem
   and other apps that protect their video, such as Disney+ and Plex, have not been tried.
 - **Netflix next to your other windows in Steady mode.** It opens beside them, moves with Head scroll, and the cursor
   crosses between them by itself. Close it with the X above it, or make it bigger or fill the screen from the trackpad. A
-  mouse still needs the button on the trackpad to cross, and has not been tried. Needs the Pocket XR add-on. Tried on the
-  same Aura and phone.
+  mouse still needs the button on the trackpad to cross, and has not been tried. Clicking in Netflix needs the Pocket XR
+  pointer service, which is in the Pocket XR add-on, or in the app itself from Google Play. Tried on the same Aura and phone.
 - **Opening Netflix no longer hides your other windows.** Pocket XR turns Steady mode on by itself, so Netflix opens beside
   them. Steady mode stays on after you close Netflix, until you press Steady mode, and your windows then go back where they
   were. The picture goes dark for a moment at each change, and there is no 3D depth in Steady mode. Where it can't be used,

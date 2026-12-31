@@ -90,7 +90,7 @@
     <string name="whats_new_folded_flip_body">在折叠且只能镜像的手机上，打开应用不再让眼镜回到镜像。如果头部追踪需要 USB 访问权限，现在会有一个按钮。</string>
     <string name="whats_new_folded_flip_tried">由一位 Galaxy Z Flip 6 测试者报告。尚未在该手机上试过。</string>
     <string name="whats_new_netflix_aura_title">可在 XREAL Aura 上播放 Netflix</string>
-    <string name="whats_new_netflix_aura_body">从启动器打开即可。它会在 Steady 模式下显示在其他窗口旁边，或铺满眼镜屏幕。要在其中点按，需要 Pocket XR 附加组件。</string>
+    <string name="whats_new_netflix_aura_body">从启动器打开即可。它会在 Steady 模式下显示在其他窗口旁边，或铺满眼镜屏幕。要在其中点按，请开启 Pocket XR 指针服务。</string>
     <string name="whats_new_netflix_aura_tried">已在搭配 Galaxy Z Flip 7 的 XREAL Aura 上试过。Disney+、Plex、鼠标以及其他手机和眼镜尚未试过。</string>
     <string name="whats_new_wallpaper_saved_title">重启后壁纸即可使用</string>
     <string name="whats_new_wallpaper_saved_body">手机需要 3 秒以上才能制作的场景会被保存。下次直接读取，无需重新制作。</string>
