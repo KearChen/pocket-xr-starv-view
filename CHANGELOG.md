@@ -2,6 +2,32 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **Netflix plays on the XREAL Aura.** Open it from the launcher and it fills the glasses' screen in full HD, held in place
+  by the glasses' own anchor. The trackpad has Bigger, Smaller, Closer, Further, Bring here and Ultrawide, and Home takes
+  you back to your Space. The film can't be curved. Tried on an Aura with a Galaxy Z Flip 7. Other glasses, other phones
+  and other apps that protect their video, such as Disney+, have not been tried.
+- **Netflix next to your other windows in Steady mode.** It opens beside them, moves with Head scroll, and the cursor
+  crosses between them by itself. Close it with the X above it, or make it bigger or fill the screen from the trackpad. A
+  mouse still needs the button on the trackpad to cross. Needs the Pocket XR add-on. Tried on the same Aura and phone.
+- **Steady mode's windows keep the same gap between them however many are open.** It was wide between two windows and
+  narrow between three. Settings has the Screen gap as before. Not tried on glasses yet.
+- **The add-on installs from the phone while an app is full screen on the glasses.** Android's install page opened on the
+  glasses, where nothing could press it.
+- **The trackpad's Steady mode button shows what the glasses are doing after plugging in,** and one missed 3D picture no
+  longer turns 3D off for good. Tried on an Aura; what causes the missed picture isn't known.
+- **XREAL Aura and One windows should no longer stick to your head after plugging in.** Pocket XR started talking to the
+  glasses while they were still starting up, and they then sent no head movement until they were plugged in again. It now
+  waits 5 seconds first, so the windows follow your head for that long. On an Aura with a Galaxy Z Flip 7 all 5 plug-ins
+  with a picture worked in test builds. Not tried on a One yet.
+- **3D on the XREAL Aura is asked for a little later after plugging in,** because the glasses could drop it or lose their
+  picture when it came too soon. Expect it about 8 seconds after the picture. Tried in the same test builds.
+- **The phone says what to do when XREAL glasses get no picture.** Unplug them, wait 5 seconds, then plug them in again.
+  Why it happens isn't known. The message has not been seen in use yet.
+- **Windows close properly when Pocket XR is force stopped.** The helper kept them open on displays nobody could see. Not
+  tried on a phone yet.
+
 ## 1.9.11: Windows that hold still after a replug, and side cameras for hands on the Luma Ultra
 
 - **Windows should no longer shake violently after you unplug the glasses and plug them in again.** Pocket XR could be left

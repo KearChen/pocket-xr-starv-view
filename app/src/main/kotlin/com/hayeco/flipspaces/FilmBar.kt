@@ -19,7 +19,7 @@ import com.hayeco.flipspaces.spatial.SpaceSession
  * Cinema mode (Mike, 29 December 2026: "why cant i resize and move the window?"): an app full screen on the glasses fills
  * their own screen, so what can change is that screen. Buttons at the top of the trackpad while one is open: the
  * Aura's screen size, its distance ("why cant i move the netflix screen further and closer as well?"), and the screen
- * brought to where the user looks. Test build: English only.
+ * brought to where the user looks.
  */
 @SuppressLint("ViewConstructor", "SetTextI18n")
 class FilmBar(context: Context) : FrameLayout(context) {
@@ -48,9 +48,9 @@ class FilmBar(context: Context) : FrameLayout(context) {
         orientation = LinearLayout.VERTICAL
         visibility = GONE
     }
-    private val pointerButton = button("Use film") { SpaceSession.filmButtons?.pointer(!onFilm()) }
+    private val pointerButton = button(R.string.film_use_film) { SpaceSession.filmButtons?.pointer(!onFilm()) }
 
-    private val fillButton = button("Fill screen") { SpaceSession.filmButtons?.fill() }
+    private val fillButton = button(R.string.film_fill) { SpaceSession.filmButtons?.fill() }
 
     private fun onFilm(): Boolean = SpaceSession.filmBeside?.packageName.let { it != null && it == SpaceSession.dexWindowOver }
 
@@ -69,24 +69,24 @@ class FilmBar(context: Context) : FrameLayout(context) {
         val distance = row()
         buttons.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         buttons.addView(distance, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
-        distance.addView(button("Closer") { GlassesDisplayControl.cinemaDistance(further = false) }, params(0f))
-        distance.addView(button("Ultrawide") { SpaceSession.filmWide?.invoke() }, params(8f))
-        distance.addView(button("Further") { GlassesDisplayControl.cinemaDistance(further = true) }, params(8f))
+        distance.addView(button(R.string.film_closer) { GlassesDisplayControl.cinemaDistance(further = false) }, params(0f))
+        distance.addView(button(R.string.film_ultrawide) { SpaceSession.filmWide?.invoke() }, params(8f))
+        distance.addView(button(R.string.film_further) { GlassesDisplayControl.cinemaDistance(further = true) }, params(8f))
         val first = row()
         first.addView(pointerButton, params(0f))
-        first.addView(button("Close") { SpaceSession.filmButtons?.close() }, params(8f))
+        first.addView(button(R.string.film_close) { SpaceSession.filmButtons?.close() }, params(8f))
         val second = row()
-        second.addView(button("Smaller") { SpaceSession.filmButtons?.resize(bigger = false) }, params(0f))
+        second.addView(button(R.string.film_smaller) { SpaceSession.filmButtons?.resize(bigger = false) }, params(0f))
         second.addView(fillButton, params(8f))
-        second.addView(button("Bigger") { SpaceSession.filmButtons?.resize(bigger = true) }, params(8f))
+        second.addView(button(R.string.film_bigger) { SpaceSession.filmButtons?.resize(bigger = true) }, params(8f))
         beside.addView(first, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         beside.addView(second, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
         card.addView(title)
         card.addView(beside, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         card.addView(buttons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
-        row.addView(button("Smaller") { GlassesDisplayControl.cinemaResize(bigger = false) }, params(0f))
-        row.addView(button("Bring here") { GlassesDisplayControl.cinemaHere() }, params(8f))
-        row.addView(button("Bigger") { GlassesDisplayControl.cinemaResize(bigger = true) }, params(8f))
+        row.addView(button(R.string.film_smaller) { GlassesDisplayControl.cinemaResize(bigger = false) }, params(0f))
+        row.addView(button(R.string.film_here) { GlassesDisplayControl.cinemaHere() }, params(8f))
+        row.addView(button(R.string.film_bigger) { GlassesDisplayControl.cinemaResize(bigger = true) }, params(8f))
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP).apply { setMargins(dp(12f), dp(12f), dp(12f), 0) })
         setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(0, insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top, 0, 0)
@@ -96,8 +96,11 @@ class FilmBar(context: Context) : FrameLayout(context) {
 
     private fun params(start: Float) = LinearLayout.LayoutParams(0, dp(48f), 1f).apply { marginStart = dp(start) }
 
-    private fun button(label: String, press: () -> Unit) = TextView(context).apply {
-        text = label
+    private fun button(label: Int, press: () -> Unit) = TextView(context).apply {
+        setText(label)
+        // Longer words in some languages: smaller, not cut.
+        setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, TypedValue.COMPLEX_UNIT_SP)
+        setPadding(dp(6f), 0, dp(6f), 0)
         setTextColor(Color.WHITE)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -126,19 +129,20 @@ class FilmBar(context: Context) : FrameLayout(context) {
             val mouse = mouseConnected()
             val turns = if (mouse) VISIBLE else GONE
             if (pointerButton.visibility != turns) pointerButton.visibility = turns
-            val said = "${film.label} ${if (SpaceSession.filmFilled) "fills the view" else "beside your windows"}\n" + when {
-                mouse -> if (onFilm()) "The mouse is for ${film.label}." else "The mouse is for your windows."
-                SpaceSession.filmFilled -> "Press Beside windows to use your windows."
-                else -> "The cursor crosses between them by itself."
+            fun str(id: Int) = context.getString(id, film.label)
+            val said = str(if (SpaceSession.filmFilled) R.string.film_fills else R.string.film_beside) + "\n" + when {
+                mouse -> str(if (onFilm()) R.string.film_mouse_film else R.string.film_mouse_windows)
+                SpaceSession.filmFilled -> str(R.string.film_press_beside)
+                else -> str(R.string.film_crosses)
             }
             if (title.text.toString() != said) title.text = said
-            val turn = if (onFilm()) "Use windows" else "Use film"
+            val turn = str(if (onFilm()) R.string.film_use_windows else R.string.film_use_film)
             if (pointerButton.text.toString() != turn) pointerButton.text = turn
-            val fill = if (SpaceSession.filmFilled) "Beside windows" else "Fill screen"
+            val fill = str(if (SpaceSession.filmFilled) R.string.film_beside_button else R.string.film_fill)
             if (fillButton.text.toString() != fill) fillButton.text = fill
             return
         }
-        val line = "Cinema mode: $app\nPress Home to go back to your Space."
+        val line = context.getString(R.string.film_cinema, app)
         if (title.text.toString() != line) title.text = line
         val held = if (GlassesDisplayControl.cinemaReady) VISIBLE else GONE
         if (buttons.visibility != held) buttons.visibility = held

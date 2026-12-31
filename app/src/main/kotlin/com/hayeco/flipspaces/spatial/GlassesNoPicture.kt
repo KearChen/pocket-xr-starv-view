@@ -18,7 +18,6 @@ import com.hayeco.flipspaces.core.hands.GlassesUsb
  * Says on the phone what to do when XREAL glasses are on USB but the phone never gets a screen from them: the glasses show
  * only "No video signal" (Mike's Aura and Flip 7, 8 of 24 plug-ins on 28 and 29 December 2026, cause not known). A replug
  * within 10 s brought the picture 5 times of 5. In a good plug-in the screen is there about 1 s before USB.
- * Test build: English, not in the string files.
  */
 internal object GlassesNoPicture {
     private const val TAG = "FlipSpaces/Mode"
@@ -26,9 +25,6 @@ internal object GlassesNoPicture {
     private const val AGAIN_MS = 2_000L
     private const val ID = 64
     private const val CHANNEL = "accessibility_prompt"
-    private const val TITLE = "No picture on the glasses"
-    private const val TEXT = "Unplug them, wait 5 seconds, then plug them in again."
-    private const val MORE = "$TEXT If it keeps happening, restart the phone."
 
     private val main = Handler(Looper.getMainLooper())
     private var check: Runnable? = null
@@ -71,14 +67,15 @@ internal object GlassesNoPicture {
 
     private fun say(app: Context) {
         Log.w(TAG, "the glasses are on USB but the phone has no screen from them: asking for a replug")
-        Toast.makeText(app, "$TITLE. $TEXT", Toast.LENGTH_LONG).show()
+        Toast.makeText(app, R.string.glasses_no_picture_toast, Toast.LENGTH_LONG).show()
         runCatching {
             val manager = app.getSystemService(NotificationManager::class.java) ?: return
             manager.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.sys_notif_channel_setup), NotificationManager.IMPORTANCE_DEFAULT))
+            val text = app.getString(R.string.glasses_no_picture_text)
             manager.notify(
                 ID,
-                Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(TITLE).setContentText(MORE)
-                    .setStyle(Notification.BigTextStyle().bigText(MORE)).setAutoCancel(true).build(),
+                Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(app.getString(R.string.glasses_no_picture_title)).setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build(),
             )
         }.onFailure { Log.w(TAG, "no picture notification not shown: ${it.message}") }
     }

@@ -250,10 +250,10 @@ object GlassesDisplayControl {
                 app?.let { SpaceStore(it).view = com.hayeco.flipspaces.core.spatial.GlassesView.FLAT_2D }
                 GlassesNotice.post(com.hayeco.flipspaces.core.spatial.StereoNotShown.notShownText(samsung), noticeMs)
                 if (sendFlat) {
-                    // The glasses are black, so the phone says it. Test build only: English, and not in the string files.
+                    // The glasses are black, so the phone says it.
                     app?.let { c ->
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            android.widget.Toast.makeText(c, "No picture on the glasses. Unplug them, wait 5 seconds, then plug them in again.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(c, com.hayeco.flipspaces.R.string.glasses_no_picture_toast, android.widget.Toast.LENGTH_LONG).show()
                         }
                     }
                     // The glasses sit in 3D with nothing on them: 2D back over the link that is still open.
@@ -304,9 +304,9 @@ object GlassesDisplayControl {
             stereoTries = 0
             stereoFresh = false
         }
-        // The glasses are black, so the phone says it. Test build only: English, and not in the string files.
+        // The glasses are black, so the phone says it.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            android.widget.Toast.makeText(c, "No picture on the glasses. Unplug them, wait 5 seconds, then plug them in again.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(c, com.hayeco.flipspaces.R.string.glasses_no_picture_toast, android.widget.Toast.LENGTH_LONG).show()
         }
         Log.i(TAG, "${if (wide) "Ultrawide (Steady mode)" else "3D side by side"} did not come up this time (${store.wideMisses} in a row; this phone has shown it before): 2D until the next plug-in, the user's choice is kept")
         ensureLoop()

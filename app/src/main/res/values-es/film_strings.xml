@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unreleased: the trackpad's card for an app that protects its video (FilmBar). Ultrawide is the glasses' own name for it. -->
+<resources>
+    <string name="film_beside">%1$s junto a tus ventanas</string>
+    <string name="film_fills">%1$s ocupa toda la vista</string>
+    <string name="film_crosses">El cursor pasa solo de uno a otro.</string>
+    <string name="film_press_beside">Pulsa Junto a ventanas para usar tus ventanas.</string>
+    <string name="film_mouse_film">El ratón controla %1$s.</string>
+    <string name="film_mouse_windows">El ratón controla tus ventanas.</string>
+    <string name="film_use_windows">Usar ventanas</string>
+    <string name="film_use_film">Usar película</string>
+    <string name="film_fill">Llenar vista</string>
+    <string name="film_beside_button">Junto a ventanas</string>
+    <string name="film_close">Cerrar</string>
+    <string name="film_smaller">Más pequeño</string>
+    <string name="film_bigger">Más grande</string>
+    <string name="film_closer">Más cerca</string>
+    <string name="film_further">Más lejos</string>
+    <string name="film_here">Traer aquí</string>
+    <string name="film_cinema">Modo cine: %1$s\nPulsa Inicio para volver a tu Space.</string>
+</resources>
