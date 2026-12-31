@@ -39,7 +39,11 @@ class FilmBar(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER
     }
 
-    /** For an app in a window beside the Space's ([SpaceSession.filmBeside]): whose windows the trackpad controls, and its size. */
+    /**
+     * For an app in a window beside the Space's ([SpaceSession.filmBeside]): its size, and Close. Whose windows the pointer
+     * is for only shows with a mouse: the trackpad's cursor crosses by itself (Mike, 31 December 2026: "Use windows and Use
+     * film button isnt needed anymore"), Android's own mouse arrow does not.
+     */
     private val beside = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         visibility = GONE
@@ -109,7 +113,7 @@ class FilmBar(context: Context) : FrameLayout(context) {
     }
 
     /** Shown while an app is full screen, and no card is in its place ([covered]); its buttons once the glasses hold it. Main thread. */
-    fun refresh(covered: Boolean) {
+    fun refresh(covered: Boolean, mouseConnected: () -> Boolean = com.hayeco.flipspaces.pointer.MouseRoute::mouseConnected) {
         val app = SpaceSession.protectedOver?.let { SpaceSession.protectedLabel ?: it }
         val film = SpaceSession.filmBeside?.takeIf { app == null }
         val next = if ((app != null || film != null) && !covered) VISIBLE else GONE
@@ -119,7 +123,14 @@ class FilmBar(context: Context) : FrameLayout(context) {
         if (beside.visibility != besides) beside.visibility = besides
         if (film != null) {
             buttons.visibility = GONE
-            val said = "${film.label} ${if (SpaceSession.filmFilled) "fills the view" else "beside your windows"}\n" + if (onFilm()) "The trackpad controls ${film.label}." else "The trackpad controls your windows."
+            val mouse = mouseConnected()
+            val turns = if (mouse) VISIBLE else GONE
+            if (pointerButton.visibility != turns) pointerButton.visibility = turns
+            val said = "${film.label} ${if (SpaceSession.filmFilled) "fills the view" else "beside your windows"}\n" + when {
+                mouse -> if (onFilm()) "The mouse is for ${film.label}." else "The mouse is for your windows."
+                SpaceSession.filmFilled -> "Press Beside windows to use your windows."
+                else -> "The cursor crosses between them by itself."
+            }
             if (title.text.toString() != said) title.text = said
             val turn = if (onFilm()) "Use windows" else "Use film"
             if (pointerButton.text.toString() != turn) pointerButton.text = turn

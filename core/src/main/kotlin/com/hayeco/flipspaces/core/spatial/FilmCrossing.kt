@@ -33,6 +33,33 @@ object FilmCrossing {
     fun begins(s: PointerSignal): Boolean = s is PointerSignal.Down || s == PointerSignal.SecondaryTap ||
         s is PadSignal.Scroll && s.phase == Phase.BEGIN || s is PointerSignal.Scroll && s.phase == Phase.BEGIN
 
+    /**
+     * A hand's pinch over the other one's windows only hands the pointer over; the next one clicks. Hands never cross by
+     * moving: one resting in the camera's view would take the cursor from the trackpad.
+     */
+    fun pinches(s: PointerSignal): Boolean = s is PointerSignal.ForHand && s.signal is PointerSignal.Down
+
+    /**
+     * The app's X (Mike, 31 December 2026: "im not sure how to close the netflix window in steady mode"): Android draws
+     * the app, so the Space draws its button just outside it, above its top right corner as on the Space's own windows.
+     * A window too tall to leave it in view there has it in the gap to its left.
+     */
+    fun closeAt(film: FilmBeside.Box): Point =
+        if (film.top >= CLOSE_ROOM_PX) Point(film.right - CLOSE_IN_PX, film.top - CLOSE_OUT_PX)
+        else Point(film.left - CLOSE_OUT_PX, film.top + CLOSE_IN_PX)
+
+    fun onClose(at: Point, film: FilmBeside.Box): Boolean = at.distanceTo(closeAt(film)) <= CLOSE_PX / 2f + 6f
+
+    /** The X shows while the cursor is over the app or this near its X, as a window's buttons do. */
+    fun nearClose(at: Point, film: FilmBeside.Box): Boolean = enters(at, film) || at.distanceTo(closeAt(film)) <= CLOSE_NEAR_PX
+
+    const val CLOSE_PX = 56f
+    private const val CLOSE_IN_PX = 60f
+    private const val CLOSE_OUT_PX = 52f
+    private const val CLOSE_ROOM_PX = 170
+    private const val CLOSE_NEAR_PX = 220f
+
     /** Goes on to whichever has the cursor; anything else (Home, the window buttons) is the Space's. */
-    fun follows(s: PointerSignal): Boolean = moves(s) || begins(s) || s is PointerSignal.Up || s is PadSignal.Scroll || s is PointerSignal.Scroll
+    fun follows(s: PointerSignal): Boolean = moves(s) || begins(s) || s is PointerSignal.Up || s is PadSignal.Scroll || s is PointerSignal.Scroll ||
+        s is PointerSignal.ForHand
 }

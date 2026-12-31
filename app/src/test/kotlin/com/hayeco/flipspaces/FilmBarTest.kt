@@ -24,19 +24,23 @@ class FilmBarTest {
         SpaceSession.dexWindowOver = null
     }
 
-    @Test fun aFilmBesideTheWindowsSaysWhatTheTrackpadControls() {
+    @Test fun theTrackpadCrossesByItselfSoOnlyAMouseHasTheButton() {
         val bar = FilmBar(ApplicationProvider.getApplicationContext())
         SpaceSession.filmBeside = com.hayeco.flipspaces.core.AppEntry("Netflix", "com.netflix.mediaclient", "a.B")
-        bar.refresh(covered = false)
+        bar.refresh(covered = false) { false }
         assertEquals(View.VISIBLE, bar.visibility)
-        assertTrue(texts(bar).any { it.endsWith("The trackpad controls your windows.") })
+        assertTrue(texts(bar).any { it.endsWith("The cursor crosses between them by itself.") })
+        assertTrue("Close" in texts(bar))
+        assertTrue(texts(bar).none { it == "Use film" || it == "Use windows" })
+        bar.refresh(covered = false) { true }
+        assertTrue(texts(bar).any { it.endsWith("The mouse is for your windows.") })
         assertTrue("Use film" in texts(bar))
         SpaceSession.dexWindowOver = "com.netflix.mediaclient"
-        bar.refresh(covered = false)
+        bar.refresh(covered = false) { true }
         assertTrue("Use windows" in texts(bar))
     }
 
-    private fun texts(v: View): List<String> = when (v) {
+    private fun texts(v: View): List<String> = if (v.visibility != View.VISIBLE) emptyList() else when (v) {
         is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
         is TextView -> listOf(v.text.toString())
         else -> emptyList()

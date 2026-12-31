@@ -667,8 +667,11 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
     }
 
     /** The display pixel the main ray is at from [head] (as [displayPixelOf]); null when it is behind the view. */
-    fun displayPixel(head: Quat): Point? {
-        val (sx, sy) = frustum.pixelOf(head.conjugate().rotate(ray(main, head).dir)) ?: return null
+    fun displayPixel(head: Quat): Point? = displayPixel(head, ray(main, head))
+
+    /** The display pixel [along] is at from [head]. */
+    fun displayPixel(head: Quat, along: Ray): Point? {
+        val (sx, sy) = frustum.pixelOf(head.conjugate().rotate(along.dir)) ?: return null
         val (x, y) = viewport?.toInput(sx, sy) ?: (sx to sy)
         return Point(x, y)
     }
@@ -693,6 +696,12 @@ class SpatialPointer(var frustum: ViewFrustum, settings: PointerSettings = Point
         outsideTravel = Pair(0f, 0f)
         anchorIfFixed(head)
         inputs++
+    }
+
+    /** The room's direction through display pixel [at], from [head]. */
+    fun directionOf(at: Point, head: Quat): Vec3 {
+        val (sx, sy) = viewport?.toSurface(at.x, at.y) ?: (at.x to at.y)
+        return head.rotate(frustum.rayThrough(sx, sy))
     }
 
     /** Recentres the main ray on the head's forward. */

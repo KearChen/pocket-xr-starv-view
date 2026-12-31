@@ -805,7 +805,7 @@ class SpaceActivity : Activity() {
             }
             override fun fill() { main.post { fillWithFilm() } }
             override fun resize(bigger: Boolean) { main.post { filmResize(bigger) } }
-            override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "Close on the trackpad") { main.post(filmCheck) } } } }
+            override fun close() { main.post { SpaceSession.filmBeside?.let { PanelHost.closeApp(openedOn, it.packageName, "its X or Close on the trackpad") { main.post(filmCheck) } } } }
         }
         Log.i(MODE_TAG, "${app.label} opens in a window beside the Space's, at $box on display $openedOn")
         PanelHost.filmWindow(openedOn, app.packageName, app.activityName, box, start = true) { reply ->
@@ -817,6 +817,7 @@ class SpaceActivity : Activity() {
                     return@post
                 }
                 SpaceSession.filmPlace = filmBox
+                SpaceSession.filmTouchedMs = SystemClock.uptimeMillis()
                 filmPointer(toFilm = true)
                 main.removeCallbacks(filmCheck)
                 main.postDelayed(filmCheck, FILM_CHECK_MS)

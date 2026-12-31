@@ -404,6 +404,10 @@ object SpaceSession {
     /** [filmBeside]'s window has the pointer, not the Space. */
     val filmHasPointer: Boolean get() = filmBeside?.packageName.let { it != null && it == dexWindowOver }
 
+    /** When (uptime) the cursor last moved over [filmBeside]'s window, or it opened: its X shows for a while after. */
+    @Volatile var filmTouchedMs = 0L
+        internal set
+
     /** Where the cursor left [filmBeside]'s window, display pixels, for the Space to put its own; taken once. */
     @Volatile var pointerAt: com.hayeco.flipspaces.core.pointer.Point? = null
         internal set

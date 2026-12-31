@@ -81,6 +81,33 @@ class FilmCrossingTest {
         assertFalse(FilmCrossing.begins(going))
         assertTrue(FilmCrossing.follows(going) && FilmCrossing.follows(PointerSignal.Up()))
         val hand = PointerSignal.ForHand(HandSide.RIGHT, PointerSignal.MoveTo(1f, 1f))
-        for (s in listOf(hand, PadSignal.Home(HomeEvent.CLICK))) assertFalse(FilmCrossing.follows(s))
+        assertFalse(FilmCrossing.moves(hand) || FilmCrossing.begins(hand) || FilmCrossing.pinches(hand))
+        assertTrue(FilmCrossing.pinches(PointerSignal.ForHand(HandSide.RIGHT, PointerSignal.Down(pinch = true))))
+        assertFalse(FilmCrossing.follows(PadSignal.Home(HomeEvent.CLICK)))
+    }
+
+    @Test
+    fun theXIsOutsideTheFilmAndInViewAtEverySize() {
+        for (size in FilmBeside.sizes.indices) {
+            val box = FilmBeside.box(3840, 1080, size)
+            val x = FilmCrossing.closeAt(box)
+            val half = FilmCrossing.CLOSE_PX / 2f
+            assertTrue("$size $x", x.y - half >= 90f || size == FilmBeside.sizes.size - 1 && x.y - half >= 0f)
+            assertTrue(x.y + half < box.top - FilmCrossing.OUT_PX || x.x + half < box.left - FilmCrossing.OUT_PX)
+            assertTrue(FilmCrossing.onClose(x, box) && FilmCrossing.leaves(x, box))
+            assertFalse(FilmCrossing.onClose(Point(box.right - 60f, box.top + 1f), box) && box.top >= 170)
+            assertTrue(FilmCrossing.nearClose(x, box))
+        }
+        assertFalse(FilmCrossing.nearClose(Point(1300f, 540f), film))
+    }
+
+    @Test
+    fun aSpotsDirectionIsWhereTheCursorLands() {
+        val space = SpatialPointer(frustum)
+        val head = Quat.fromYawPitch(-20f, 4f)
+        val at = FilmCrossing.closeAt(film)
+        val back = space.displayPixel(head, Ray(Vec3.ZERO, space.directionOf(at, head)))!!
+        assertEquals(at.x, back.x, 0.5f)
+        assertEquals(at.y, back.y, 0.5f)
     }
 }

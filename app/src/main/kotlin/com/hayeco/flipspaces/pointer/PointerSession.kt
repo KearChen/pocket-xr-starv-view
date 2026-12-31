@@ -204,6 +204,11 @@ class PointerSession(private val context: Context) {
             SpaceSession.submit(signal)
             return
         }
+        // A pinch there gives the Space the pointer; the hand's next one clicks, aimed by the Space.
+        if (FilmCrossing.pinches(signal) && c.dexHand == (signal as PointerSignal.ForHand).hand && leavesFilm(c)) {
+            SpaceSession.filmButtons?.pointer(false, c.cursor)
+            return
+        }
         val actions = c.handle(signal, SystemClock.uptimeMillis(), windows())
         if (quietCursor && movesCursor(signal)) quietCursor = false
         perform(if (quietCursor) actions.filterNot { it is PointerAction.Cursor } else actions)
@@ -260,6 +265,7 @@ class PointerSession(private val context: Context) {
             when (action) {
                 is PointerAction.Cursor -> {
                     ringShown = true
+                    if (film) SpaceSession.filmTouchedMs = SystemClock.uptimeMillis()
                     AddonLink.call(Unit) { it.cursor(action.at.x, action.at.y, action.hover?.zone?.ordinal ?: -1, action.pressed) }
                     main.removeCallbacks(hideIdleCursor)
                     if ((SpaceSession.protectedOver != null || SpaceSession.filmBeside != null) && !action.pressed) main.postDelayed(hideIdleCursor, CURSOR_IDLE_MS)
