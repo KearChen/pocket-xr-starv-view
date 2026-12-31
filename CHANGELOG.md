@@ -2,6 +2,13 @@
 
 Each release lists what changed for people using Pocket XR. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- **Windows should no longer shake violently after you unplug the glasses and plug them in again.** Pocket XR could be left
+  reading the glasses' head movement twice, and each window jumped between the two. The old reader now always stops. Found
+  on an XREAL Aura with a Galaxy Z Flip 7, where the window stayed still after replugging in a test build. Not tried on
+  other glasses.
+
 ## 1.9.10: Wallpapers that are kept, and PC screens that stay open
 
 - **Going back to a wallpaper you just had should be instant.** Every scene started over each time you switched to it. A
