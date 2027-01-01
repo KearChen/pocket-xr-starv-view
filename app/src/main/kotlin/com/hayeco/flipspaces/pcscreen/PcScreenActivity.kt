@@ -851,15 +851,6 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         val windowW = root.width
         val windowH = root.height
         val formats = PcScreenDecoder.formatsFor(store.codec)
-        // Straight into the Space's reader when the Space has handed one over (PcScreenLink): no composite of this
-        // window's display in between. Else into this window, as before (the Space not running, or an older one).
-        val panelSurface = PcScreenSurfaces.current?.takeIf { it.isValid }
-        val d = PcScreenDecoder(panelSurface ?: holder.surface, fullRange = store.quality == "sharp").also { decoder = it }
-        // The stats overlay: one line a second in a file the Space reads and draws on this screen's window.
-        val statsFile = java.io.File(filesDir, "pc_screen_stats_${slot + 1}")
-        runCatching { statsFile.delete() }
-        if (store.stats) d.onStats = { line -> runCatching { statsFile.writeText(line) } }
-        Log.i(TAG, "decoding into ${if (panelSurface != null) "the Space's panel directly" else "this window"}")
         say(getString(R.string.pc_screen_connecting, home))
         Thread({
             try {
@@ -927,6 +918,27 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
                 val others = PcScreenAudio.othersStreaming(applicationContext, slot)
                 val fps = PcScreenQuality.fps(store.fps, others == 0 && PcScreenDecoder.decodes(formats, w, h, 120))
                 val kbps = PcScreenQuality.bitrateKbps(w, h, fps, store.quality)
+                // Straight into the Space's reader when the Space has handed one over (PcScreenLink): no composite of
+                // this window's display in between. Its reader is 1920 x 1080, so a larger stream (ultrawide presets,
+                // 1920 x 1200) goes into this window instead; the Space then shows the window as before. The window's
+                // own surface is kept as the fallback too: the handed-over Surface can be a stale copy of a closed
+                // reader, which still says valid but which MediaCodec.configure refuses.
+                val offered = PcScreenSurfaces.current?.takeIf { it.isValid }
+                val panelFits = w <= PcScreenLink.STREAM_W && h <= PcScreenLink.STREAM_H
+                val panelSurface = offered?.takeIf { panelFits }
+                if (offered != null && !panelFits) {
+                    Log.i(TAG, "decoding into this window: ${w}x$h is larger than the Space's direct panel (${PcScreenLink.STREAM_W}x${PcScreenLink.STREAM_H})")
+                }
+                val d = PcScreenDecoder(
+                    panelSurface ?: holder.surface,
+                    fullRange = store.quality == "sharp",
+                    fallbackSurface = if (panelSurface != null) holder.surface else null,
+                ).also { decoder = it }
+                // The stats overlay: one line a second in a file the Space reads and draws on this screen's window.
+                val statsFile = java.io.File(filesDir, "pc_screen_stats_${slot + 1}")
+                runCatching { statsFile.delete() }
+                if (store.stats) d.onStats = { line -> runCatching { statsFile.writeText(line) } }
+                Log.i(TAG, "decoding into ${if (panelSurface != null) "the Space's panel directly" else "this window"}")
                 val apps = http.appList
                 val app = apps.firstOrNull { it.appName.equals("Desktop", ignoreCase = true) } ?: apps.firstOrNull()
                     ?: throw IllegalStateException("the host lists no apps")

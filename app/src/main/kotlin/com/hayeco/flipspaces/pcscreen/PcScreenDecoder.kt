@@ -27,7 +27,12 @@ import java.io.ByteArrayOutputStream
  * moonlight-common-c calls [submitDecodeUnit] once per NAL group. An IDR comes as its parameter sets (SPS, PPS and,
  * for HEVC, VPS) then its picture. The sets are gathered and queued as one codec config buffer before the picture.
  */
-class PcScreenDecoder(private var surface: Surface, private val fullRange: Boolean = false) : VideoDecoderRenderer() {
+class PcScreenDecoder(
+    private var surface: Surface,
+    private val fullRange: Boolean = false,
+    /** The window's own surface, used when the Space's handed-over surface is refused (closed reader, stale copy). */
+    private val fallbackSurface: Surface? = null,
+) : VideoDecoderRenderer() {
     /** The stream's numbers once a second, for the stats overlay; null with it off. Called on the decoder's threads. */
     @Volatile var onStats: ((String) -> Unit)? = null
 
@@ -94,6 +99,19 @@ class PcScreenDecoder(private var surface: Surface, private val fullRange: Boole
             Log.w(TAG, "no hardware decoder for $mime")
             return -1
         }
+        if (configureOn(info, width, height, redrawRate) == 0) return 0
+        // The Space's handed-over reader can be stale (it was closed and its Surface copy still says valid): configure
+        // throws IllegalArgumentException. Decode into this window instead; the Space then shows the window as before.
+        val fallback = fallbackSurface
+        if (fallback != null && fallback !== surface && fallback.isValid) {
+            Log.w(TAG, "decoder ${info.name}: the Space's surface was refused; decoding into this window instead")
+            surface = fallback
+            if (configureOn(info, width, height, redrawRate) == 0) return 0
+        }
+        return -1
+    }
+
+    private fun configureOn(info: MediaCodecInfo, width: Int, height: Int, redrawRate: Int): Int {
         for (tryNumber in 0 until TRIES) {
             val f = MediaFormat.createVideoFormat(mime, width, height)
             f.setInteger(MediaFormat.KEY_MAX_WIDTH, width)

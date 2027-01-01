@@ -63,10 +63,10 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.13.apk`**（82.42 MiB；上游 1.9.4–1.9.13 更新：壁纸首帧预览与场景保存、Netflix/Cinema/Steady 模式、帧完成信号改用 Android 查询避免部分骁龙机型闪退、DeX 切回 3D 后自动拉回 Space、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；壁纸首帧预览与缓存、DeX 黑屏引导、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：手机全黑幕（保持触摸可唤醒，触摸亮 8 秒）、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.13`，versionCode `425`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.13.apk`**（82.42 MiB；上游 1.9.4–1.9.13 更新：壁纸首帧预览与场景保存、Netflix/Cinema/Steady 模式、帧完成信号改用 Android 查询避免部分骁龙机型闪退、DeX 切回 3D 后自动拉回 Space、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；壁纸首帧预览与缓存、DeX 黑屏引导、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：手机全黑幕（保持触摸可唤醒，触摸亮 8 秒）、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册；PC 屏幕新增带鱼屏预设（2560×1080 / 3440×1440 / 3840×1600 / 3840×1080）并让固定分辨率在“电脑自己的屏幕”下也生效；Space 面板 Surface 失效/过期时自动回退到窗口解码，修复带鱼屏等大尺寸串流连接失败）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.13`，versionCode `426`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`4C26C34A56D054A59983245879D4EA4AB0664BF3C1A4A515673084D79115D57B`
+- SHA-256：`036BEF7485535F61E92E5E88C79F4527D9CA2351CEFC399A2807AAA348035FCC`
 
 安装：
 
