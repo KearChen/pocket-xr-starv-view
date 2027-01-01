@@ -103,7 +103,8 @@
     <string name="pc_screen_on">开</string>
     <string name="pc_screen_size">屏幕尺寸</string>
     <string name="pc_screen_size_window">窗口</string>
-    <string name="pc_screen_size_help">电脑创建此屏幕的尺寸。窗口跟随窗口的形状。需要电脑上的 Pocket XR 或 Apollo；更改在下次连接时生效。</string>
+    <string name="pc_screen_size_help">电脑创建此屏幕的尺寸。窗口跟随窗口的形状（需要电脑上的 Pocket XR 或 Apollo）。固定尺寸（包括带鱼屏）也适用于电脑自己的屏幕。更改在下次连接时生效。</string>
+    <string name="pc_screen_size_ultrawide">带鱼屏</string>
     <string name="pc_screen_which">屏幕</string>
     <string name="pc_screen_which_new">新屏幕</string>
     <string name="pc_screen_which_own">电脑自己的</string>

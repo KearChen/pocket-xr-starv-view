@@ -104,7 +104,8 @@
     <string name="pc_screen_on">On</string>
     <string name="pc_screen_size">Screen size</string>
     <string name="pc_screen_size_window">Window</string>
-    <string name="pc_screen_size_help">The size your computer makes this screen at. Window follows the window\'s shape. Needs Pocket XR on the computer, or Apollo; changes apply when the screen next connects.</string>
+    <string name="pc_screen_size_help">The size your computer makes this screen at. Window follows the window\'s shape (needs Pocket XR on the computer, or Apollo). Fixed sizes, including ultrawide ones, also apply to the computer\'s own screen. Changes apply when the screen next connects.</string>
+    <string name="pc_screen_size_ultrawide">Ultrawide</string>
     <string name="pc_screen_which">Screen</string>
     <string name="pc_screen_which_new">A new one</string>
     <string name="pc_screen_which_own">Its own</string>

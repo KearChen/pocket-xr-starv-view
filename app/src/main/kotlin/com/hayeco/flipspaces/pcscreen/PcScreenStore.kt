@@ -47,8 +47,9 @@ class PcScreenStore(context: Context, val slot: Int = 0) {
 
     /**
      * 1.6.14: the size the computer makes this PC screen at ([PcScreenShape.SIZES]): the window's own shape, or a fixed
-     * size such as 1920 x 1200. Only where the computer makes a screen of its own (Pocket XR's PC side or Apollo);
-     * otherwise the stream stays 1920 x 1080.
+     * size such as 1920 x 1200 or an ultrawide 3440 x 1440. A fixed size is also asked of a computer's own main
+     * screen (e.g. an ultrawide monitor on Sunshine); "window" needs a computer-made screen (Pocket XR's PC side or
+     * Apollo), otherwise the stream stays 1920 x 1080.
      */
     var screenSize: String
         get() = prefs.getString(KEY_SCREEN_SIZE, "window")?.takeIf { it in PcScreenShape.SIZES } ?: "window"
@@ -57,8 +58,8 @@ class PcScreenStore(context: Context, val slot: Int = 0) {
     /**
      * 1.6.51 (rayd108 on Reddit, 30 Nov 2026: "why it's showing a virtual screen not my current pc screens?"): this PC
      * screen shows the computer's own main screen instead of a new one. The phone then asks for no virtual display, so
-     * Apollo and Pocket XR for Windows stream the main display, at 1920 x 1080 ([PcScreenLink.STREAM_W]); [screenSize]
-     * is not used.
+     * Apollo and Pocket XR for Windows stream the main display; the stream is 1920 x 1080 unless a fixed [screenSize]
+     * (such as an ultrawide monitor's 3440 x 1440) is chosen, in which case that size is asked of the main display.
      */
     var ownScreen: Boolean
         get() = prefs.getBoolean(KEY_OWN_SCREEN, false)

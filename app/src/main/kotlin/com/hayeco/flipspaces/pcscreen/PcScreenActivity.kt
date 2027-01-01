@@ -595,10 +595,16 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
         box.addView(kit.setting(getString(R.string.pc_screen_codec), kit.segmented(listOf(auto, "H.264", "AV1"), PcScreenStore.CODECS.indexOf(store.codec)) {
             store.codec = PcScreenStore.CODECS[it]; fillPicture(box)
         }))
-        box.addView(kit.setting(getString(R.string.pc_screen_size), kit.segmented(
-            listOf(getString(R.string.pc_screen_size_window), "1920×1080", "1920×1200", "2560×1600"), PcScreenShape.SIZES.indexOf(store.screenSize),
-        ) {
+        val sizeLabels = listOf(getString(R.string.pc_screen_size_window), "1920×1080", "1920×1200", "2560×1600")
+        box.addView(kit.setting(getString(R.string.pc_screen_size), kit.segmented(sizeLabels, PcScreenShape.SIZES.indexOf(store.screenSize)) {
             store.screenSize = PcScreenShape.SIZES[it]; fillPicture(box)
+        }))
+        // Ultrawide ("带鱼屏") presets: 21:9 / 24:10 / 32:9, for a virtual screen or the PC's own ultrawide monitor.
+        val ultraLabels = listOf("2560×1080", "3440×1440", "3840×1600", "3840×1080")
+        box.addView(kit.setting(getString(R.string.pc_screen_size_ultrawide), kit.segmented(
+            ultraLabels, PcScreenShape.ULTRAWIDE_SIZES.indexOf(store.screenSize),
+        ) {
+            store.screenSize = PcScreenShape.ULTRAWIDE_SIZES[it]; fillPicture(box)
         }))
         box.addView(kit.text(getString(R.string.pc_screen_size_help), com.hayeco.flipspaces.core.Look.TYPE_CAPTION, com.hayeco.flipspaces.core.Look.INK_2), fullWidth(4f))
         // 1.6.51: a new screen on the computer, or the computer's own main screen.
@@ -909,7 +915,7 @@ open class PcScreenActivity : Activity(), NvConnectionListener, SurfaceHolder.Ca
                 val vd = !own && ((xml(info, "VirtualDisplayCapable") == "true" && xml(info, "VirtualDisplayDriverReady") != "false") ||
                     helperSays?.second == true)
                 // 1.6.14: Screen size, the window's shape or a fixed size, where the computer makes the screen.
-                val (w, h) = if (vd) PcScreenShape.forChoice(store.screenSize, windowW, windowH) else (STREAM_W to STREAM_H)
+                val (w, h) = PcScreenShape.streamSize(store.screenSize, windowW, windowH, vd)
                 shapedToWindow = vd && store.screenSize == "window"
                 streamW = w
                 streamH = h

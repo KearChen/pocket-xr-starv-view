@@ -29,13 +29,28 @@ object PcScreenShape {
      * shape, as before; the others are fixed sizes the computer makes its screen at, shown in the window at their own
      * shape (with bars when the window is another shape).
      */
-    val SIZES = listOf("window", "1920x1080", "1920x1200", "2560x1600")
+    val SIZES = listOf("window", "1920x1080", "1920x1200", "2560x1600",
+        "2560x1080", "3440x1440", "3840x1600", "3840x1080")
+
+    /** The ultrawide ("带鱼屏") choices among [SIZES]: 21:9, 24:10 and 32:9, all within the 3840-side cap. */
+    val ULTRAWIDE_SIZES = listOf("2560x1080", "3440x1440", "3840x1600", "3840x1080")
 
     /** The stream's size for Screen size [choice] and a window of [w] x [h]. */
     fun forChoice(choice: String, w: Int, h: Int): Pair<Int, Int> {
         if (choice == "window" || choice !in SIZES) return forWindow(w, h)
         val (cw, ch) = choice.split('x').map { it.toInt() }
         return cw to ch
+    }
+
+    /**
+     * The stream's size for Screen size [choice] in a window of [w] x [h]: the window's shape when [virtualDisplay]
+     * (the computer makes a screen of its own), else the fixed choice when one is picked (also for the computer's
+     * own main screen, e.g. an ultrawide monitor), else 1920 x 1080.
+     */
+    fun streamSize(choice: String, w: Int, h: Int, virtualDisplay: Boolean): Pair<Int, Int> = when {
+        virtualDisplay -> forChoice(choice, w, h)
+        choice != "window" && choice in SIZES -> forChoice(choice, w, h)
+        else -> PcScreenLink.STREAM_W to PcScreenLink.STREAM_H
     }
 
     /** Whether a window of [w] x [h] is far enough from the stream's shape to start the stream again at its own. */
