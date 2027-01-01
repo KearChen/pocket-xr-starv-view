@@ -1,6 +1,6 @@
 # Pocket XR · 星纪魅族 StarV View 适配版（本 fork）
 
-本仓库是 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr) 的 fork，在 **Pocket XR 1.9.11** 的基础上移植了
+本仓库是 [pocket-xr/pocket-xr](https://github.com/pocket-xr/pocket-xr) 的 fork，在 **Pocket XR 1.9.13** 的基础上移植了
 [fuyuhuan/meizu-starv-view](https://github.com/fuyuhuan/meizu-starv-view) 对 **星纪魅族 StarV View** AR 眼镜
 （型号 XGG010C，USB `2A45:2050`）的 3DoF 头部追踪支持，并补充了实机验证与小米 MIUI / 索尼 Xperia 下的 120 Hz 解法。
 
@@ -57,16 +57,16 @@ Pocket XR 把手机和 AR 眼镜变成多窗口工作空间：App 以浮窗形�
   - XREAL XBX A01 / A01+ 2D/3D 支持与菜单真实 2D/3D 状态显示（`XbxDisplayMode` / `XbxStereo`），与 StarV View 的启动器 3D 联动逻辑并存。
 - **上游 1.9.7–1.9.8 更新已合入**：XREAL One 在 USB 网络尚未打开时自动开启网络、等待 USB 授权期间每秒复查并在授权后继续头追，状态提示会说明是“USB 网络未打开”；另有 XREAL 设置检测修正（开发者选项从未打开时算关闭）和头追提示打磨。StarV View 走自己的 HID / IMU 路径，不受 One 网络开关影响。
 
-> 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.11，未做改动。
+> 其余眼镜（XREAL、VITURE、RayNeo 等）的支持沿用上游 1.9.13，未做改动。
 
 ## 下载与安装
 
 前往 **[Releases](https://github.com/KearChen/pocket-xr-starv-view/releases/latest)** 下载：
 
-- **`PocketXR-StarvView-1.9.11.apk`**（81.59 MiB；上游 1.9.4–1.9.11 更新：壁纸首帧预览与缓存、DeX 黑屏引导、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：手机全黑幕（保持触摸可唤醒，触摸亮 8 秒）、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册）
-- 包名 `com.hayeco.flipspaces`，versionName `1.9.11`，versionCode `404`，minSdk 30 / targetSdk 36
+- **`PocketXR-StarvView-1.9.13.apk`**（82.42 MiB；上游 1.9.4–1.9.13 更新：壁纸首帧预览与场景保存、Netflix/Cinema/Steady 模式、帧完成信号改用 Android 查询避免部分骁龙机型闪退、DeX 切回 3D 后自动拉回 Space、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；壁纸首帧预览与缓存、DeX 黑屏引导、PC 屏幕改尺寸保活、拔插眼镜头追读取器彻底退出、Luma Ultra 侧摄像头、手部滚动防跳；SAO「LINK START」开机动画；内置手机通知监听 / 指针服务，免装 addon；3DoF 稳定性修复；启动器 3D 按钮联动固件 2D/3D；SAO 风格眼镜 UI；空间通知 HUD；空间键盘中文拼音 P0：rime-ice 词频组词、候选翻页 / 1–9 选词、简拼 / 模糊音开关、用户调频、`setComposingText` 组合输入；IMU 200 Hz 省电；控制中心「熄屏播放」：手机全黑幕（保持触摸可唤醒，触摸亮 8 秒）、眼镜继续运行；固定屏幕（无追踪）：停掉 IMU 读取、窗口锁死；熄屏播放成功后自动收起控制中心；控制中心「截图」：保存眼镜画面到相册）
+- 包名 `com.hayeco.flipspaces`，versionName `1.9.13`，versionCode `424`，minSdk 30 / targetSdk 36
 - **debug 签名**，与官方发布版签名不同，无法覆盖安装官方版，请先卸载官方版
-- SHA-256：`2AB03E65D5F93A07845394F4EB9096D4516BF86C9CDAE2E44C5AC13CA9A150A6`
+- SHA-256：`71AAF3AF46201509DA2CF667BF4F1BFB30A098E06F3CAE38B48063AF05C88A41`
 
 安装：
 
@@ -414,6 +414,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 上游 1.9.6 合并：基于上游 `20bfbeb1af`（v1.9.6）合并，手工解决 `app/build.gradle.kts`、`TrackpadViews.kt`、`SpaceActivity.kt`、`SpaceRenderer.kt`、`TrackpadMenu.kt`、`TrackpadMenu126Test.kt` 六处冲突：保留 StarV 2D/3D 联动、`starvOffered` 亮度 / 色彩菜单、SAO / 通知 HUD / 空间键盘中文输入，同时并入 XBX 2D/3D（`xbxShown`、`XbxStereo`）、`ResizeLockGuard`、`StaleDensity`、`CardText`、保存日志到下载目录等更新；`SpaceRenderer` 保留通知与中文词库所需的全部导入
 - 上游 1.9.8 合并：基于上游 `43a536e3`（v1.9.8）合并，冲突只在 `app/build.gradle.kts` 与 `README.md`（README 保留 fork 版本）；自动合入的 `HeadTracker.kt` 中 StarV View 分支已确认在 `OneNetworkLink.check` 之前直接返回，不受 XREAL One 网络逻辑影响
 - SAO 开机动画：新增 `SaoBootAnimationView.kt`（Canvas 矢量绘制，不增加图片资源、无音效），`TrackpadActivity` 冷启动时用 `addContentView` 叠在触控板之上，2.6 秒后自动移除，轻触即跳过；`SpaceStore.saoBootAnimation` 默认开启，手机菜单「SAO 开机动画」可关闭；`SaoBootAnimationShotsTest` 离线渲染 4 个时间点预览。XR 眼镜端同一动画也接入 `SpaceActivity` / `SpaceRenderer`（`enableSaoBoot` / `skipSaoBoot`，GL 纹理全屏绘制，3D 时逐眼绘制，眼镜端 `showSkipHint = false`）；Space 正常画面在卡片后方同步渲染，卡片结束后无缝衔接启动器；真机验证图见 `docs/media/starv-view/sao-boot-xr.png`
+- 上游 1.9.13 合并（v1.9.13-starv-view.1，versionCode 424）：基于上游 `572a4fb4`（v1.9.13，含 1.9.12 全部更新）合并，手工解决六处冲突：`build.gradle.kts` 版本升到 424；`IPanelHost.aidl` 保留上游 50–53（`filmWindow` / `filmSlides` / `slideFilm` / `promptToPhone`），fork 的 `displayImePolicy` / `setInputMethod` 顺延为 54 / 55；`PanelHost.kt` 的 `SERVICE_VERSION` 升到 28（27 + fork 中文输入接口）；`HeadTracker.kt` 保留 XREAL 插入时的 `GlassesStart.seen` 与 StarV `isStarV` / `starV` 分支；`TrackpadActivity.kt` 同时保留熄屏黑幕字段与上游新增的 `filmBar`；`SpaceRenderer.kt` 两处冲突合并 `noteHudHit` 与 `onFilmClose`、`noteHudTexture` 释放与 `filmCloseIcon = null`。合入内容：1.9.12 Netflix/Cinema/Steady 模式、Google 登录弹窗转手机屏、壁纸场景缓存与持久化、启动器图标防抖、XREAL 拔插与 3D 稳定性；1.9.13 帧完成信号改用 Android 查询（修部分骁龙 Android 17 机型 Space 闪退）、DeX 切回 3D 后自动拉回 Space、16 KB 页面配对库升级。验证：`:core:test` 全部通过、`:app:assembleRelease` 通过，`SettingsShotsTest` / `WallpaperAssetsTest` / `FixedModeHeadTrackerTest` / `PhoneScreenOffTest` / `SaoBootAnimationShotsTest` / `ControlCenterShotsTest` / `NotificationHudShotsTest` 通过；本轮手机 ADB 端口已变化未重新连上，尚未真机安装验证。
 - 上游 1.9.11 合并（v1.9.11-starv-view.1，versionCode 404）：基于上游 `093ea222`（v1.9.11，含 1.9.9 / 1.9.10 全部正式更新）合并，手工解决两处冲突：`app/build.gradle.kts`（保留 fork 版本号历史并升到 404）与 `HeadTracker.kt`（保留 StarV View 的 `starv` / `nonViture` 分支与 `streamViture` 末尾 `vitureInterfaceAfter` 条件，同时采用上游 `ended()` 生成器存活判断替代旧的 `isInterrupted` / 本地 generationCheck——上游把“停止的读取器遇到干扰异常后仍继续运行”的根因统一封装进 `TrackerGeneration.isLive`，覆盖 StarV / VITURE / RayNeo / XREAL 全部路径）；自动合入 `SpaceRenderer.kt`、`PanelDisplays.kt`、`strings.xml` 等无冲突。合入内容：1.9.9 壁纸首帧立显 / 配对码关闭提示 / DeX 黑屏引导；1.9.10 壁纸场景缓存与生成进度 / PC 屏幕改尺寸保活；1.9.11 拔插眼镜后旧头追读取器真正退出（修窗口抖动）、VITURE Luma Ultra 侧摄像头、手部滚动松手防跳；保持 SAO 开机动画 / 熄屏播放黑幕 / 截图 / 固定屏幕（无追踪）/ 通知 HUD / 中文拼音输入等全部 fork 功能。验证：`:core:test` 全部通过、`:app:assembleRelease` 通过、`SettingsShotsTest` / `WallpaperAssetsTest` / `FixedModeHeadTrackerTest` / `PhoneScreenOffTest` / `SaoBootAnimationShotsTest` 通过；SO-53B 真机覆盖安装后启动进入 What's New 页面、进程存活无崩溃。
 - 启动闪退修复（v1.9.8-starv-view.11）：v10 在索尼 SO-53B（Android 13）上启动约 2.6 秒后崩溃（`ViewGroup.dispatchGetDisplayList` 空指针）。根因是 `SaoBootAnimationView.onDraw` 到时长后直接调用 `finish()` → `removeView(boot)`，在 `ViewGroup` 遍历子视图生成显示列表的途中移除自身；现改为 `post { finish() }` 到下一轮消息循环再移除（`finishPosted` 防止重复投递）。同时 `TrackpadActivity.setPhoneBlackout` 改为只有真正进入熄屏时才创建并 `addContentView` 黑色遮罩，启动时不再往视图树里多挂一个 GONE 视图。已在 SO-53B 真机用 debug 版验证：启动 9 秒不崩、`PHONE_SCREEN` 广播后黑幕生效、`input tap` 触摸亮屏 8 秒并自动复黑，整链日志正常。
 - 熄屏播放触摸唤醒修复（v1.9.8-starv-view.10）：旧实现用 `SurfaceControl.setDisplayPowerMode(0)` 关内置屏电源，在索尼 SO-53B 上会同时断掉触摸输入，`TrackpadActivity.dispatchTouchEvent` 收不到触摸、`wakeTemporarily` 永不触发导致黑屏后无法唤醒。改为屏幕电源保持 ON：`PhoneScreenOff` 新增 `attach/detach` 监听，`set(true)` 通知已附加的 `TrackpadActivity` 显示全屏纯黑遮罩、隐藏 trackpad 绘制并把窗口 `screenBrightness` 设为 0；触摸仍会送达 `dispatchTouchEvent` 并唤醒 8 秒（隐藏黑幕、恢复默认亮度 `-1`、显示触控板），8 秒后重新盖黑；关闭模式 / 退出 Space / 拔眼镜 / Activity 销毁时恢复。无监听时（调试广播等）仍回退 `PanelHost.phonePanel` 旧路径；新增 Robolectric 单测 `PhoneScreenOffTest`（开黑幕、触摸亮 8 秒、亮屏期间触摸透传、8 秒后复黑、关模式恢复）
@@ -423,7 +424,7 @@ gradle :app:assembleRelease     # 产物 app/build/outputs/apk/release/app-relea
 - 熄屏播放 P0（v1.9.8-starv-view.6）：新增 `app/.../spatial/PhoneScreenOff.kt`（`SCREEN_DIM_WAKE_LOCK` + `PanelHost.phonePanel(false)`，触摸临时亮屏 8 秒后再次熄屏，Space 停止 / 销毁时恢复面板）；`ControlCenterState` 增加 `phoneScreenOff` / `phoneScreenOffOffered` 与 `ControlItem.PhoneScreenOff` / `ControlCenterAction.TogglePhoneScreenOff`，`ControlCenterLayout` 在标题栏键盘左侧增加 `PHONE_OFF_W` 按钮，`ControlCenterPainter` 绘制手机 + 斜线图标；`SpaceRenderer` 接入开关与提示，`TrackpadActivity` 触摸唤醒并吞掉仅用于唤醒的触摸；补充 `PhoneScreenOffControlTest`、`ControlCenterShotsTest` 熄屏预览与中英文字符串；调试版新增 `PHONE_SCREEN` 广播用于无眼镜测试面板关闭 / 恢复
 - 空间键盘中文 P0（v1.9.8-starv-view.5）：`PinyinPhraseIndex` 新增 `ScoredWord` / `exactScored` / `abbreviation`，`BinaryPinyinPhraseIndex` 读取 `abbr.bin`；`SimplePinyinLexicon` 的 `compose()` 改用词库真实词频分数、增加简拼 / 模糊音开关与用户词频回调；`build_pinyin_lexicon.py` 生成 `abbr.bin`（277,884 个声母键 / 541,105 个候选，约 10.6 MB，原 `phrases.bin` / `prefix.bin` 不变）；`SpaceKeyboard` 候选按 9 个一页分页（最多 36 个）、`‹ ›` 翻页热区、数字键 1–9 选词、选词写入用户词频，`SpaceKeyboardPainter` 绘制页码箭头；新增 `PinyinUserStore`（SharedPreferences 用户调频，最高 +180）并在 `SpaceStore` / 触控板菜单增加「拼音简拼」「模糊音」开关；`SpaceIme` 新增 `setComposing` / `clearComposing` / `onUpdateSelection`，`SpaceRenderer` 每帧把拼音同步为组合文本；补充 `BinaryPinyinPhraseIndexTest` 与 `SpaceKeyboardChineseTest` 的简拼、模糊音、用户调频、分页与数字选词用例
 - 索尼 Xperia 120 Hz：`SpaceActivity.kt` 新增 `wantedRefreshHz`，`voteFrameRate()` 在目标模式尚未生效时按目标模式的刷新率给 surface 投票，并在 `askForStereoMode()` 检测到目标模式变化时立即重新投票；配合索尼游戏增强器的 `somc.displayport_mode=2`（优先刷新率）与重新插拔线缆，SO-53B 上实测 Space 进入 `1920x1080@120`（详见上文「外接屏 120 Hz」）
-- 其余见 `git log`（本 fork 基于上游 `093ea222`，v1.9.11；上一基线 `43a536e3`，v1.9.8；此前 `20bfbeb1`，v1.9.6）
+- 其余见 `git log`（本 fork 基于上游 `572a4fb4`，v1.9.13；上一基线 `093ea222`，v1.9.11；此前 `43a536e3`，v1.9.8；`20bfbeb1`，v1.9.6）
 
 ## 已知限制
 

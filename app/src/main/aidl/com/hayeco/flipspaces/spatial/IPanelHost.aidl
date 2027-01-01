@@ -239,16 +239,39 @@ interface IPanelHost {
     String textField(int displayId, long sinceMs) = 49;
 
     /**
+     * [packageName] as a window of [bounds] (left, top, right, bottom) on [displayId], over the Space's held
+     * task, which stays in front of everything else. [start]: started first, else only its task put back. The reply says
+     * what came of it, "failed" first when it did not.
+     */
+    String filmWindow(int displayId, String packageName, String activityName, in int[] bounds, boolean start) = 50;
+
+    /**
+     * Gets [packageName]'s window of [filmWindow] ready to be slid by [slideFilm] ([on]), or puts it back as it
+     * was. The reply says what came of it, "failed" first when it can't be slid; the window is then left as it was.
+     */
+    String filmSlides(int displayId, String packageName, boolean on) = 51;
+
+    /** That window drawn [dx] pixels right of where it is, for Head scroll. One way: sent as frames are drawn. */
+    oneway void slideFilm(int displayId, float dx) = 52;
+
+    /**
+     * Google's own sign-in question ([com.hayeco.flipspaces.core.spatial.AccountPrompt]) on [displayId], moved to the
+     * phone's screen as it is, never answered or closed. The reply says what came of it, "moved" first when it is there
+     * now, "failed" first when it could not be; empty when there was none. A task is tried once.
+     */
+    String promptToPhone(int displayId) = 53;
+
+    /**
      * Unreleased (spatial keyboard Chinese input): sets the IME policy of [displayId] while the spatial keyboard is
      * up: [com.hayeco.flipspaces.core.spatial.PanelDisplays.IME_POLICY_LOCAL] so Pocket XR's invisible input method
      * connects to the focused app, or FALLBACK_DISPLAY / HIDE afterwards. Null when done, else why not.
      */
-    String displayImePolicy(int displayId, int policy) = 50;
+    String displayImePolicy(int displayId, int policy) = 54;
 
     /**
      * Unreleased (spatial keyboard Chinese input): makes pocket XR's invisible input method the default (enabling it
      * first when [enable]), or switches back to the previous IME ([component], [enable] false). Null when done, else
      * the `ime` command's output.
      */
-    String setInputMethod(String component, boolean enable) = 51;
+    String setInputMethod(String component, boolean enable) = 55;
 }
